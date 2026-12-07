@@ -168,7 +168,7 @@ export default async function conteudo(main, { id }) {
 
   let limits = { maxMb: 5120, partMb: 10 };
   getUploadConfig().then((l) => { limits = l; renderMedia(); }).catch(() => {});
-  const limitText = () => `Até ${limits.maxMb >= 1024 ? (limits.maxMb / 1024).toLocaleString('pt-BR') + ' GB' : limits.maxMb + ' MB'} por arquivo · enviado em partes, pode retomar se a conexão cair`;
+  const limitText = () => `Até ${limits.maxMb >= 1024 ? (limits.maxMb / 1024).toLocaleString('pt-BR') + ' GB' : limits.maxMb + ' MB'} por arquivo · enviado em partes, pode retomar se a conexão cair${limits.modoTeste ? ' · modo de teste: espaço total limitado até ativar o armazenamento R2' : ''}`;
 
   const startUploads = (files, meta) => {
     for (const f of files) new Upload(f, { content_id: id, ...meta }).start();

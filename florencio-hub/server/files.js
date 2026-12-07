@@ -2,13 +2,16 @@
 import { fail, notFound, forbidden, json, body, uid, nowIso, str } from './lib.js';
 import { requireTeam, requireUser, canSeeClient, isTeam } from './auth.js';
 import { logHistory, contentForTeam, afterChange } from './data.js';
+import { storage, isTestStorage } from './storage.js';
 
 const MB = 1024 * 1024;
 
 export function uploadLimits(env) {
-  const maxMb = Math.max(1, parseInt(env.MAX_UPLOAD_MB || '5120', 10));
+  let maxMb = Math.max(1, parseInt(env.MAX_UPLOAD_MB || '5120', 10));
+  // Modo de teste (sem R2): arquivos ficam no banco, então o limite é menor.
+  if (isTestStorage(env)) maxMb = Math.min(maxMb, Math.max(1, parseInt(env.TEST_MAX_UPLOAD_MB || '100', 10)));
   const partMb = Math.min(95, Math.max(5, parseInt(env.UPLOAD_PART_MB || '10', 10)));
-  return { maxBytes: maxMb * MB, partSize: partMb * MB, maxMb, partMb };
+  return { maxBytes: maxMb * MB, partSize: partMb * MB, maxMb, partMb, test: isTestStorage(env) };
 }
 
 function safeName(name) {
@@ -55,7 +58,7 @@ export async function fileRoutes(ctx) {
   if (path === '/uploads/config' && method === 'GET') {
     requireTeam(user);
     const l = uploadLimits(env);
-    return json({ maxMb: l.maxMb, partMb: l.partMb });
+    return json({ maxMb: l.maxMb, partMb: l.partMb, modoTeste: l.test });
   }
 
   // 1) Inicia o envio
@@ -87,7 +90,7 @@ export async function fileRoutes(ctx) {
     if (role === 'capa' && !mime.startsWith('image/')) fail(400, 'A capa precisa ser uma imagem.');
     const id = uid();
     const key = `clientes/${clientId}/${contentId || 'arquivos'}/${id}/${safeName(filename)}`;
-    const mpu = await env.FILES.createMultipartUpload(key, { httpMetadata: { contentType: mime } });
+    const mpu = await storage(env).createMultipartUpload(key, { httpMetadata: { contentType: mime } });
     await DB.prepare(
       `INSERT INTO media (id, client_id, content_id, role, preview_of, r2_key, filename, mime, size, status, upload_id, created_by, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'enviando', ?, ?, ?)`
@@ -107,7 +110,7 @@ export async function fileRoutes(ctx) {
     const data = await request.arrayBuffer();
     const expected = n < total ? partSize : media.size - partSize * (total - 1);
     if (data.byteLength !== expected) fail(400, `Parte ${n} com tamanho inesperado.`);
-    const mpu = env.FILES.resumeMultipartUpload(media.r2_key, media.upload_id);
+    const mpu = storage(env).resumeMultipartUpload(media.r2_key, media.upload_id);
     const part = await mpu.uploadPart(n, data);
     return json({ partNumber: part.partNumber, etag: part.etag });
   }
@@ -123,7 +126,7 @@ export async function fileRoutes(ctx) {
       .sort((a, c) => a.partNumber - c.partNumber);
     const { partSize } = uploadLimits(env);
     if (parts.length !== Math.ceil(media.size / partSize)) fail(400, 'Ainda faltam partes do arquivo.');
-    const mpu = env.FILES.resumeMultipartUpload(media.r2_key, media.upload_id);
+    const mpu = storage(env).resumeMultipartUpload(media.r2_key, media.upload_id);
     const obj = await mpu.complete(parts);
     if (obj.size !== media.size) fail(500, 'O arquivo chegou incompleto. Tente novamente.');
     const pos = await DB.prepare('SELECT COALESCE(MAX(position), 0) + 1 AS p FROM media WHERE content_id IS ? AND client_id = ?')
@@ -151,7 +154,7 @@ export async function fileRoutes(ctx) {
     requireTeam(user);
     const media = await getUploadMedia(env, user, m[1]);
     if (media.status !== 'enviando') fail(409, 'Este envio já foi concluído.');
-    try { await env.FILES.resumeMultipartUpload(media.r2_key, media.upload_id).abort(); } catch { /* já cancelado */ }
+    try { await storage(env).resumeMultipartUpload(media.r2_key, media.upload_id).abort(); } catch { /* já cancelado */ }
     await DB.prepare('DELETE FROM media WHERE id = ?').bind(media.id).run();
     return json({ ok: true });
   }
@@ -165,7 +168,7 @@ export async function fileRoutes(ctx) {
     if (media.content_id) stmts.push(DB.prepare('UPDATE contents SET cover_media_id = NULL, updated_at = ? WHERE id = ? AND cover_media_id = ?').bind(nowIso(), media.content_id, media.id));
     await DB.batch(stmts);
     if (!inVersion) {
-      await env.FILES.delete(media.r2_key);
+      await storage(env).delete(media.r2_key);
     }
     if (media.content_id) {
       await logHistory(env, media.content_id, user.id, 'Mídia removida', media.filename);
@@ -214,7 +217,7 @@ async function serveObject(env, request, media, download) {
     headers.set('content-length', String(size));
     return new Response(null, { status: 200, headers });
   }
-  const obj = await env.FILES.get(media.r2_key, range ? { range: { offset: range.start, length: range.end - range.start + 1 } } : undefined);
+  const obj = await storage(env).get(media.r2_key, range ? { range: { offset: range.start, length: range.end - range.start + 1 } } : undefined);
   if (!obj) notFound();
   if (range) {
     headers.set('content-range', `bytes ${range.start}-${range.end}/${size}`);

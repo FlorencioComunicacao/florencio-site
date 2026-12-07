@@ -2,6 +2,7 @@
 import { json, fail, uid, nowIso, todayLocal, addDays, BASE } from './lib.js';
 import { requireAdmin } from './auth.js';
 import { logHistory } from './data.js';
+import { storage } from './storage.js';
 
 const ROTEIRO = `GANCHO (0–3s)
 Guilherme na obra, olhando para a câmera: "Todo mundo erra numa obra. A pergunta é: qual erro?"
@@ -72,7 +73,7 @@ export async function demoRoutes(ctx) {
         const buf = await res.arrayBuffer();
         const mid = uid();
         const key = `clientes/${clientId}/${contentId}/${mid}/reel-exemplo.mp4`;
-        await env.FILES.put(key, buf, { httpMetadata: { contentType: 'video/mp4' } });
+        await storage(env).put(key, buf, { httpMetadata: { contentType: 'video/mp4' } });
         await DB.prepare(`INSERT INTO media (id, client_id, content_id, role, r2_key, filename, mime, size, status, position, created_by, created_at)
                           VALUES (?, ?, ?, 'midia', ?, 'reel-exemplo.mp4', 'video/mp4', ?, 'pronto', 1, ?, ?)`)
           .bind(mid, clientId, contentId, key, buf.byteLength, user.id, now).run();
@@ -87,7 +88,7 @@ export async function demoRoutes(ctx) {
     const { results: clients } = await DB.prepare('SELECT id FROM clients WHERE is_demo = 1').all();
     for (const { id } of clients) {
       const { results: media } = await DB.prepare('SELECT r2_key FROM media WHERE client_id = ?').bind(id).all();
-      for (let i = 0; i < media.length; i += 500) await env.FILES.delete(media.slice(i, i + 500).map((x) => x.r2_key));
+      for (let i = 0; i < media.length; i += 500) await storage(env).delete(media.slice(i, i + 500).map((x) => x.r2_key));
       const sub = 'SELECT id FROM contents WHERE client_id = ?';
       await DB.batch([
         DB.prepare(`DELETE FROM version_media WHERE version_id IN (SELECT id FROM versions WHERE content_id IN (${sub}))`).bind(id),

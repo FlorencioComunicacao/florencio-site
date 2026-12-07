@@ -26,9 +26,12 @@
   ],
 
   // Arquivos do Hub (Cloudflare R2): vídeos, imagens, capas e arquivos dos clientes.
-  "r2_buckets": [
-    { "binding": "FILES", "bucket_name": "florencio-hub-arquivos" }
-  ],
+  // DESATIVADO por enquanto: o R2 ainda não foi ativado na conta. Sem ele, o Hub usa o
+  // "modo de teste" (arquivos no banco D1, até 100 MB cada). Para ativar: veja o README,
+  // crie o bucket e tire as barras de comentário das 3 linhas abaixo.
+  // "r2_buckets": [
+  //   { "binding": "FILES", "bucket_name": "florencio-hub-arquivos" }
+  // ],
 
   "vars": {
     // Tamanho máximo por arquivo, em MB (5120 = 5 GB).

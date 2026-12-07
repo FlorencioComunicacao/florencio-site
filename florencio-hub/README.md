@@ -67,6 +67,25 @@ Ideia → Em produção → Revisão interna → Aguardando aprovação → Apro
 - **Vídeos do iPhone (MOV/HEVC)**: o original sempre é guardado. Ele toca no iPhone e no Safari, mas pode não tocar em Android e Windows. Por isso, cada vídeo tem o campo **“Enviar prévia MP4 (H.264)”**. Quando existe prévia, o cliente assiste à prévia; o original continua disponível para download. O Hub não converte vídeos: isso exigiria um serviço pago (Cloudflare Stream).
 - Fotos HEIC são aceitas; em navegadores que não abrem HEIC, aparece o botão de download.
 
+## Modo de teste (sem R2) — situação atual
+
+Por enquanto, o R2 **não está ativado** na conta. Por isso, o Hub foi publicado no **modo de teste**: os arquivos ficam guardados em pedaços no próprio banco D1, que é gratuito. Nesse modo:
+
+- o limite é de **100 MB por arquivo** (variável `TEST_MAX_UPLOAD_MB`);
+- o banco gratuito tem **500 MB no total**, divididos entre dados e arquivos. Use para testar com imagens e vídeos curtos.
+
+Para sair do modo de teste e passar a aceitar arquivos de até 5 GB:
+
+1. Ative o R2 no painel da Cloudflare (**R2 Object Storage**). A ativação pede um cartão, mas o uso é gratuito até 10 GB.
+2. Crie o bucket:
+   ```powershell
+   npx wrangler r2 bucket create florencio-hub-arquivos
+   ```
+3. Em `wrangler.jsonc`, tire as barras `//` das 3 linhas de `"r2_buckets"`.
+4. Publique de novo (`npm run deploy` ou commit + push na `main`).
+
+Os arquivos enviados durante o teste continuam no banco e seguem abrindo normalmente. Os arquivos novos passam a ir para o R2. Se quiser migrar os arquivos antigos para o R2, peça ajuda; não é obrigatório.
+
 ## Publicar no domínio (passo a passo)
 
 > ⚠️ **Não envie (`git push`) estas alterações antes de concluir os passos 1 a 5.** O deploy da Cloudflare roda a cada push na `main`. Sem o banco configurado, o deploy falha e o site não é atualizado.
