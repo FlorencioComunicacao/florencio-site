@@ -1,0 +1,10 @@
+// Configuração de publicação na Cloudflare (Worker com arquivos estáticos).
+// O nome precisa ser igual ao Worker que já atende florenciocomunicacao.com.br.
+{
+  "name": "noisy-rain-f6ee",
+  "compatibility_date": "2026-08-04",
+  "assets": {
+    // Publica a pasta do site (index.html, css, js, img). Sem etapa de build.
+    "directory": "."
+  }
+}
