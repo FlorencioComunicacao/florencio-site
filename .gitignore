@@ -1,3 +1,8 @@
 # Configurações locais do Claude / agentes (não fazem parte do site)
 .claude/
 .agents/
+
+# Florêncio Hub: segredos locais, dependências e banco/arquivos de desenvolvimento
+.dev.vars
+node_modules/
+.wrangler/

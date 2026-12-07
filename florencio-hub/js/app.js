@@ -1,0 +1,348 @@
+// Florêncio Hub — rotas, estrutura da tela e telas de acesso.
+import { api, setUnauthorizedHandler } from './api.js';
+import { h, clear, icon, flower, href, BASE, field, toast, formData, busy, modal, loading, firstName, todaySP } from './ui.js';
+import { state, setNavigate, go, isAdmin } from './state.js';
+
+const views = {
+  hoje: () => import('./views/hoje.js'),
+  calendario: () => import('./views/calendario.js'),
+  producao: () => import('./views/producao.js'),
+  conteudo: () => import('./views/conteudo.js'),
+  clientes: () => import('./views/clientes.js'),
+  entregas: () => import('./views/entregas.js'),
+  usuarios: () => import('./views/usuarios.js'),
+  cliente: () => import('./views/cliente.js'),
+};
+
+const ROUTES = [
+  { re: /^$/, team: 'hoje', client: 'cliente:home' },
+  { re: /^calendario$/, team: 'calendario' },
+  { re: /^producao$/, team: 'producao' },
+  { re: /^conteudo\/([\w-]+)$/, team: 'conteudo', keys: ['id'] },
+  { re: /^clientes$/, team: 'clientes' },
+  { re: /^clientes\/([\w-]+)$/, team: 'clientes:detail', keys: ['id'] },
+  { re: /^entregas$/, team: 'entregas' },
+  { re: /^usuarios$/, team: 'usuarios', admin: true },
+  { re: /^aprovar\/([\w-]+)$/, team: 'cliente:approval', client: 'cliente:approval', keys: ['id'] },
+];
+const PUBLIC = { entrar: loginView, 'recuperar-senha': forgotView, 'redefinir-senha': tokenView, convite: tokenView, configurar: setupView };
+
+const app = document.getElementById('app');
+let cleanup = null;
+let renderId = 0;
+
+function relPath() {
+  return location.pathname.slice(BASE.length).replace(/^\/+|\/+$/g, '');
+}
+
+export function navigate(url, { replace = false } = {}) {
+  if (url === location.pathname + location.search) return render();
+  history[replace ? 'replaceState' : 'pushState'](null, '', url);
+  render();
+}
+setNavigate(navigate);
+
+window.addEventListener('popstate', render);
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[href]');
+  if (e.defaultPrevented || !a || a.target || a.hasAttribute('download') || a.getAttribute('href').startsWith('#') || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+  const url = new URL(a.href, location.href);
+  if (url.origin !== location.origin || !url.pathname.startsWith(BASE + '/') || url.pathname.startsWith(BASE + '/api/')) return;
+  e.preventDefault();
+  navigate(url.pathname + url.search);
+});
+
+setUnauthorizedHandler(() => {
+  if (!state.user) return;
+  state.user = null;
+  toast('Sua sessão terminou. Entre novamente.', 'erro');
+  go(`entrar?volta=${encodeURIComponent(location.pathname + location.search)}`, { replace: true });
+});
+
+async function boot() {
+  try {
+    const me = await api('/auth/me', { quiet401: true });
+    state.user = me.user;
+    state.client = me.client;
+  } catch {
+    clear(app, h('div.auth', h('div.auth-box', h('p', 'Não foi possível conectar ao Florêncio Hub. Verifique a internet e recarregue a página.'))));
+    return;
+  }
+  render();
+}
+
+async function render() {
+  const id = ++renderId;
+  if (cleanup) { try { cleanup(); } catch { /* */ } cleanup = null; }
+  const path = relPath();
+  const query = new URLSearchParams(location.search);
+  const first = path.split('/')[0];
+
+  if (PUBLIC[first]) {
+    if (state.user && first === 'entrar') return go(safeBack(query.get('volta')), { replace: true });
+    document.title = 'Florêncio Hub';
+    return PUBLIC[first](query, first);
+  }
+  if (!state.user) {
+    const back = location.pathname + location.search;
+    return go(`entrar${back !== BASE + '/' ? '?volta=' + encodeURIComponent(back) : ''}`, { replace: true });
+  }
+
+  const route = ROUTES.find((r) => r.re.test(path));
+  const isClient = state.user.role === 'cliente';
+  let target = route && (isClient ? route.client : route.team);
+  if (!route || (route.admin && !isAdmin())) target = null;
+  if (!target) return go('', { replace: true });
+
+  const params = {};
+  const m = path.match(route.re);
+  (route.keys || []).forEach((k, i) => { params[k] = m[i + 1]; });
+
+  const main = h('main.main', { id: 'main' });
+  if (isClient || target.startsWith('cliente:')) {
+    if (isClient) clear(app, h('div.client-shell', clientTop(), main));
+    else clear(app, shell(main, 'hoje'));
+  } else {
+    clear(app, shell(main, target.split(':')[0]));
+  }
+  main.append(loading());
+  window.scrollTo(0, 0);
+
+  const [mod, fn = 'default'] = target.split(':');
+  try {
+    const module = await views[mod]();
+    if (id !== renderId) return;
+    main.replaceChildren();
+    cleanup = (await module[fn === 'default' ? 'default' : fn](main, params, query)) || null;
+  } catch (e) {
+    if (id !== renderId) return;
+    console.error(e);
+    clear(main, h('div.empty', flower(36),
+      h('p', e.status === 404 ? 'Não encontramos este item, ou você não tem acesso a ele.' : (e.message || 'Algo deu errado.')),
+      h('a.btn.btn-light', { href: href('') }, 'Voltar ao início')));
+  }
+}
+
+function safeBack(v) {
+  if (v && v.startsWith(BASE + '/') && !v.startsWith(BASE + '/entrar') && !v.startsWith('//')) return v;
+  return '';
+}
+
+// ---------- Estrutura (equipe) ----------
+function shell(main, active) {
+  const links = [
+    ['', 'hoje', 'Hoje'],
+    ['calendario', 'calendario', 'Calendário'],
+    ['producao', 'producao', 'Produção'],
+    ['clientes', 'clientes', 'Clientes'],
+    ['entregas', 'entregas', 'Entregas'],
+    ...(isAdmin() ? [['usuarios', 'usuarios', 'Usuários']] : []),
+  ];
+  const navLink = ([p, ic, label]) => h(`a${ic === active ? '.active' : ''}`, { href: href(p), 'aria-current': ic === active ? 'page' : null }, icon(ic), label);
+  const u = state.user;
+  const initials = u.name.split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase();
+  return h('div.shell',
+    h('aside.sidebar',
+      h('a.brand', { href: href('') }, flower(30), h('span', h('b', 'Florêncio'), h('small', 'Hub'))),
+      h('nav.nav', { 'aria-label': 'Principal' }, links.map(navLink)),
+      h('div.side-foot',
+        h('div.side-user', h('span.avatar', initials),
+          h('span.who', h('b', u.name), h('small', u.role === 'admin' ? 'Administradora' : 'Equipe')),
+          h('button.icon-btn', { type: 'button', title: 'Minha conta', 'aria-label': 'Minha conta', onclick: accountModal }, icon('usuarios', 18)),
+          h('button.icon-btn', { type: 'button', title: 'Sair', 'aria-label': 'Sair', onclick: logout }, icon('sair', 18))))),
+    h('header.topbar',
+      h('a.brand', { href: href('') }, flower(24), h('span', h('b', 'Florêncio Hub'))),
+      h('span.spacer'),
+      h('button.icon-btn', { type: 'button', 'aria-label': 'Minha conta', onclick: accountModal }, h('span.avatar', initials))),
+    main,
+    h('nav.tabbar', { 'aria-label': 'Principal' },
+      links.slice(0, 4).map(([p, ic, label]) => h(`a${ic === active ? '.active' : ''}`, { href: href(p) }, icon(ic, 22), label)),
+      h(`button${['entregas', 'usuarios'].includes(active) ? '.active' : ''}`, { type: 'button', onclick: moreMenu }, icon('mais', 22), 'Mais')),
+  );
+}
+
+function moreMenu() {
+  modal('Mais', (close) => h('div.rowlist',
+    h('div', h('a.r-main', { href: href('entregas'), onclick: close }, h('b', 'Entregas do mês'))),
+    isAdmin() ? h('div', h('a.r-main', { href: href('usuarios'), onclick: close }, h('b', 'Usuários e acessos'))) : null,
+    h('div', h('button.link-btn', { type: 'button', onclick: () => { close(); accountModal(); } }, 'Minha conta')),
+    h('div', h('button.link-btn', { type: 'button', onclick: logout }, 'Sair')),
+  ));
+}
+
+function clientTop() {
+  return h('header.client-top',
+    h('a.brand', { href: href('') }, flower(24), h('span', h('b', 'Florêncio'))),
+    h('span.company', state.client?.name || ''),
+    h('button.icon-btn', { type: 'button', 'aria-label': 'Minha conta', onclick: accountModal }, icon('usuarios', 20)));
+}
+
+function accountModal() {
+  const u = state.user;
+  modal('Minha conta', (close) => {
+    const err = h('div.form-error', { hidden: true });
+    const form = h('form',
+      h('p.muted.small', `${u.name} · ${u.email}`),
+      h('h3', { style: { margin: '1rem 0 .6rem', fontSize: '.95rem' } }, 'Trocar senha'),
+      err,
+      field('Senha atual', h('input', { type: 'password', name: 'current', autocomplete: 'current-password', required: true })),
+      field('Nova senha', h('input', { type: 'password', name: 'password', autocomplete: 'new-password', minLength: 8, required: true }), 'Mínimo de 8 caracteres.'),
+      h('div.actions',
+        h('button.btn.btn-ghost', { type: 'button', onclick: logout }, icon('sair', 18), 'Sair'),
+        h('button.btn.btn-primary', { type: 'submit' }, 'Salvar nova senha')));
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      busy(form.querySelector('[type=submit]'), async () => {
+        try {
+          await api('/auth/password', { method: 'POST', body: formData(form) });
+          toast('Senha alterada.');
+          close();
+        } catch (x) { err.hidden = false; err.textContent = x.message; }
+      });
+    });
+    return form;
+  });
+}
+
+async function logout() {
+  try { await api('/auth/logout', { method: 'POST' }); } catch { /* */ }
+  state.user = null; state.client = null; state.boot = null;
+  document.querySelectorAll('.overlay').forEach((o) => o.remove());
+  document.body.classList.remove('has-modal');
+  go('entrar', { replace: true });
+}
+
+// ---------- Telas de acesso ----------
+function authBox(...children) {
+  clear(app, h('div.auth',
+    h('div',
+      h('div.auth-box',
+        h('div.auth-brand', flower(46), h('b', 'Florêncio'), h('small', 'Hub de conteúdo')),
+        ...children),
+      h('p.auth-foot', h('a', { href: '/' }, 'florenciocomunicacao.com.br')))));
+}
+
+function loginView(query) {
+  const back = safeBack(query.get('volta'));
+  const fromApproval = back.includes('/aprovar/');
+  const err = h('div.form-error', { hidden: true, role: 'alert' });
+  const form = h('form', { novalidate: true },
+    err,
+    field('E-mail', h('input', { type: 'email', name: 'email', autocomplete: 'username', inputMode: 'email', required: true })),
+    field('Senha', h('input', { type: 'password', name: 'password', autocomplete: 'current-password', required: true })),
+    h('button.btn.btn-primary.btn-block', { type: 'submit' }, 'Entrar'));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    busy(form.querySelector('[type=submit]'), async () => {
+      err.hidden = true;
+      try {
+        await api('/auth/login', { method: 'POST', body: formData(form), quiet401: true });
+        const me = await api('/auth/me');
+        state.user = me.user; state.client = me.client; state.boot = null;
+        go(back || '', { replace: true });
+      } catch (x) {
+        err.hidden = false;
+        err.textContent = x.message;
+      }
+    });
+  });
+  authBox(
+    h('p.lead', fromApproval ? 'Entre para ver o conteúdo que a Florêncio enviou para sua aprovação.' : 'Entre com seu e-mail e senha.'),
+    form,
+    h('p.links', h('a.link-btn', { href: href('recuperar-senha') }, 'Esqueci minha senha')));
+}
+
+function forgotView() {
+  const box = h('div');
+  const form = h('form',
+    field('E-mail cadastrado', h('input', { type: 'email', name: 'email', autocomplete: 'username', required: true })),
+    h('button.btn.btn-primary.btn-block', { type: 'submit' }, 'Enviar link'));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    busy(form.querySelector('[type=submit]'), async () => {
+      try {
+        const r = await api('/auth/forgot', { method: 'POST', body: formData(form) });
+        clear(box, h('div.notice.notice-ok', icon('check'), h('span',
+          r.email_enabled
+            ? 'Se o e-mail estiver cadastrado, você vai receber um link para criar uma nova senha. Confira também o spam.'
+            : 'Pedido registrado. Para receber o link de nova senha, fale com a Florêncio pelo WhatsApp.')),
+        h('a.btn.btn-light.btn-block', { href: href('entrar') }, 'Voltar ao login'));
+      } catch (x) { toast(x.message, 'erro'); }
+    });
+  });
+  box.append(form);
+  authBox(h('p.lead', 'Informe seu e-mail para criar uma nova senha.'), box, h('p.links', h('a.link-btn', { href: href('entrar') }, 'Voltar ao login')));
+}
+
+async function tokenView(query, page) {
+  const token = query.get('token') || '';
+  authBox(loading());
+  let info;
+  try {
+    info = await api(`/auth/token?token=${encodeURIComponent(token)}`, { quiet401: true });
+  } catch (x) {
+    return authBox(h('div.notice.notice-danger', icon('alert'), h('span', x.message)), h('a.btn.btn-light.btn-block', { href: href('entrar') }, 'Ir para o login'));
+  }
+  const invite = page === 'convite';
+  const err = h('div.form-error', { hidden: true, role: 'alert' });
+  const form = h('form',
+    err,
+    h('input', { type: 'email', name: 'username', value: info.email, autocomplete: 'username', hidden: true, readOnly: true }),
+    invite ? field('Seu nome', h('input', { type: 'text', name: 'name', value: info.name, autocomplete: 'name', required: true })) : null,
+    field('Crie uma senha', h('input', { type: 'password', name: 'password', autocomplete: 'new-password', minLength: 8, required: true }), 'Mínimo de 8 caracteres.'),
+    field('Repita a senha', h('input', { type: 'password', name: 'confirm', autocomplete: 'new-password', required: true })),
+    h('button.btn.btn-primary.btn-block', { type: 'submit' }, invite ? 'Criar acesso' : 'Salvar nova senha'));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const d = formData(form);
+    if (d.password !== d.confirm) { err.hidden = false; err.textContent = 'As senhas não são iguais.'; return; }
+    busy(form.querySelector('[type=submit]'), async () => {
+      try {
+        await api('/auth/token', { method: 'POST', body: { token, password: d.password, name: d.name }, quiet401: true });
+        const me = await api('/auth/me');
+        state.user = me.user; state.client = me.client;
+        toast(invite ? `Bem-vindo(a), ${firstName(me.user.name)}!` : 'Senha atualizada.');
+        go('', { replace: true });
+      } catch (x) { err.hidden = false; err.textContent = x.message; }
+    });
+  });
+  authBox(h('p.lead', invite ? `Olá, ${firstName(info.name)}! Crie sua senha para acessar o Florêncio Hub.` : `Crie uma nova senha para ${info.email}.`), form);
+}
+
+async function setupView() {
+  authBox(loading());
+  const s = await api('/auth/setup', { quiet401: true });
+  if (!s.needed) {
+    return authBox(h('div.notice.notice-info', icon('check'), h('span', 'O Hub já tem uma administradora. Use o login normal.')), h('a.btn.btn-primary.btn-block', { href: href('entrar') }, 'Ir para o login'));
+  }
+  const err = h('div.form-error', { hidden: !!s.configured, role: 'alert' }, s.configured ? '' : 'O código de configuração (SETUP_TOKEN) ainda não foi definido no servidor. Veja o README.');
+  const form = h('form',
+    err,
+    field('Código de configuração', h('input', { type: 'password', name: 'setup_token', autocomplete: 'off', required: true }), 'Definido no servidor como SETUP_TOKEN.'),
+    field('Seu nome', h('input', { type: 'text', name: 'name', autocomplete: 'name', required: true })),
+    field('E-mail', h('input', { type: 'email', name: 'email', autocomplete: 'username', required: true })),
+    field('Senha', h('input', { type: 'password', name: 'password', autocomplete: 'new-password', minLength: 8, required: true }), 'Mínimo de 8 caracteres.'),
+    h('button.btn.btn-primary.btn-block', { type: 'submit' }, 'Criar administradora'));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    busy(form.querySelector('[type=submit]'), async () => {
+      try {
+        await api('/auth/setup', { method: 'POST', body: formData(form), quiet401: true });
+        const me = await api('/auth/me');
+        state.user = me.user;
+        toast('Administradora criada. Bem-vinda!');
+        go('', { replace: true });
+      } catch (x) { err.hidden = false; err.textContent = x.message; }
+    });
+  });
+  authBox(h('p.lead', 'Configuração inicial: crie a conta da administradora.'), form);
+}
+
+// Virada do dia (fuso de São Paulo): avisa as telas abertas para atualizarem.
+let lastDay = todaySP();
+setInterval(() => {
+  const d = todaySP();
+  if (d !== lastDay) { lastDay = d; window.dispatchEvent(new CustomEvent('fh:dia')); }
+}, 30000);
+
+boot();

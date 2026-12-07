@@ -350,6 +350,10 @@ em {
     display: none;
 }
 
+.nav__mobile-hub {
+    display: none;
+}
+
 .header__cta {
     font-size: .85rem;
     font-weight: 500;
@@ -1342,6 +1346,10 @@ svg.servico-card__art {
     color: var(--off);
 }
 
+.footer__hub {
+    opacity: .7;
+}
+
 .footer__bottom {
     font-size: .8rem;
     color: rgba(247, 245, 241, .35);
@@ -1429,6 +1437,19 @@ svg.servico-card__art {
 
     .nav__mobile-cta .nav__link {
         color: var(--mint);
+    }
+
+    .nav__mobile-hub {
+        display: block;
+        margin-top: .8rem;
+    }
+
+    .nav__mobile-hub .nav__link {
+        font-family: var(--font-body);
+        font-size: .8rem;
+        letter-spacing: .2em;
+        text-transform: uppercase;
+        opacity: .55;
     }
 
     .header__cta {

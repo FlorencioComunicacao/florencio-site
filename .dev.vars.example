@@ -1,0 +1,12 @@
+# Copie este arquivo para .dev.vars (que NÃO vai para o Git) e preencha.
+# Em produção, cadastre os mesmos valores como segredos:  npx wrangler secret put SETUP_TOKEN
+
+# Código usado UMA vez para criar a primeira administradora em /florencio-hub/configurar
+SETUP_TOKEN=troque-por-um-codigo-longo-e-aleatorio
+
+# Opcional: envio de e-mail de recuperação de senha pelo Resend (https://resend.com)
+# RESEND_API_KEY=
+# MAIL_FROM=Florêncio Hub <hub@florenciocomunicacao.com.br>
+
+# Opcional: endereço público usado nos links (padrão: o endereço acessado)
+# APP_ORIGIN=https://florenciocomunicacao.com.br

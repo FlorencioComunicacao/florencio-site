@@ -1,0 +1,170 @@
+# Florêncio Hub
+
+Sistema de gestão e aprovação de conteúdo da Florêncio Comunicação.
+Endereço público: **https://florenciocomunicacao.com.br/florencio-hub/**
+
+## Como funciona
+
+O site institucional continua estático (HTML, CSS e JS na raiz do projeto). O Hub roda no **mesmo Worker da Cloudflare** que já publica o site (`noisy-rain-f6ee`). O Worker só atende os endereços `/florencio-hub/*`; o resto do site não muda.
+
+| Parte | Onde fica | Serviço |
+|---|---|---|
+| Telas do Hub | `florencio-hub/index.html`, `css/`, `js/` | Arquivos estáticos do Worker |
+| Servidor (login, permissões, API) | `florencio-hub/server/` | Cloudflare Workers |
+| Banco de dados | `florencio-hub/migrations/` | Cloudflare D1 |
+| Vídeos, imagens e arquivos | — | Cloudflare R2 |
+
+O código do servidor, as migrações, os testes e este README **não** são publicados como arquivos públicos (veja `.assetsignore`).
+
+## Abrir localmente
+
+Requisitos: Node.js 20 ou mais recente.
+
+```powershell
+npm install
+Copy-Item .dev.vars.example .dev.vars
+```
+
+Edite `.dev.vars` e troque `SETUP_TOKEN` por um código qualquer. Depois rode:
+
+```powershell
+npm run dev
+```
+
+Abra **http://127.0.0.1:8787/florencio-hub/**. O banco e os arquivos locais ficam em `.wrangler/state` (fora do Git).
+
+## Criar a primeira administradora
+
+1. Abra `/florencio-hub/configurar`.
+2. Informe o código definido em `SETUP_TOKEN`, seu nome, e-mail e senha.
+3. Essa tela só funciona enquanto não existe nenhuma administradora. Depois disso, ela recusa novos cadastros.
+
+## Convidar equipe e clientes
+
+- **Usuários → Convidar pessoa**: escolha o nível de acesso (Administradora, Equipe ou Cliente).
+  - **Equipe**: marque as contas que a pessoa atende. Ela só vê essas contas.
+  - **Cliente**: escolha a empresa. A pessoa vê apenas os materiais enviados para aprovação dessa empresa.
+- O Hub gera um link de convite, válido por 7 dias e de uso único. Copie ou abra no WhatsApp.
+- Pela ficha do cliente (**Clientes → cliente → Acessos do cliente**), também dá para convidar.
+- **Esqueceu a senha?** Em Usuários, use “Link de nova senha” (válido por 24 h) e envie pelo WhatsApp. Se o e-mail estiver configurado (abaixo), a própria pessoa recebe o link pela tela “Esqueci minha senha”.
+
+## Fluxo de um conteúdo
+
+Ideia → Em produção → Revisão interna → Aguardando aprovação → Aprovado → Programado → Publicado
+(e “Ajustes solicitados” quando o cliente pede alteração).
+
+- **Enviar para aprovação** cria uma versão fixa (mídia, capa e legenda) e gera o link direto `/florencio-hub/aprovar/...`, além de uma mensagem para copiar ou abrir no WhatsApp. O Hub não envia mensagens sozinho.
+- O cliente aprova ou pede ajuste. A decisão vale para aquela versão. Toques repetidos não duplicam a decisão.
+- Se a equipe mudar legenda, capa, arquivos, perfil ou formato depois da aprovação, o cartão volta para “Revisão interna” e pede nova aprovação. Links antigos avisam que a versão foi substituída.
+- “Programado” e “Publicado” só mudam quando alguém da equipe confirma. Sem aprovação da versão atual, o Hub pede uma confirmação extra e registra isso no histórico.
+
+## Uploads
+
+- Os arquivos são enviados **em partes de 10 MB**, direto para o R2, com barra de progresso. Cada parte tenta 3 vezes sozinha. Se ainda falhar, aparece **Tentar novamente**, que continua de onde parou. O texto do cartão não se perde: os envios são separados do formulário, e o texto não salvo fica guardado no aparelho.
+- **Limite por arquivo: 5 GB** (variável `MAX_UPLOAD_MB` em `wrangler.jsonc`).
+- Por que funciona com arquivos grandes: a Cloudflare limita cada requisição a 100 MB nos planos Free e Pro. Como cada parte tem 10 MB, o limite real passa a ser o do R2 (até 10 mil partes por arquivo, ou seja, cerca de 97 GB com partes de 10 MB).
+- **Testado localmente**: um arquivo de 1 GB (1.024 MB) foi enviado em 34,7 s e conferido byte a byte; outro de 150 MB levou 5,7 s. Em produção, o tempo depende da internet de quem envia.
+- **Vídeos do iPhone (MOV/HEVC)**: o original sempre é guardado. Ele toca no iPhone e no Safari, mas pode não tocar em Android e Windows. Por isso, cada vídeo tem o campo **“Enviar prévia MP4 (H.264)”**. Quando existe prévia, o cliente assiste à prévia; o original continua disponível para download. O Hub não converte vídeos: isso exigiria um serviço pago (Cloudflare Stream).
+- Fotos HEIC são aceitas; em navegadores que não abrem HEIC, aparece o botão de download.
+
+## Publicar no domínio (passo a passo)
+
+> ⚠️ **Não envie (`git push`) estas alterações antes de concluir os passos 1 a 5.** O deploy da Cloudflare roda a cada push na `main`. Sem o banco configurado, o deploy falha e o site não é atualizado.
+
+1. Entre na Cloudflare pelo terminal:
+   ```powershell
+   npx wrangler login
+   ```
+2. Crie o banco D1 e copie o `database_id` exibido para `wrangler.jsonc` (troque `COLE-AQUI-O-ID-DO-BANCO-D1`):
+   ```powershell
+   npx wrangler d1 create florencio-hub
+   ```
+3. Ative o R2 no painel da Cloudflare (**R2 Object Storage**). A ativação pede um meio de pagamento, mesmo no plano gratuito. Depois crie o bucket:
+   ```powershell
+   npx wrangler r2 bucket create florencio-hub-arquivos
+   ```
+4. Prepare o banco de produção:
+   ```powershell
+   npx wrangler d1 migrations apply florencio-hub --remote
+   ```
+5. Cadastre o código da primeira administradora (use um código longo e aleatório):
+   ```powershell
+   npx wrangler secret put SETUP_TOKEN
+   ```
+   Opcional, para links de recuperação de senha por e-mail (conta no [Resend](https://resend.com) com o domínio verificado):
+   ```powershell
+   npx wrangler secret put RESEND_API_KEY
+   npx wrangler secret put MAIL_FROM
+   ```
+6. Faça o commit e o `git push` na `main`. Pelo histórico do projeto, o deploy é feito pela integração da Cloudflare com o GitHub. Se preferir publicar pelo terminal, use:
+   ```powershell
+   npm run deploy
+   ```
+7. Abra **https://florenciocomunicacao.com.br/florencio-hub/configurar** e crie a administradora.
+8. Faça um teste real: envie um vídeo do iPhone, abra o link de aprovação no celular e confira o tamanho no painel do R2.
+
+Quando houver novas migrações (arquivos em `florencio-hub/migrations/`), rode o passo 4 de novo antes do push. Outra opção é trocar o comando de deploy da Cloudflare (Workers → Settings → Build) por `npm run deploy`.
+
+### Plano da Cloudflare e senhas
+
+No plano **Workers Free**, cada requisição pode usar até 10 ms de CPU. O hash de senha (PBKDF2 com 100 mil iterações) pode passar desse limite no login. Há dois caminhos:
+
+- **Workers Paid** (US$ 5/mês): mantém 100 mil iterações. É o recomendado.
+- **Continuar no Free**: reduza `PASSWORD_ITERATIONS` em `wrangler.jsonc` (mínimo 10.000). Cada senha guarda o próprio número de iterações, então a mudança é segura.
+
+### Custos do R2 (referência)
+
+O R2 é gratuito até 10 GB armazenados por mês e cobra cerca de US$ 0,015 por GB acima disso. Não há cobrança por download. Vídeos ocupam espaço rápido: acompanhe o uso no painel e apague versões antigas quando não precisar mais delas.
+
+## Backup
+
+**Banco (D1)**
+```powershell
+npx wrangler d1 export florencio-hub --remote --output backup-hub.sql
+```
+O D1 também tem o recurso *Time Travel*, que restaura o banco a um ponto no tempo. No plano gratuito, ele cobre os últimos 7 dias; no pago, 30 dias:
+```powershell
+npx wrangler d1 time-travel info florencio-hub
+```
+
+**Arquivos (R2)**: crie um token de API do R2 (R2 → Manage API tokens, somente leitura) e use o [rclone](https://rclone.org) para copiar o bucket para o seu computador ou para outro armazenamento:
+```powershell
+rclone sync r2:florencio-hub-arquivos D:\Backup\florencio-hub-arquivos
+```
+Faça os dois backups juntos, por exemplo uma vez por semana.
+
+## Exemplo opcional (Catanho Engenharia)
+
+Em **Usuários → Exemplo: Catanho Engenharia**, o botão “Carregar exemplo” cria:
+
+- o cliente com o perfil pessoal do Guilherme e o perfil da empresa;
+- a reunião de segunda às 19h e a rotina de stories de segunda a sábado;
+- o Reel “Depende do erro também”, com roteiro, legenda e um vídeo curto de demonstração.
+
+Tudo fica marcado como **Exemplo**, e “Remover exemplo” apaga tudo de uma vez.
+
+## Testes
+
+Com o servidor local ligado (`npm run dev`), rode:
+
+```powershell
+npm run test:hub
+```
+
+O teste percorre o ciclo completo com uma conta da equipe e dois clientes. Ele cobre convite, criação do Reel, upload de vídeo e de MOV com prévia, envio para aprovação, link direto, pedido de ajuste, reenvio, versão substituída, aprovação com toques repetidos, alteração depois da aprovação, programação, publicação, resumo mensal, rotinas sem duplicar e nova sessão. Também verifica que o cliente B não consegue abrir, baixar, comentar nem aprovar o material do cliente A. Para testar um arquivo grande, defina antes o tamanho em MB:
+
+```powershell
+$env:GRANDE_MB=1024; npm run test:hub
+```
+
+## Variáveis e segredos
+
+| Nome | Onde | Para quê |
+|---|---|---|
+| `SETUP_TOKEN` | segredo | Código para criar a primeira administradora |
+| `RESEND_API_KEY`, `MAIL_FROM` | segredo (opcional) | E-mail de recuperação de senha |
+| `APP_ORIGIN` | segredo ou variável (opcional) | Endereço usado nos links (padrão: o endereço acessado) |
+| `MAX_UPLOAD_MB` | `wrangler.jsonc` | Limite por arquivo (padrão 5120 = 5 GB) |
+| `UPLOAD_PART_MB` | `wrangler.jsonc` | Tamanho de cada parte (5 a 95 MB) |
+| `PASSWORD_ITERATIONS` | `wrangler.jsonc` | Iterações do hash de senha |
+| `TIMEZONE` | `wrangler.jsonc` | Fuso das datas (America/Sao_Paulo) |

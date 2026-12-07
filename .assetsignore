@@ -5,5 +5,15 @@
 .claude
 .agents
 .wrangler
+.dev.vars
+.dev.vars.*
 node_modules
+package.json
+package-lock.json
 wrangler.jsonc
+
+# Florêncio Hub: código do servidor, banco, testes e documentação não são públicos
+florencio-hub/server
+florencio-hub/migrations
+florencio-hub/tests
+florencio-hub/README.md

@@ -3,8 +3,43 @@
 {
   "name": "noisy-rain-f6ee",
   "compatibility_date": "2026-08-04",
+
+  // Florêncio Hub: o Worker só responde às rotas /florencio-hub/*.
+  // O resto do site continua sendo servido direto como arquivos estáticos.
+  "main": "florencio-hub/server/worker.js",
+
   "assets": {
     // Publica a pasta do site (index.html, css, js, img). Sem etapa de build.
-    "directory": "."
-  }
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": ["/florencio-hub", "/florencio-hub/*"]
+  },
+
+  // Banco de dados do Hub (Cloudflare D1).
+  // Antes do primeiro deploy: crie o banco e cole o database_id aqui (veja florencio-hub/README.md).
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "florencio-hub",
+      "database_id": "COLE-AQUI-O-ID-DO-BANCO-D1",
+      "migrations_dir": "florencio-hub/migrations"
+    }
+  ],
+
+  // Arquivos do Hub (Cloudflare R2): vídeos, imagens, capas e arquivos dos clientes.
+  "r2_buckets": [
+    { "binding": "FILES", "bucket_name": "florencio-hub-arquivos" }
+  ],
+
+  "vars": {
+    // Tamanho máximo por arquivo, em MB (5120 = 5 GB).
+    "MAX_UPLOAD_MB": "5120",
+    // Tamanho de cada parte do envio em partes, em MB (mínimo 5; máximo 95 por causa do limite de 100 MB por requisição).
+    "UPLOAD_PART_MB": "10",
+    "TIMEZONE": "America/Sao_Paulo",
+    // Iterações do hash de senha (10000 a 100000). Veja o README sobre o plano gratuito de Workers.
+    "PASSWORD_ITERATIONS": "100000"
+  },
+
+  "observability": { "enabled": true }
 }

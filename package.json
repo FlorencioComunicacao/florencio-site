@@ -1,0 +1,15 @@
+{
+  "name": "florencio-site",
+  "private": true,
+  "description": "Site da Florêncio Comunicação + Florêncio Hub (Cloudflare Workers, D1 e R2)",
+  "scripts": {
+    "dev": "wrangler d1 migrations apply florencio-hub --local && wrangler dev --port 8787",
+    "db:migrate:local": "wrangler d1 migrations apply florencio-hub --local",
+    "db:migrate:remote": "wrangler d1 migrations apply florencio-hub --remote",
+    "deploy": "wrangler d1 migrations apply florencio-hub --remote && wrangler deploy",
+    "test:hub": "node florencio-hub/tests/ciclo-completo.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.1"
+  }
+}

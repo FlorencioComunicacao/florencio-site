@@ -1,0 +1,248 @@
+// Utilidades de interface do Florêncio Hub (sem dependências externas).
+
+export const BASE = new URL(document.baseURI).pathname.replace(/\/$/, ''); // "/florencio-hub"
+export const TZ = 'America/Sao_Paulo';
+
+// Cria elementos: h('div.classe#id', {atributos}, ...filhos)
+export function h(tag, attrs, ...children) {
+  if (attrs == null || typeof attrs !== 'object' || attrs instanceof Node || Array.isArray(attrs)) {
+    children.unshift(attrs);
+    attrs = {};
+  }
+  const [, name = 'div', rest = ''] = tag.match(/^([a-z0-9-]*)(.*)$/i);
+  const el = document.createElement(name || 'div');
+  for (const part of rest.match(/[.#][^.#]+/g) || []) {
+    if (part[0] === '.') el.classList.add(part.slice(1));
+    else el.id = part.slice(1);
+  }
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
+    else if (k === 'class') el.className += (el.className ? ' ' : '') + v;
+    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else if (k === 'html') el.innerHTML = v;
+    else if (k in el && typeof v !== 'string' && k !== 'list') el[k] = v;
+    else if (k === 'value' || k === 'checked' || k === 'selected') el[k] = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  append(el, children);
+  return el;
+}
+
+function append(el, children) {
+  for (const c of children.flat(Infinity)) {
+    if (c == null || c === false || c === true) continue;
+    el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+}
+
+export function clear(el, ...children) {
+  el.replaceChildren();
+  append(el, children);
+  return el;
+}
+
+export const href = (p = '') => `${BASE}/${p.replace(/^\//, '')}`;
+
+// ---------- Ícones (traço simples, 24px) ----------
+const ICONS = {
+  hoje: 'M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4M12 8a4 4 0 100 8 4 4 0 000-8z',
+  calendario: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  producao: 'M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v6h-4z',
+  clientes: 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 11a3 3 0 100-6M22 21c0-3-2-5-5-5.5',
+  entregas: 'M4 20V10M10 20V4M16 20v-8M22 20H2',
+  usuarios: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6',
+  mais: 'M5 12h.01M12 12h.01M19 12h.01',
+  plus: 'M12 5v14M5 12h14',
+  check: 'M5 12l5 5L20 7',
+  x: 'M6 6l12 12M18 6L6 18',
+  left: 'M15 18l-6-6 6-6',
+  right: 'M9 18l6-6-6-6',
+  up: 'M18 15l-6-6-6 6',
+  down: 'M6 9l6 6 6-6',
+  upload: 'M12 16V4M7 9l5-5 5 5M4 20h16',
+  link: 'M10 14a5 5 0 007 0l3-3a5 5 0 00-7-7l-1 1M14 10a5 5 0 00-7 0l-3 3a5 5 0 007 7l1-1',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+  clock: 'M12 7v5l3 2M12 21a9 9 0 110-18 9 9 0 010 18z',
+  alert: 'M12 9v4M12 17h.01M10.3 3.9L2 18a2 2 0 001.7 3h16.6a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z',
+  sair: 'M15 4h4v16h-4M10 17l5-5-5-5M15 12H3',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  play: 'M7 4l13 8-13 8z',
+  download: 'M12 4v12M7 11l5 5 5-5M4 20h16',
+  file: 'M6 2h9l5 5v15H6zM14 2v6h6',
+  refresh: 'M20 11a8 8 0 10-2.3 5.7M20 4v7h-7',
+  chat: 'M4 5h16v11H8l-4 4z',
+  filter: 'M4 5h16l-6 8v6l-4-2v-4z',
+};
+export function icon(name, size = 20) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', size);
+  svg.setAttribute('height', size);
+  svg.setAttribute('aria-hidden', 'true');
+  svg.classList.add('icon');
+  const p = document.createElementNS(ns, 'path');
+  p.setAttribute('d', ICONS[name] || ICONS.mais);
+  svg.append(p);
+  return svg;
+}
+export function flower(size = 28) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '-100 -100 200 200');
+  svg.setAttribute('width', size);
+  svg.setAttribute('height', size);
+  svg.setAttribute('aria-hidden', 'true');
+  svg.classList.add('flower');
+  const use = document.createElementNS(ns, 'use');
+  use.setAttribute('href', '#flower');
+  use.setAttribute('x', '-100'); use.setAttribute('y', '-100');
+  use.setAttribute('width', '200'); use.setAttribute('height', '200');
+  svg.append(use);
+  return svg;
+}
+
+// ---------- Datas (fuso de São Paulo) ----------
+export function todaySP() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+export function addDays(d, n) {
+  const x = new Date(d + 'T12:00:00Z');
+  x.setUTCDate(x.getUTCDate() + n);
+  return x.toISOString().slice(0, 10);
+}
+export const weekdayOf = (d) => new Date(d + 'T12:00:00Z').getUTCDay();
+const WD = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+export const WD_LONG = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+export const monthName = (m) => MONTHS[m - 1];
+
+export function fmtDay(d, opts = {}) {
+  if (!d) return '';
+  const date = d.slice(0, 10);
+  const t = todaySP();
+  if (!opts.full) {
+    if (date === t) return 'hoje';
+    if (date === addDays(t, 1)) return 'amanhã';
+    if (date === addDays(t, -1)) return 'ontem';
+  }
+  const [, m, day] = date.split('-');
+  return `${WD[weekdayOf(date)]}, ${day}/${m}`;
+}
+export function fmtDateTime(dt) {
+  if (!dt) return '';
+  return fmtDay(dt) + (dt.length > 10 ? ` às ${dt.slice(11, 16)}` : '');
+}
+export function fmtStamp(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(d).replace(',', ' às');
+}
+export function fmtSize(b) {
+  if (b >= 1024 ** 3) return (b / 1024 ** 3).toFixed(2).replace('.', ',') + ' GB';
+  if (b >= 1024 ** 2) return (b / 1024 ** 2).toFixed(1).replace('.', ',') + ' MB';
+  return Math.max(1, Math.round(b / 1024)) + ' KB';
+}
+
+// ---------- Rótulos ----------
+export const STATUS = {
+  ideia: 'Ideia', producao: 'Em produção', revisao: 'Revisão interna', aguardando: 'Aguardando aprovação',
+  ajustes: 'Ajustes solicitados', aprovado: 'Aprovado', programado: 'Programado', publicado: 'Publicado',
+};
+export const STATUS_ORDER = Object.keys(STATUS);
+export const FORMAT = { reel: 'Reel', carrossel: 'Carrossel', post: 'Post', stories: 'Stories', video: 'Vídeo', outro: 'Outro' };
+export const NETWORK = { instagram: 'Instagram', tiktok: 'TikTok', linkedin: 'LinkedIn', facebook: 'Facebook', youtube: 'YouTube', outro: 'Outra' };
+export const VERSION_STATUS = { pendente: 'Aguardando aprovação', aprovado: 'Aprovada', ajustes: 'Ajustes pedidos', substituida: 'Substituída' };
+
+export const statusBadge = (s) => h(`span.badge.st-${s}`, STATUS[s] || s);
+export function profileTag(name, color) {
+  if (!name) return null;
+  return h('span.ptag', h('i', { style: { background: color || '#0F3D3E' } }), name);
+}
+
+// ---------- Avisos e janelas ----------
+let toastBox;
+export function toast(msg, kind = 'ok') {
+  if (!toastBox) toastBox = document.body.appendChild(h('div.toasts', { role: 'status', 'aria-live': 'polite' }));
+  const t = h(`div.toast.toast-${kind}`, msg);
+  toastBox.append(t);
+  setTimeout(() => t.classList.add('out'), kind === 'erro' ? 6000 : 3500);
+  setTimeout(() => t.remove(), kind === 'erro' ? 6500 : 4000);
+}
+
+export function modal(title, content, { wide = false, onClose } = {}) {
+  const prev = document.activeElement;
+  const close = () => {
+    wrap.remove();
+    document.removeEventListener('keydown', onKey);
+    document.body.classList.remove('has-modal');
+    prev?.focus?.();
+    onClose?.();
+  };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  const box = h(`div.modal${wide ? '.modal-wide' : ''}`, { role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+    h('div.modal-head', h('h2', title), h('button.icon-btn', { type: 'button', 'aria-label': 'Fechar', onclick: close }, icon('x'))),
+    h('div.modal-body', typeof content === 'function' ? content(close) : content));
+  const wrap = h('div.overlay', { onclick: (e) => { if (e.target === wrap) close(); } }, box);
+  document.body.append(wrap);
+  document.body.classList.add('has-modal');
+  document.addEventListener('keydown', onKey);
+  setTimeout(() => box.querySelector('input,textarea,select,button.btn')?.focus(), 30);
+  return close;
+}
+
+export function confirmDialog(title, text, okLabel = 'Confirmar', danger = false) {
+  return new Promise((resolve) => {
+    let done = false;
+    const close = modal(title, (cl) => h('div',
+      h('p.muted', text),
+      h('div.actions',
+        h('button.btn.btn-ghost', { type: 'button', onclick: () => { cl(); } }, 'Cancelar'),
+        h(`button.btn${danger ? '.btn-danger' : '.btn-primary'}`, { type: 'button', onclick: () => { done = true; cl(); resolve(true); } }, okLabel))),
+    { onClose: () => { if (!done) resolve(false); } });
+    void close;
+  });
+}
+
+// ---------- Formulários ----------
+export function field(label, input, hint) {
+  return h('label.field', h('span.field-label', label), input, hint ? h('small.hint', hint) : null);
+}
+export function select(name, options, value, attrs = {}) {
+  return h('select', { name, ...attrs },
+    options.map((o) => h('option', { value: o.value, selected: String(o.value) === String(value ?? '') }, o.label)));
+}
+export function formData(form) {
+  const out = {};
+  for (const el of form.elements) {
+    if (!el.name || el.disabled) continue;
+    if (el.type === 'checkbox') {
+      if (el.dataset.multi) { (out[el.name] ||= []); if (el.checked) out[el.name].push(el.value); }
+      else out[el.name] = el.checked;
+    } else out[el.name] = el.value;
+  }
+  return out;
+}
+export async function busy(btn, fn) {
+  if (btn.disabled) return;
+  const label = btn.innerHTML;
+  btn.disabled = true;
+  btn.classList.add('is-busy');
+  try { return await fn(); } finally { btn.disabled = false; btn.classList.remove('is-busy'); btn.innerHTML = label; }
+}
+
+export async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const ta = h('textarea', { style: { position: 'fixed', opacity: 0 } }, text);
+    document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove();
+  }
+  toast('Copiado.');
+}
+
+export const empty = (text, action) => h('div.empty', flower(36), h('p', text), action || null);
+export const loading = () => h('div.loading', flower(32), h('span', 'Carregando…'));
+export const isMobile = () => matchMedia('(max-width: 899px)').matches;
+export const firstName = (n) => String(n || '').trim().split(/\s+/)[0];
