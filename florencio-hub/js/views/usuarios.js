@@ -47,8 +47,37 @@ export default async function usuarios(main) {
             }) }, icon('plus', 18), 'Carregar exemplo')))));
 }
 
+// Campo "Empresa" do cliente, com opção de cadastrar uma empresa nova ali mesmo.
+const NOVA = '__nova__';
+function companyField(selected) {
+  const clients = state.boot.clients;
+  const nameInput = h('input', { type: 'text', name: 'new_client_name', placeholder: 'Ex.: Catanho Engenharia', maxLength: 160 });
+  const nameField = field('Nome da nova empresa', nameInput, 'Ela será criada em Clientes. Lá você completa perfis, contatos e equipe.');
+  const sel = select('client_id', [
+    { value: '', label: clients.length ? 'Escolha a empresa' : 'Nenhuma empresa cadastrada' },
+    ...clients.map((c) => ({ value: c.id, label: c.name })),
+    { value: NOVA, label: '+ Cadastrar nova empresa' },
+  ], selected || (clients.length ? '' : NOVA));
+  const sync = () => { nameField.hidden = sel.value !== NOVA; nameInput.required = sel.value === NOVA; };
+  sel.addEventListener('change', () => { sync(); if (sel.value === NOVA) nameInput.focus(); });
+  sync();
+  return h('div', field('Empresa', sel), nameField);
+}
+async function resolveCompany(d) {
+  if (d.role === 'cliente' && d.client_id === NOVA) {
+    const name = (d.new_client_name || '').trim();
+    if (!name) throw new Error('Informe o nome da nova empresa.');
+    const r = await api('/clients', { method: 'POST', body: { name } });
+    d.client_id = r.id;
+    await loadBoot(true);
+  }
+  delete d.new_client_name;
+  return d;
+}
+
 function teamChecks(selected = []) {
   return h('div.field', h('span.field-label', 'Contas atribuídas'),
+    state.boot.clients.length ? null : h('p.small.muted', 'Nenhuma empresa cadastrada ainda. Depois você marca as contas aqui ou na ficha de cada cliente.'),
     h('div.chips', state.boot.clients.map((c) => h('label.chip-check', h('input', { type: 'checkbox', name: 'clientIds', value: c.id, 'data-multi': '1', checked: selected.includes(c.id) }), h('span', c.name)))));
 }
 
@@ -59,7 +88,7 @@ export async function inviteModal(preset = {}, onDone) {
     const extra = h('div');
     const roleSel = select('role', Object.entries(ROLE).map(([value, label]) => ({ value, label })), preset.role || 'equipe');
     const renderExtra = () => {
-      if (roleSel.value === 'cliente') extra.replaceChildren(field('Empresa', select('client_id', [{ value: '', label: 'Escolha' }, ...state.boot.clients.map((c) => ({ value: c.id, label: c.name }))], preset.client_id || '', { required: true })));
+      if (roleSel.value === 'cliente') extra.replaceChildren(companyField(preset.client_id));
       else if (roleSel.value === 'equipe') extra.replaceChildren(teamChecks());
       else extra.replaceChildren(h('p.small.muted', { style: { marginBottom: '1rem' } }, 'Administradoras veem e gerenciam tudo.'));
     };
@@ -77,7 +106,7 @@ export async function inviteModal(preset = {}, onDone) {
       e.preventDefault();
       busy(form.querySelector('[type=submit]'), async () => {
         try {
-          const d = formData(form);
+          const d = await resolveCompany(formData(form));
           const r = await api('/users', { method: 'POST', body: d });
           close();
           linkModal({ name: d.name, phone: d.phone, has_password: false }, { kind: 'convite', link: r.link });
@@ -112,7 +141,7 @@ function editModal(u, onDone) {
     const extra = h('div');
     const roleSel = select('role', Object.entries(ROLE).map(([value, label]) => ({ value, label })), u.role);
     const renderExtra = () => {
-      if (roleSel.value === 'cliente') extra.replaceChildren(field('Empresa', select('client_id', [{ value: '', label: 'Escolha' }, ...state.boot.clients.map((c) => ({ value: c.id, label: c.name }))], u.client_id || '')));
+      if (roleSel.value === 'cliente') extra.replaceChildren(companyField(u.client_id));
       else if (roleSel.value === 'equipe') extra.replaceChildren(teamChecks(u.clientIds));
       else extra.replaceChildren();
     };
@@ -131,7 +160,7 @@ function editModal(u, onDone) {
       e.preventDefault();
       busy(form.querySelector('[type=submit]'), async () => {
         try {
-          const d = formData(form);
+          const d = await resolveCompany(formData(form));
           if (d.role === 'equipe' && !d.clientIds) d.clientIds = [];
           await api(`/users/${u.id}`, { method: 'PATCH', body: d });
           toast('Salvo.'); close(); onDone?.();

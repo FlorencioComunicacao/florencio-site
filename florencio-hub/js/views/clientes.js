@@ -55,8 +55,8 @@ export async function detail(main, { id }) {
     }
     const form = h('form',
       field('Nome', h('input', { type: 'text', name: 'name', value: c.name, required: true })),
-      h('div.grid-3',
-        field('Contato principal', h('input', { type: 'text', name: 'contact_name', value: c.contact_name })),
+      field('Contato principal', h('input', { type: 'text', name: 'contact_name', value: c.contact_name })),
+      h('div.grid-2',
         field('WhatsApp', h('input', { type: 'tel', name: 'contact_phone', value: c.contact_phone, placeholder: '(17) 99999-9999' })),
         field('E-mail', h('input', { type: 'email', name: 'contact_email', value: c.contact_email }))),
       h('div.grid-2',
@@ -176,7 +176,7 @@ export async function detail(main, { id }) {
         ups.map((u) => h('div', h('span.r-main', h('b', u.file.name),
           h('small', u.state === 'erro' ? u.error : `${Math.round(u.progress * 100)}% de ${fmtSize(u.file.size)}`),
           h(`div.progress${u.state === 'erro' ? '.err' : ''}`, h('i', { style: { width: Math.round(u.progress * 100) + '%' } }))),
-          u.state === 'erro' && !u.fatal ? h('button.btn.btn-light.btn-sm', { type: 'button', onclick: () => u.retry() }, 'Tentar novamente') : h('button.icon-btn', { type: 'button', 'aria-label': 'Cancelar', onclick: () => u.cancel() }, icon('x', 18))))))
+          u.state === 'erro' && !u.fatal ? h('button.btn.btn-light.btn-sm', { type: 'button', onclick: () => u.retry() }, 'Tentar novamente') : h('button.icon-btn', { type: 'button', 'aria-label': 'Cancelar', onclick: () => u.cancel() }, icon('x', 18)))))
         : h('p.small.muted', 'Logos, manuais de marca, fontes, fotos de referência.'));
   };
   const off = onUploadsChange((list) => {
