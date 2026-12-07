@@ -16,12 +16,11 @@
   },
 
   // Banco de dados do Hub (Cloudflare D1).
-  // Antes do primeiro deploy: crie o banco e cole o database_id aqui (veja florencio-hub/README.md).
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "florencio-hub",
-      "database_id": "COLE-AQUI-O-ID-DO-BANCO-D1",
+      "database_id": "542efac2-b7f1-4086-98db-fd9865a5b562",
       "migrations_dir": "florencio-hub/migrations"
     }
   ],
@@ -38,7 +37,7 @@
     "UPLOAD_PART_MB": "10",
     "TIMEZONE": "America/Sao_Paulo",
     // Iterações do hash de senha (10000 a 100000). Veja o README sobre o plano gratuito de Workers.
-    "PASSWORD_ITERATIONS": "100000"
+    "PASSWORD_ITERATIONS": "20000"
   },
 
   "observability": { "enabled": true }
