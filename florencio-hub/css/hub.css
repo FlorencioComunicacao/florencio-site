@@ -487,3 +487,7 @@ td.num { text-align: center; }
   .item .side { grid-column: 2; flex-wrap: wrap; }
   .item .thumb { margin-top: 2px; }
 }
+.ai-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

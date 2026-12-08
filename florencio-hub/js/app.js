@@ -11,6 +11,7 @@ const views = {
   clientes: () => import('./views/clientes.js'),
   entregas: () => import('./views/entregas.js'),
   usuarios: () => import('./views/usuarios.js'),
+  marketing: () => import('./views/marketing.js'),
   cliente: () => import('./views/cliente.js'),
 };
 
@@ -23,6 +24,7 @@ const ROUTES = [
   { re: /^clientes\/([\w-]+)$/, team: 'clientes:detail', keys: ['id'] },
   { re: /^entregas$/, team: 'entregas' },
   { re: /^usuarios$/, team: 'usuarios', admin: true },
+  { re: /^ia(?:\/([\w-]+))?$/, team: 'marketing', admin: true, keys: ['id'] },
   { re: /^aprovar\/([\w-]+)$/, team: 'cliente:approval', client: 'cliente:approval', keys: ['id'] },
 ];
 const PUBLIC = { entrar: loginView, 'recuperar-senha': forgotView, 'redefinir-senha': tokenView, convite: tokenView, configurar: setupView };
@@ -136,7 +138,7 @@ function shell(main, active) {
     ['producao', 'producao', 'Produção'],
     ['clientes', 'clientes', 'Clientes'],
     ['entregas', 'entregas', 'Entregas'],
-    ...(isAdmin() ? [['usuarios', 'usuarios', 'Usuários']] : []),
+    ...(isAdmin() ? [['ia', 'marketing', 'IA Florêncio'], ['usuarios', 'usuarios', 'Usuários']] : []),
   ];
   const navLink = ([p, ic, label]) => h(`a${ic === active ? '.active' : ''}`, { href: href(p), 'aria-current': ic === active ? 'page' : null }, icon(ic), label);
   const u = state.user;
@@ -165,6 +167,7 @@ function moreMenu() {
   modal('Mais', (close) => h('div.rowlist',
     h('div', h('a.r-main', { href: href('entregas'), onclick: close }, h('b', 'Entregas do mês'))),
     isAdmin() ? h('div', h('a.r-main', { href: href('usuarios'), onclick: close }, h('b', 'Usuários e acessos'))) : null,
+    isAdmin() ? h('div', h('a.r-main', { href: href('ia'), onclick: close }, h('b', 'IA Florêncio'))) : null,
     h('div', h('button.link-btn', { type: 'button', onclick: () => { close(); accountModal(); } }, 'Minha conta')),
     h('div', h('button.link-btn', { type: 'button', onclick: logout }, 'Sair')),
   ));

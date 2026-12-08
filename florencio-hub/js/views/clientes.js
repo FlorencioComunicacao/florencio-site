@@ -202,6 +202,7 @@ export async function detail(main, { id }) {
     h('div.page-head',
       h('div', h('h1.page-title', d.client.name), d.client.is_demo ? h('span.badge.demo-tag', 'Exemplo') : null),
       h('div.tools',
+        admin ? h('a.btn.btn-ghost', { href: href('ia/' + id) }, 'IA Florêncio') : null,
         h('a.btn.btn-ghost', { href: href('calendario'), onclick: () => { try { const s = JSON.parse(localStorage.getItem('fh:calendario') || '{}'); s.f = { ...(s.f || {}), cliente: id, perfil: '' }; localStorage.setItem('fh:calendario', JSON.stringify(s)); } catch { /* */ } } }, icon('calendario', 18), 'Calendário'),
         h('button.btn.btn-primary', { type: 'button', onclick: () => openNewContent({ client_id: id }) }, icon('plus', 18), 'Novo conteúdo'))),
     h('div.two-col',
