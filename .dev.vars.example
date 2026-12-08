@@ -10,6 +10,7 @@ SETUP_TOKEN=troque-por-um-codigo-longo-e-aleatorio
 
 # Opcional: endereço público usado nos links (padrão: o endereço acessado)
 # APP_ORIGIN=https://florenciocomunicacao.com.br
-# IA Florêncio (opcional). Em produção, cadastre OPENAI_API_KEY como segredo.
+
+# IA Florêncio: usa o Workers AI (gratuito, sem chave). Opcional: OpenAI paga.
 # OPENAI_API_KEY=
 # MARKETING_AI_MODEL=

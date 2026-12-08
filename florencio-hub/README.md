@@ -187,8 +187,11 @@ $env:GRANDE_MB=1024; npm run test:hub
 | `UPLOAD_PART_MB` | `wrangler.jsonc` | Tamanho de cada parte (5 a 95 MB) |
 | `PASSWORD_ITERATIONS` | `wrangler.jsonc` | Iterações do hash de senha |
 | `TIMEZONE` | `wrangler.jsonc` | Fuso das datas (America/Sao_Paulo) |
-# IA Florêncio
+
+## IA Florêncio
 
 A guia **IA Florêncio**, disponível para administradoras, tem uma conversa por cliente e um atalho para planejar a próxima semana. Também pode ser aberta pela ficha do cliente. A conversa usa a ficha, os perfis ativos, as rotinas, os conteúdos recentes e as orientações salvas no próprio Hub. A resposta e as peças propostas ficam no histórico daquele cliente. **Criar ideias na produção** insere as peças com status Ideia e datas sugeridas. **Salvar na base do cliente** guarda a orientação editável para próximos pedidos.
 
-Para ativar localmente, configure `OPENAI_API_KEY` e `MARKETING_AI_MODEL` em `.dev.vars`. Em produção, cadastre ambos como segredos da Cloudflare e aplique as migrações D1 antes do deploy. Escolha um modelo compatível com Chat Completions e JSON mode. A chave deve pertencer à agência. A API recebe o contexto textual do cliente e pode gerar cobrança por uso. O Hub não lê conversas externas nem o conteúdo dos anexos.
+A IA usa o **Workers AI** da Cloudflare (binding `AI` no `wrangler.jsonc`, modelo Llama 3.3 70B). Não precisa de chave: a conta já está conectada. No plano gratuito de Workers há uma cota diária gratuita; quando ela acaba, a IA avisa e volta a responder no dia seguinte, sem cobrança. Para trocar o modelo, defina `WORKERS_AI_MODEL` nas `vars`. O contexto textual do cliente é enviado ao Workers AI; o Hub não lê conversas externas nem o conteúdo dos anexos.
+
+Opcional: para usar a OpenAI (pago), cadastre os segredos `OPENAI_API_KEY` e `MARKETING_AI_MODEL`. Com os dois presentes, o Hub passa a usar a OpenAI.
