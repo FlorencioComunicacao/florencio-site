@@ -40,7 +40,10 @@
     "UPLOAD_PART_MB": "10",
     "TIMEZONE": "America/Sao_Paulo",
     // Iterações do hash de senha (10000 a 100000). Veja o README sobre o plano gratuito de Workers.
-    "PASSWORD_ITERATIONS": "20000"
+    "PASSWORD_ITERATIONS": "20000",
+    // Modelo da OpenAI usado pela IA Florêncio (precisa aceitar Chat Completions e JSON mode).
+    // A chave OPENAI_API_KEY fica como segredo: npx wrangler secret put OPENAI_API_KEY
+    "MARKETING_AI_MODEL": "gpt-4.1-mini"
   },
 
   "observability": { "enabled": true }
