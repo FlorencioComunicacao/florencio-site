@@ -380,19 +380,77 @@
         });
     }
 
-    /* ---------- Contact form ---------- */
-    const form = $('#contatoForm');
-    form?.addEventListener('submit', e => {
-        e.preventDefault();
-        const btn = $('button[type="submit"]', form);
-        const original = btn.textContent;
-        btn.textContent = 'Mensagem enviada ✓';
-        btn.disabled = true;
-        setTimeout(() => {
-            btn.textContent = original;
-            btn.disabled = false;
-            form.reset();
-        }, 2500);
-        // Substitua por integração real (e-mail, CRM ou WhatsApp API)
-    });
+    /* ---------- Contato: monta a mensagem e abre o WhatsApp ---------- */
+    const zapForm = $('#zapForm');
+    if (zapForm) {
+        const WHATS = '5517981613939';
+        const zapText = $('#zapText');
+        const zapPreview = $('#zapPreview');
+        const zapBtn = $('#zapBtn');
+        const zapNome = $('#zapNome');
+        // segmento: trecho que completa "tenho uma marca ..." ('' = Outro); null = nada escolhido
+        const escolha = { segmento: null, necessidade: '' };
+
+        const montarMensagem = () => {
+            const nome = zapNome.value.trim();
+            const marca = escolha.segmento ? `tenho uma marca ${escolha.segmento}` : '';
+            const partes = ['Olá!'];
+            if (nome && marca) partes.push(`Sou ${nome} e ${marca}.`);
+            else if (nome) partes.push(`Sou ${nome}.`);
+            else if (marca) partes.push(`T${marca.slice(1)}.`);
+            partes.push(escolha.necessidade
+                ? `Quero solicitar um posicionamento com a Florêncio. Hoje, o que mais preciso é ${escolha.necessidade}.`
+                : 'Quero solicitar um posicionamento para a minha marca com a Florêncio.');
+            partes.push('Podemos conversar?');
+            return partes.join(' ');
+        };
+
+        const atualizar = (bump = true) => {
+            const msg = montarMensagem();
+            zapText.textContent = msg;
+            zapBtn.href = `https://wa.me/${WHATS}?text=${encodeURIComponent(msg)}`;
+            zapBtn.classList.toggle('is-ready', escolha.segmento !== null && Boolean(escolha.necessidade));
+            if (bump && !reduceMotion) {
+                zapPreview.classList.remove('is-bump');
+                void zapPreview.offsetWidth; // reinicia a animação
+                zapPreview.classList.add('is-bump');
+            }
+        };
+
+        $$('.zap__chips', zapForm).forEach(grupo => {
+            const chave = grupo.dataset.group;
+            $$('.chip', grupo).forEach(chip => {
+                chip.setAttribute('aria-pressed', 'false');
+                chip.addEventListener('click', () => {
+                    const jaMarcado = chip.classList.contains('is-on');
+                    $$('.chip', grupo).forEach(c => {
+                        c.classList.remove('is-on');
+                        c.setAttribute('aria-pressed', 'false');
+                    });
+                    if (!jaMarcado) {
+                        chip.classList.add('is-on');
+                        chip.setAttribute('aria-pressed', 'true');
+                    }
+                    const vazio = chave === 'segmento' ? null : '';
+                    escolha[chave] = jaMarcado ? vazio : chip.dataset.value;
+                    atualizar();
+                });
+            });
+        });
+
+        zapNome.addEventListener('input', () => atualizar(false));
+        zapForm.addEventListener('submit', e => {
+            e.preventDefault();
+            zapBtn.click();
+        });
+        atualizar(false);
+
+        // Esconde o botão flutuante do WhatsApp enquanto a prévia está na tela
+        const flutuante = $('.whatsapp-float');
+        const phone = $('.phone');
+        if (flutuante && phone) {
+            new IntersectionObserver(([e]) => flutuante.classList.toggle('is-hidden', e.isIntersecting))
+                .observe(phone);
+        }
+    }
 })();

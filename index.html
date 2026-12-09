@@ -40,6 +40,10 @@
                 <use href="#petal" transform="rotate(240)" />
                 <use href="#petal" transform="rotate(300)" />
             </symbol>
+            <symbol id="icon-whatsapp" viewBox="0 0 24 24">
+                <path fill="currentColor" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z" />
+                <path fill="currentColor" d="M12.004 2C6.486 2 2 6.486 2 12.004c0 1.87.508 3.699 1.47 5.302L2 22l4.828-1.442a9.96 9.960 0 0 0 5.176 1.442h.004c5.518 0 10.004-4.486 10.004-10.004S17.522 2 12.004 2zm0 18.156a8.14 8.14 0 0 1-4.150-1.137l-.298-.177-3.098.925.928-3.019-.194-.31a8.15 8.15 0 0 1-1.240-4.434c0-4.502 3.650-8.152 8.152-8.152s8.152 3.650 8.152 8.152-3.650 8.152-8.152 8.152z" />
+            </symbol>
             <linearGradient id="petalGrad" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0" stop-color="#F7F5F1" />
                 <stop offset="1" stop-color="#9CCBC3" />
@@ -366,29 +370,72 @@
                 <div class="contato__info reveal">
                     <span class="eyebrow eyebrow--dark">Contato</span>
                     <h2 class="title-lg">Vamos conversar sobre sua marca.</h2>
-                    <p class="contato__lead">Conte um pouco sobre seu projeto e retornamos em até 1 dia útil.</p>
-                    <ul class="contato__list">
-                        <li><strong>E-mail</strong><a href="mailto:contato@florencio.com.br">contato@florencio.com.br</a></li>
-                        <li><strong>WhatsApp</strong><a href="https://wa.me/5517981613939" target="_blank" rel="noopener">(17) 98161-3939</a></li>
-                        <li><strong>Localização</strong><span>São José do Rio Preto, SP</span></li>
-                    </ul>
+                    <p class="contato__lead">Monte seu pedido em 3 toques e fale direto com a gente no WhatsApp. Sem formulário, sem espera.</p>
+
+                    <form class="zap" id="zapForm" novalidate>
+                        <fieldset class="zap__step">
+                            <legend><b>1</b> Qual é o seu segmento?</legend>
+                            <div class="zap__chips" data-group="segmento">
+                                <button type="button" class="chip" data-value="na área da saúde">Saúde</button>
+                                <button type="button" class="chip" data-value="no mercado imobiliário">Imobiliário</button>
+                                <button type="button" class="chip" data-value="no varejo e moda">Varejo e moda</button>
+                                <button type="button" class="chip" data-value="na gastronomia">Gastronomia</button>
+                                <button type="button" class="chip" data-value="de prestação de serviços">Serviços</button>
+                                <button type="button" class="chip" data-value="pessoal">Marca pessoal</button>
+                                <button type="button" class="chip" data-value="">Outro</button>
+                            </div>
+                        </fieldset>
+
+                        <fieldset class="zap__step">
+                            <legend><b>2</b> O que sua marca precisa agora?</legend>
+                            <div class="zap__chips" data-group="necessidade">
+                                <button type="button" class="chip" data-value="definir o posicionamento da marca">Posicionamento</button>
+                                <button type="button" class="chip" data-value="criar ou renovar a identidade visual">Identidade visual</button>
+                                <button type="button" class="chip" data-value="profissionalizar as redes sociais">Redes sociais</button>
+                                <button type="button" class="chip" data-value="um diagnóstico completo, ainda não sei por onde começar">Ainda não sei</button>
+                            </div>
+                        </fieldset>
+
+                        <fieldset class="zap__step">
+                            <legend><b>3</b> Como podemos te chamar?</legend>
+                            <label class="zap__name">
+                                <input type="text" id="zapNome" name="nome" placeholder="Seu nome (opcional)" autocomplete="given-name" maxlength="40">
+                            </label>
+                        </fieldset>
+                    </form>
+
+                    <p class="contato__local">São José do Rio Preto, SP · Atendemos todo o Brasil</p>
                 </div>
 
-                <form class="contato__form reveal" id="contatoForm">
-                    <label class="field">
-                        <input type="text" name="nome" placeholder=" " required>
-                        <span>Nome</span>
-                    </label>
-                    <label class="field">
-                        <input type="email" name="email" placeholder=" " required>
-                        <span>E-mail</span>
-                    </label>
-                    <label class="field">
-                        <textarea name="mensagem" rows="4" placeholder=" " required></textarea>
-                        <span>Mensagem</span>
-                    </label>
-                    <button type="submit" class="btn btn--dark btn--block magnetic">Enviar mensagem</button>
-                </form>
+                <div class="phone reveal" aria-label="Prévia da mensagem no WhatsApp">
+                    <div class="phone__top">
+                        <span class="phone__avatar">
+                            <svg viewBox="-100 -100 200 200"><use href="#flower" x="-100" y="-100" width="200" height="200" /></svg>
+                        </span>
+                        <span class="phone__who">
+                            <strong>Florêncio Comunicação</strong>
+                            <small><i class="phone__dot"></i> online agora</small>
+                        </span>
+                    </div>
+
+                    <div class="phone__chat">
+                        <div class="bubble bubble--in">
+                            Oi! 👋 Que bom te ver por aqui. Conta pra gente sobre a sua marca?
+                            <time>agora</time>
+                        </div>
+                        <div class="bubble bubble--out" id="zapPreview" aria-live="polite">
+                            <span id="zapText"></span>
+                            <time>agora ✓✓</time>
+                        </div>
+                        <div class="bubble bubble--typing" aria-hidden="true"><i></i><i></i><i></i></div>
+                    </div>
+
+                    <a href="https://wa.me/5517981613939" id="zapBtn" class="zap__btn magnetic" target="_blank" rel="noopener">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-whatsapp" /></svg>
+                        <span>Solicitar meu posicionamento</span>
+                    </a>
+                    <p class="phone__note">Abre o WhatsApp com a mensagem pronta. Você só aperta enviar.</p>
+                </div>
             </div>
         </section>
 
