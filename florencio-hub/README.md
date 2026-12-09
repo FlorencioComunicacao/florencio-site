@@ -181,7 +181,9 @@ $env:GRANDE_MB=1024; npm run test:hub
 | Nome | Onde | Para quê |
 |---|---|---|
 | `SETUP_TOKEN` | segredo | Código para criar a primeira administradora |
-| `RESEND_API_KEY`, `MAIL_FROM` | segredo (opcional) | E-mail de recuperação de senha |
+| `RESEND_API_KEY`, `MAIL_FROM` | segredo (opcional) | E-mail de recuperação de senha e aviso de proposta aprovada |
+| `PROPOSALS_NOTIFY_EMAIL` | segredo ou variável | E-mail institucional que recebe “PROPOSTA APROVADA” (vários separados por vírgula) |
+| `MAIL_DEV_LOG` | só no `.dev.vars` | `1` mostra os e-mails no console local quando não há Resend |
 | `APP_ORIGIN` | segredo ou variável (opcional) | Endereço usado nos links (padrão: o endereço acessado) |
 | `MAX_UPLOAD_MB` | `wrangler.jsonc` | Limite por arquivo (padrão 5120 = 5 GB) |
 | `UPLOAD_PART_MB` | `wrangler.jsonc` | Tamanho de cada parte (5 a 95 MB) |
@@ -195,3 +197,22 @@ A guia **IA Florêncio**, disponível para administradoras, tem uma conversa por
 A IA usa o **Workers AI** da Cloudflare (binding `AI` no `wrangler.jsonc`, modelo Llama 3.3 70B). Não precisa de chave: a conta já está conectada. No plano gratuito de Workers há uma cota diária gratuita; quando ela acaba, a IA avisa e volta a responder no dia seguinte, sem cobrança. Para trocar o modelo, defina `WORKERS_AI_MODEL` nas `vars`. O contexto textual do cliente é enviado ao Workers AI; o Hub não lê conversas externas nem o conteúdo dos anexos.
 
 Opcional: para usar a OpenAI (pago), cadastre os segredos `OPENAI_API_KEY` e `MARKETING_AI_MODEL`. Com os dois presentes, o Hub passa a usar a OpenAI.
+
+## Propostas e contratos
+
+A guia **Propostas e contratos** (só administradoras) cria propostas, liga cada uma a um cliente e gera links individuais de assinatura. Também acompanha o status (rascunho, enviada, visualizada, aprovada, recusada, expirada) e guarda os documentos assinados e as evidências.
+
+**Como publicar uma proposta (ex.: Catanho):**
+
+1. Aplique as tabelas uma vez em produção: `npm run db:migrate:remote`.
+2. No Hub, abra **Propostas e contratos › Nova proposta**. Escolha o cliente e informe valor, responsável que vai assinar, e-mail do responsável (necessário se o código de verificação estiver ligado) e o endereço (`catanho`). Depois envie o arquivo HTML da proposta.
+3. A página fica em `https://florenciocomunicacao.com.br/catanho/`. Sem link individual, ela mostra só um aviso de acesso restrito. Se “Permitir ver a proposta pelo endereço sem link individual” estiver ligado, ela pode ser vista, mas não assinada.
+4. Clique em **Gerar link de assinatura** e envie o link ao cliente. Ele aparece uma única vez, e gerar outro cancela o anterior.
+
+**O que é registrado em cada aceite:** nome do signatário, CPF validado, assinatura desenhada (imagem e traços), IP público, horário oficial do servidor, aparelho e navegador, protocolo único, versão exata do HTML com SHA-256 e texto do aceite. Tudo fica em tabelas que o banco não deixa alterar nem apagar. A tela de sucesso só aparece depois que o aceite foi gravado no banco.
+
+**Documentos gerados automaticamente:** proposta aprovada (PDF), termo de aceite com a assinatura (PDF) e certificado de evidências (PDF, com o hash dos outros dois). O cliente baixa a cópia pelo mesmo link durante 90 dias depois da assinatura. A equipe baixa tudo pelo Hub.
+
+**Privacidade e retenção:** CPF e assinatura nunca vão para o `localStorage`. Eles ficam só no banco privado e aparecem mascarados fora da área administrativa. As páginas de assinatura não são indexadas. As evidências são mantidas por 5 anos (campo `retain_until`). O aviso de privacidade está em `server/proposals.js` (`PRIVACY_TEXT`) e deve passar pela revisão do jurídico.
+
+**Testar:** com `npm run dev` ligado, rode `node florencio-hub/tests/propostas.mjs`. Para usar o HTML real, defina antes `$env:PROPOSTA_HTML="C:\caminho\index.html"`.

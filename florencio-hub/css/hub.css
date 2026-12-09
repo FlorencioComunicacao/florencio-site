@@ -491,3 +491,31 @@ td.num { text-align: center; }
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* ---------- Propostas e contratos ---------- */
+.block { display: block; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .78rem; word-break: break-all; }
+.pst-rascunho, .pst-arquivada { background: #ECEAE5; color: #4B5555; }
+.pst-enviada { background: #E8E4F4; color: #4F4583; }
+.pst-visualizada { background: #E2ECF4; color: #285170; }
+.pst-aprovada { background: var(--ok-soft); color: var(--ok); }
+.pst-recusada { background: var(--danger-soft); color: var(--danger); }
+.pst-expirada { background: var(--warn-soft); color: var(--warn); }
+.lk-ativo { background: var(--mint-soft); color: var(--petroleo); }
+.lk-assinado { background: var(--ok-soft); color: var(--ok); }
+.lk-revogado, .lk-substituido { background: #ECEAE5; color: #6B7575; }
+.lk-expirado { background: var(--warn-soft); color: var(--warn); }
+.prop-summary b { font-size: 1.7rem; }
+.prop-table td small { font-size: .78rem; margin-top: 2px; }
+.prop-table tbody tr:hover { background: #FBFAF8; }
+.prop-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 1.2rem; align-items: start; }
+.prop-grid .card + .card { margin-top: 0; }
+@media (max-width: 1050px) { .prop-grid { grid-template-columns: 1fr; } }
+.row-actions { display: flex; gap: .3rem; flex-wrap: wrap; }
+.sig-top { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 1rem; align-items: center; margin-bottom: 1rem; }
+.sig-img { width: 100%; aspect-ratio: 3 / 1; object-fit: contain; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: .4rem; }
+@media (max-width: 600px) { .sig-top { grid-template-columns: 1fr; } }
+.doc-buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .8rem; }
+.sig-card details > summary { cursor: pointer; font-size: .9rem; color: var(--petroleo-light); margin: .4rem 0 .8rem; }
+.kv-wide { grid-template-columns: 150px minmax(0, 1fr); }
+@media (max-width: 600px) { .kv, .kv-wide { grid-template-columns: 1fr; gap: .1rem; } .kv dd { margin-bottom: .5rem; } }

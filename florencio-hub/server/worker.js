@@ -6,6 +6,7 @@ import { dataRoutes } from './data.js';
 import { fileRoutes } from './files.js';
 import { demoRoutes } from './demo.js';
 import { marketingRoutes } from './marketing.js';
+import { publicRoutes, proposalRoutes, servePublicPage } from './proposals.js';
 
 const SECURITY_HEADERS = {
   'x-frame-options': 'DENY',
@@ -15,18 +16,21 @@ const SECURITY_HEADERS = {
 };
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, exec) {
     const url = new URL(request.url);
     const p = url.pathname;
 
     if (p === BASE) return Response.redirect(`${url.origin}${BASE}/${url.search}`, 301);
-    if (p.startsWith(API + '/')) return handleApi(request, env, url);
+    if (p.startsWith(API + '/')) return handleApi(request, env, url, exec);
     if (p.startsWith(BASE + '/')) return handleApp(request, env, url);
+    // Propostas publicadas pelo Hub (ex.: /catanho/). Só chega aqui o que não é arquivo estático do site.
+    const proposal = await servePublicPage(request, env, url);
+    if (proposal) return proposal;
     return env.ASSETS.fetch(request);
   },
 };
 
-async function handleApi(request, env, url) {
+async function handleApi(request, env, url, exec) {
   const method = request.method;
   const path = url.pathname.slice(API.length);
   try {
@@ -38,8 +42,8 @@ async function handleApi(request, env, url) {
       }
     }
     const user = await loadUser(request, env);
-    const ctx = { request, env, url, path, method, user };
-    for (const routes of [authRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes]) {
+    const ctx = { request, env, url, path, method, user, exec };
+    for (const routes of [publicRoutes, authRoutes, proposalRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes]) {
       const res = await routes(ctx);
       if (res) return res;
     }

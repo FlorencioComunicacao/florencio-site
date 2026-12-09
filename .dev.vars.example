@@ -8,6 +8,11 @@ SETUP_TOKEN=troque-por-um-codigo-longo-e-aleatorio
 # RESEND_API_KEY=
 # MAIL_FROM=Florêncio Hub <hub@florenciocomunicacao.com.br>
 
+# Propostas: e-mail institucional que recebe "PROPOSTA APROVADA" (usa o Resend acima)
+# PROPOSALS_NOTIFY_EMAIL=
+# Só no computador: mostra os e-mails no console quando não há RESEND_API_KEY
+# MAIL_DEV_LOG=1
+
 # Opcional: endereço público usado nos links (padrão: o endereço acessado)
 # APP_ORIGIN=https://florenciocomunicacao.com.br
 

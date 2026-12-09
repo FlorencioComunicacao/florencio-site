@@ -73,6 +73,7 @@ const ICONS = {
   refresh: 'M20 11a8 8 0 10-2.3 5.7M20 4v7h-7',
   chat: 'M4 5h16v11H8l-4 4z',
   filter: 'M4 5h16l-6 8v6l-4-2v-4z',
+  propostas: 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h6M9 17h3M14 19l2-2 3 3',
 };
 export function icon(name, size = 20) {
   const ns = 'http://www.w3.org/2000/svg';

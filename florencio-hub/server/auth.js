@@ -131,16 +131,28 @@ async function findToken(env, token) {
   return row;
 }
 
-async function sendMail(env, to, subject, text) {
+// Envio de e-mail pelo Resend (segredos RESEND_API_KEY e MAIL_FROM). Em desenvolvimento,
+// MAIL_DEV_LOG=1 mostra o e-mail no terminal em vez de enviar.
+export async function sendMail(env, to, subject, text, html) {
+  if (env.MAIL_DEV_LOG === '1' && !env.RESEND_API_KEY) {
+    console.log(`
+[e-mail de teste] Para: ${to}
+Assunto: ${subject}
+${text}
+`);
+    return true;
+  }
   if (!env.RESEND_API_KEY || !env.MAIL_FROM) return false;
   try {
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ from: env.MAIL_FROM, to: [to], subject, text }),
+      body: JSON.stringify({ from: env.MAIL_FROM, to: [to], subject, text, ...(html ? { html } : {}) }),
     });
+    if (!r.ok) console.error('Resend recusou o e-mail:', r.status, (await r.text()).slice(0, 300));
     return r.ok;
-  } catch {
+  } catch (e) {
+    console.error('Falha ao enviar e-mail:', e?.message);
     return false;
   }
 }

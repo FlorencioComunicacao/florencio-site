@@ -1,0 +1,70 @@
+/* Florêncio Hub · estilos do módulo de aceite eletrônico (complementa o visual da própria proposta). */
+#signForm.fh-locked #signaturePad { opacity: .55; cursor: not-allowed; }
+#signForm .fh-msg { font-size: 13px; line-height: 1.5; padding: 10px 12px; border-radius: 8px; }
+#signForm .fh-msg-erro { background: #f6e4e0; color: #8a2f20; }
+#signForm .fh-msg-ok { background: #e1efe6; color: #2f6e4f; }
+#signForm input:disabled { background: #f1f2ef; }
+#padShell.expanded .fh-clear-expanded, .fh-clear-expanded {
+  min-height: 44px; padding: 10px 14px; border: 1px solid #b9c8bf; border-radius: 8px; background: #fff; color: #123D36; font: inherit; font-size: 13px; cursor: pointer;
+}
+.fh-clear-expanded[hidden] { display: none !important; }
+
+.fh-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.fh-row.fh-end { justify-content: flex-end; margin-top: 16px; }
+.fh-btn, .fh-btn-light {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 11px 18px; border-radius: 100px;
+  font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; text-align: center; line-height: 1.3;
+}
+.fh-btn { background: #123D36; color: #fff !important; border: 1px solid #123D36; }
+.fh-btn-light { background: #fff; color: #123D36 !important; border: 1px solid #b9c8bf; }
+.fh-btn.fh-wa { background: #1f7a4a; border-color: #1f7a4a; }
+.fh-link { background: none; border: 0; padding: 4px 0; color: #123D36; text-decoration: underline; text-underline-offset: 3px; font: inherit; font-size: 13px; cursor: pointer; }
+.fh-privacy { margin: -4px 0 0; }
+
+.fh-inapp { border: 1px solid #e3d3a6; background: #fbf4e1; color: #5f4710; border-radius: 10px; padding: 12px 14px; font-size: 13px; line-height: 1.5; display: grid; gap: 10px; }
+.fh-inapp p { margin: 0; color: inherit; }
+.fh-inapp-block { border-color: #e0b5ab; background: #f6e4e0; color: #7a2b1d; }
+
+.fh-code { display: grid; gap: 8px; padding: 12px; border: 1px solid #d9ded9; border-radius: 10px; background: #fff; }
+.fh-code label { font-size: 13px; font-weight: 600; }
+.fh-code input { flex: 1 1 140px; min-width: 0; font-size: 20px; letter-spacing: .3em; padding: 10px 12px; border: 1px solid #a5a5a5; border-radius: 8px; min-height: 48px; }
+
+.fh-done { display: grid; gap: 12px; padding: 22px; border-radius: 14px; background: #fff; border: 1px solid #cfe0d4; color: #19382e; }
+.fh-done h3 { margin: 0; font-size: 22px; }
+.fh-done p { margin: 0; color: #3c4a44; }
+.fh-meta { font-size: 12px; color: #64706a !important; }
+.fh-check { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: #e1efe6; color: #2f6e4f; font-size: 26px; font-weight: 700; }
+
+.fh-overlay {
+  position: fixed; inset: 0; z-index: 100000; background: rgba(20, 35, 30, .72); display: flex;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  overflow-y: auto; -webkit-overflow-scrolling: touch;
+}
+.fh-modal { margin: auto; background: #fff; color: #19201e; border-radius: 18px; padding: 26px 22px; width: min(100%, 480px); box-shadow: 0 20px 60px rgba(0,0,0,.25); font-size: 14px; line-height: 1.6; }
+.fh-modal h3 { margin: 0 0 10px; font-size: 19px; }
+.fh-modal p { margin: 0 0 10px; color: #3c4a44; }
+.fh-success .fh-modal { display: grid; gap: 12px; text-align: center; justify-items: center; padding: 34px 24px; }
+.fh-success h2 { margin: 4px 0 0; font-size: 26px; line-height: 1.2; letter-spacing: -.03em; color: #123D36; }
+.fh-success .fh-btn, .fh-success .fh-btn-light { width: 100%; }
+.fh-success .fh-check { width: 66px; height: 66px; font-size: 32px; }
+
+/* Área padrão (propostas cujo arquivo não traz uma área de assinatura) */
+.fh-std { max-width: 1100px; margin: 40px auto; padding: 28px 5%; display: grid; grid-template-columns: 1fr 1.25fr; gap: 28px; font-family: inherit; }
+.fh-std .fh-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: #64706a; }
+.fh-std h2 { margin: 8px 0 10px; }
+.fh-std #signForm { display: grid; gap: 12px; min-width: 0; }
+.fh-std #signForm label { font-size: 13px; font-weight: 600; }
+.fh-std #cpfSign { width: 100%; padding: 13px; border: 1px solid #a5a5a5; border-radius: 8px; font: inherit; font-size: 16px; min-height: 48px; box-sizing: border-box; }
+.fh-std #signaturePad { width: 100%; height: clamp(170px, 32vw, 250px); background: #fff; border: 1px solid #aaa; border-radius: 8px; touch-action: none; display: block; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.fh-std .padActions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+.fh-std .padActions button, .fh-std #clearSign { min-height: 44px; padding: 10px 14px; border: 1px solid #b9c8bf; border-radius: 8px; background: #fff; color: #123D36; font: inherit; font-size: 13px; cursor: pointer; justify-self: end; }
+.fh-std .padActions [hidden] { display: none !important; }
+.fh-std #padShell.expanded { position: fixed; inset: 0; z-index: 99999; background: #f2f5f1; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+.fh-std #padShell.expanded #signaturePad { height: min(60vh, 420px); flex-shrink: 0; }
+.fh-std .signCheck { display: flex; gap: 9px; align-items: flex-start; font-weight: 400 !important; line-height: 1.5; }
+.fh-std .signCheck input { width: 22px; height: 22px; flex: none; margin-top: 2px; }
+.fh-std .signHint, .fh-std .signPrivacy { font-size: 12px; color: #64706a; margin: 0; }
+.fh-std #submitSign { width: 100%; min-height: 50px; }
+.fh-std #submitSign:disabled { opacity: .5; cursor: not-allowed; }
+@media (max-width: 700px) { .fh-std { grid-template-columns: 1fr; } }
+@media print { .fh-inapp, .fh-overlay, .fh-privacy, .fh-code { display: none !important; } }
