@@ -3,19 +3,23 @@ import { api } from '../api.js';
 import { h, clear, icon, href, todaySP, addDays, weekdayOf, monthName, WD_LONG, isMobile, statusBadge, profileTag, FORMAT, STATUS } from '../ui.js';
 import { state, loadBoot, remember } from '../state.js';
 import { filterBar, qs, newButton, fab, openNewContent } from './common.js';
+import { taskEditor, SIDE } from './tarefas.js';
 
 const KINDS = {
   publicacao: { label: 'Publicação', short: '' },
   producao: { label: 'Prazo de produção', short: 'Produção' },
   aprovacao: { label: 'Prazo de aprovação', short: 'Aprovação' },
+  tarefa: { label: 'Tarefas da Florêncio', short: '' },
+  tarefa_cliente: { label: 'Tarefas do cliente', short: '' },
 };
+const ORDER = { publicacao: 0, producao: 1, aprovacao: 2, tarefa: 3, tarefa_cliente: 4 };
 const DOW = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
 export default async function calendario(main) {
   await loadBoot();
   const saved = remember('calendario') || {};
   const values = { cliente: '', perfil: '', responsavel: '', formato: '', status: '', ...saved.f };
-  const kinds = { publicacao: true, producao: true, aprovacao: true, ...saved.k };
+  const kinds = { publicacao: true, producao: true, aprovacao: true, tarefa: true, tarefa_cliente: true, ...saved.k };
   let mode = saved.mode && !isMobile() ? saved.mode : (isMobile() ? 'lista' : 'mes');
   let anchor = todaySP();
 
@@ -41,15 +45,22 @@ export default async function calendario(main) {
     save();
     renderToolbar();
     const { from, to } = range();
-    const data = await api('/contents' + qs({ ...values, de: from, ate: to }));
+    const [data, tdata] = await Promise.all([
+      api('/contents' + qs({ ...values, de: from, ate: to })),
+      kinds.tarefa || kinds.tarefa_cliente ? api('/tasks' + qs({ cliente: values.cliente, responsavel: values.responsavel, de: from, ate: to })) : { tasks: [] },
+    ]);
     const events = [];
+    for (const t of tdata.tasks) {
+      const kind = t.side === 'cliente' ? 'tarefa_cliente' : 'tarefa';
+      if (kinds[kind]) events.push({ kind, date: t.date, time: t.time, t });
+    }
     for (const c of data.contents) {
       const push = (kind, date, time) => { if (kinds[kind] && date && date >= from && date <= to) events.push({ kind, date, time, c }); };
       push('publicacao', c.publish_at?.slice(0, 10), c.publish_at?.slice(11, 16));
       push('producao', c.due_production, '');
       push('aprovacao', c.due_approval, '');
     }
-    events.sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+    events.sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || (a.time || '99').localeCompare(b.time || '99'));
     const byDay = {};
     for (const e of events) (byDay[e.date] ||= []).push(e);
     if (mode === 'mes') renderMonth(from, to, byDay);
@@ -80,7 +91,18 @@ export default async function calendario(main) {
       h('label.chip-check', h('input', { type: 'checkbox', checked: kinds[k], onchange: (e) => { kinds[k] = e.target.checked; load(); } }), h('span', v.label))));
   };
 
-  const ev = (e, { long = false } = {}) => {
+  const taskEv = (e, { long = false } = {}) => {
+    const t = e.t;
+    const tip = `Tarefa (${SIDE[t.side]}): ${t.title}${t.client_name ? ' · ' + t.client_name : ''}${t.status === 'feita' ? ' · concluída' : ''}`;
+    return h(`button.ev.k-tarefa.side-${t.side}${t.status === 'feita' ? '.done' : ''}`, { type: 'button', title: tip, onclick: () => taskEditor(t, {}, load) },
+      h('span.k', `${t.status === 'feita' ? '✓' : '○'}${t.time ? ' ' + t.time : ''}`),
+      t.title,
+      long ? h('div.small.muted', { style: { marginTop: '2px' } }, [values.cliente ? '' : t.client_name, t.side === 'cliente' ? 'Cliente' : (t.assignee_name || 'Florêncio')].filter(Boolean).join(' · ')) : null);
+  };
+
+  const ev = (e, opts = {}) => {
+    if (e.t) return taskEv(e, opts);
+    const { long = false } = opts;
     const c = e.c;
     const tip = `${KINDS[e.kind].label}: ${c.title} · ${c.client_name}${c.profile_name ? ' · ' + c.profile_name : ''} · ${STATUS[c.status]}`;
     return h(`a.ev.k-${e.kind}`, { href: href(`conteudo/${c.id}`), title: tip, style: { '--c': c.profile_color || '#0F3D3E' } },
@@ -134,6 +156,16 @@ export default async function calendario(main) {
   };
 
   const listRow = (e) => {
+    if (e.t) {
+      const t = e.t;
+      return h(`button.item.task-row.side-${t.side}${t.status === 'feita' ? '.done' : ''}`, { type: 'button', onclick: () => taskEditor(t, {}, load) },
+        h('span.thumb', t.status === 'feita' ? icon('check', 18) : (t.time || icon('clock', 18))),
+        h('span', { style: { minWidth: 0 } },
+          h('div.t', t.title),
+          h('div.meta', t.client_name ? h('span', t.client_name) : null, h('span', t.side === 'cliente' ? 'Tarefa do cliente' : (t.assignee_name || 'Florêncio')), t.routine ? h('span.badge', 'Rotina') : null),
+          h('div.reason', t.status === 'feita' ? `Concluída${t.done_by_name ? ' por ' + t.done_by_name : ''}` : (t.time ? `Às ${t.time}` : 'Tarefa do dia'))),
+        h('span.side', h(`span.badge${t.side === 'cliente' ? '.st-aguardando' : ''}`, SIDE[t.side])));
+    }
     const c = e.c;
     return h('a.item', { href: href(`conteudo/${c.id}`) },
       h('span.thumb', { style: { background: c.profile_color || 'var(--mint-soft)', color: '#fff', fontSize: '.72rem', fontWeight: 600 } }, e.kind === 'publicacao' ? (e.time || '—') : icon(e.kind === 'producao' ? 'producao' : 'check', 18)),
@@ -147,7 +179,9 @@ export default async function calendario(main) {
   clear(main,
     h('div.page-head',
       h('div', h('div.eyebrow', 'Planejamento'), h('h1.page-title', 'Calendário')),
-      h('div.tools.hide-mobile', newButton(() => ({ client_id: values.cliente })))),
+      h('div.tools',
+        h('button.btn.btn-ghost', { type: 'button', onclick: () => taskEditor(null, { client_id: values.cliente }, load) }, icon('check', 18), 'Tarefa'),
+        h('span.hide-mobile', newButton(() => ({ client_id: values.cliente }))))),
     toolbar,
     filterBar({ keys: ['cliente', 'perfil', 'responsavel', 'formato', 'status'], values, onChange: load }),
     legend,

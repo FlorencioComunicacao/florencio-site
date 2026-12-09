@@ -118,24 +118,36 @@ export async function detail(main, { id }) {
     clear(S.routines,
       h('h3', 'Rotinas recorrentes', admin ? h('button.btn.btn-light.btn-sm', { type: 'button', onclick: () => routineModal() }, icon('plus', 16), 'Rotina') : null),
       d.routines.length ? h('div.rowlist', d.routines.map((r) => h('div',
-        h('span.r-main', h('b', r.title), h('small', `${r.weekdays.split(',').map((x) => WD_LONG[x].slice(0, 3)).join(', ')}${r.time ? ' · ' + r.time : ''}${r.assignee_name ? ' · ' + r.assignee_name : ''}${r.profile_name ? ' · ' + r.profile_name : ''}${r.active ? '' : ' · pausada'}`)),
+        h('span.r-main', h('b', r.title), h('small', `${r.side === 'cliente' ? 'Cliente · ' : ''}${r.weekdays.split(',').map((x) => WD_LONG[x].slice(0, 3)).join(', ')}${r.time ? ' · ' + r.time : ''}${r.assignee_name ? ' · ' + r.assignee_name : ''}${r.profile_name ? ' · ' + r.profile_name : ''}${r.end_date ? ` · até ${r.end_date.slice(8)}/${r.end_date.slice(5, 7)}` : ''}${r.side !== 'cliente' && r.visible_client ? ' · visível ao cliente' : ''}${r.active ? '' : ' · pausada'}`)),
         admin ? h('button.btn.btn-ghost.btn-sm', { type: 'button', onclick: () => routineModal(r) }, 'Editar') : null)))
-        : h('p.small.muted', 'Ex.: reunião de segunda às 19h, stories de segunda a sábado. As tarefas aparecem na tela Hoje.'));
+        : h('p.small.muted', 'Ex.: reunião de segunda às 19h, stories de segunda a sábado. As tarefas da Florêncio aparecem na tela Hoje e no calendário; as do cliente, na agenda dele.'));
   };
 
   const routineModal = (r) => modal(r ? 'Editar rotina' : 'Nova rotina', (close) => {
     const days = r ? r.weekdays.split(',') : ['1', '2', '3', '4', '5'];
+    const sideSel = select('side', [{ value: 'equipe', label: 'Florêncio (equipe)' }, { value: 'cliente', label: 'Cliente' }], r?.side || 'equipe');
+    const visibleRow = h('label.check', h('input', { type: 'checkbox', name: 'visible_client', checked: !!r?.visible_client }), 'Mostrar na agenda do cliente');
+    const teamOnly = h('div');
+    const syncSide = () => { const c = sideSel.value === 'cliente'; visibleRow.hidden = c; teamOnly.hidden = c; };
+    sideSel.addEventListener('change', syncSide);
     const form = h('form',
       field('Nome', h('input', { type: 'text', name: 'title', required: true, value: r?.title || '', placeholder: 'Ex.: Stories do dia' })),
+      field('Quem faz', sideSel),
+      visibleRow,
       h('div.field', h('span.field-label', 'Dias da semana'), h('div.chips', [1, 2, 3, 4, 5, 6, 0].map((n) =>
         h('label.chip-check', h('input', { type: 'checkbox', name: 'weekdays', value: String(n), 'data-multi': '1', checked: days.includes(String(n)) }), h('span', WD_LONG[n].slice(0, 3)))))),
       h('div.grid-2',
+        field('Começa em', h('input', { type: 'date', name: 'start_date', value: r?.start_date || '' }), 'Em branco: hoje.'),
+        field('Termina em', h('input', { type: 'date', name: 'end_date', value: r?.end_date || '' }), 'Em branco: sem fim.')),
+      h('div.grid-2',
         field('Horário', h('input', { type: 'time', name: 'time', value: r?.time || '' })),
-        field('Responsável', select('assignee_id', [{ value: '', label: 'Sem responsável' }, ...state.boot.team.map((t) => ({ value: t.id, label: t.name }))], r?.assignee_id || ''))),
+        h('div', teamOnly)),
       field('Perfil (opcional)', select('profile_id', [{ value: '', label: 'Nenhum' }, ...d.profiles.map((p) => ({ value: p.id, label: p.name }))], r?.profile_id || '')),
       r ? h('label.check', h('input', { type: 'checkbox', name: 'active', checked: !!r.active }), 'Rotina ativa') : null,
       h('p.small.muted', 'Mudanças valem para as próximas ocorrências. Ocorrências já reagendadas ou concluídas não mudam.'),
       h('div.actions', h('button.btn.btn-ghost', { type: 'button', onclick: close }, 'Cancelar'), h('button.btn.btn-primary', { type: 'submit' }, 'Salvar')));
+    teamOnly.append(field('Responsável', select('assignee_id', [{ value: '', label: 'Sem responsável' }, ...state.boot.team.map((t) => ({ value: t.id, label: t.name }))], r?.assignee_id || '')));
+    syncSide();
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       busy(form.querySelector('[type=submit]'), async () => {

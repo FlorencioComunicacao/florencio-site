@@ -226,3 +226,13 @@ Na ficha de cada cliente, o cartão **Planos e programação** recebe o HTML de 
 - Em **Configurar**: título, período, visível ou não para o cliente, arquivar, trocar o arquivo (as marcações continuam) e zerar o acompanhamento.
 
 Testar: com `npm run dev` ligado, `node florencio-hub/tests/planos.mjs` (opcional: `$env:PLANO_HTML="C:\caminho\plano.html"`).
+
+## Agenda compartilhada (calendário da equipe e do cliente)
+
+- **Calendário da equipe:** além das publicações e prazos, mostra as tarefas do dia, separadas em "Tarefas da Florêncio" e "Tarefas do cliente" (cada grupo pode ser ocultado na legenda). Clique numa tarefa para concluir, editar, pular (rotina) ou excluir. O botão **Tarefa** cria uma tarefa nova.
+- **Quem faz:** toda tarefa ou rotina pode ser da Florêncio ou do cliente. As da Florêncio podem aparecer ou não na agenda do cliente ("Mostrar na agenda do cliente"). As do cliente sempre aparecem para ele, e só ele as marca como feitas.
+- **Rotinas com período:** na ficha do cliente, as rotinas têm "Começa em" e "Termina em" (ex.: prospecção diária só durante uma campanha).
+- **Agenda do cliente:** a tela inicial do cliente mostra "Sua agenda" (hoje e os próximos 6 dias) e o link para a agenda completa, semana a semana. Cada dia lista os posts programados (com a situação: em produção, para aprovar, aprovado, programado, publicado), as tarefas dele e o que a Florêncio está fazendo.
+- A tela **Hoje** da equipe continua mostrando só as tarefas da equipe.
+
+Testar: com `npm run dev` ligado, `node florencio-hub/tests/agenda.mjs`.

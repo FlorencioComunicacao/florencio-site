@@ -4,11 +4,12 @@ import { h, clear, icon, href, modal, toast, busy, flower, FORMAT, NETWORK, fmtD
 import { state, go, isTeam } from '../state.js';
 import { viewer } from './viewer.js';
 import { clientPlansSection } from './planos.js';
+import { homeSection as agendaSection } from './agenda.js';
 
 const LABEL = { pendente: 'Para aprovar', aprovado: 'Aprovado', ajustes: 'Ajuste pedido', substituida: 'Substituído' };
 
 export async function home(main) {
-  const [{ items }, plans] = await Promise.all([api('/client/items'), clientPlansSection()]);
+  const [{ items }, plans, agendaBox] = await Promise.all([api('/client/items'), clientPlansSection(), agendaSection()]);
   const pending = items.filter((i) => i.status === 'pendente');
   const done = items.filter((i) => i.status !== 'pendente');
   const card = (i) => h('a.citem', { href: href(`aprovar/${i.version_id}`) },
@@ -25,6 +26,7 @@ export async function home(main) {
       h('div.eyebrow', state.client?.name || ''),
       h('h1', `Olá, ${firstName(state.user.name)}`),
       h('p.muted', { style: { marginTop: '.3rem' } }, pending.length ? `Você tem ${pending.length} conteúdo${pending.length > 1 ? 's' : ''} para aprovar.` : 'Nada aguardando sua aprovação agora.')),
+    agendaBox,
     plans,
     pending.length ? h('section', h('h2.section-title', { style: { margin: '1rem 0 .6rem' } }, 'Para aprovar'), pending.map(card)) : h('div.empty', flower(36), h('p', 'Quando a Florêncio enviar um conteúdo, ele aparece aqui.')),
     done.length ? h('section', h('h2.section-title', { style: { margin: '1.6rem 0 .6rem' } }, 'Já vistos'), done.map(card)) : null);

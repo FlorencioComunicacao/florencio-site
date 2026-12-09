@@ -124,14 +124,15 @@ function fmtDateBr(dt) {
 }
 
 // ---------- Rotinas: gera as ocorrências sem duplicar ----------
-async function generateRoutineTasks(env) {
+export async function generateRoutineTasks(env) {
   const today = todayLocal(env);
   const { results: routines } = await env.DB.prepare('SELECT * FROM routines WHERE active = 1').all();
   const stmts = [];
   for (const r of routines) {
     const days = r.weekdays.split(',').map(Number);
     const from = r.start_date > addDays(today, -7) ? r.start_date : addDays(today, -7);
-    const to = addDays(today, 14);
+    const to = r.end_date && r.end_date < addDays(today, 14) ? r.end_date : addDays(today, 14);
+    if (from > to) continue;
     const { results: existing } = await env.DB.prepare(
       'SELECT occurrence_date FROM tasks WHERE routine_id = ? AND occurrence_date BETWEEN ? AND ?'
     ).bind(r.id, from, to).all();
@@ -139,9 +140,9 @@ async function generateRoutineTasks(env) {
     for (let d = from; d <= to; d = addDays(d, 1)) {
       if (!days.includes(weekday(d)) || have.has(d)) continue;
       stmts.push(env.DB.prepare(
-        `INSERT OR IGNORE INTO tasks (id, routine_id, occurrence_date, client_id, title, due_date, due_time, assignee_id, is_demo, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).bind(uid(), r.id, d, r.client_id, r.title, d, r.time || '', r.assignee_id, r.is_demo, nowIso()));
+        `INSERT OR IGNORE INTO tasks (id, routine_id, occurrence_date, client_id, title, due_date, due_time, assignee_id, side, visible_client, is_demo, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(uid(), r.id, d, r.client_id, r.title, d, r.time || '', r.side === 'cliente' ? null : r.assignee_id, r.side || 'equipe', r.side === 'cliente' ? 1 : (r.visible_client || 0), r.is_demo, nowIso()));
     }
   }
   for (let i = 0; i < stmts.length; i += 50) await env.DB.batch(stmts.slice(i, i + 50));
@@ -173,6 +174,12 @@ function parseRoutine(b, partial = false) {
   if (b.assignee_id !== undefined) f.assignee_id = b.assignee_id || null;
   if (b.profile_id !== undefined) f.profile_id = b.profile_id || null;
   if (b.active !== undefined) f.active = b.active ? 1 : 0;
+  if (b.side !== undefined) f.side = b.side === 'cliente' ? 'cliente' : 'equipe';
+  if (b.visible_client !== undefined) f.visible_client = b.visible_client ? 1 : 0;
+  if (f.side === 'cliente') { f.visible_client = 1; f.assignee_id = null; }
+  if (b.start_date !== undefined && b.start_date !== '') { if (!isDate(b.start_date)) fail(400, 'Data de início inválida.'); f.start_date = b.start_date; }
+  if (b.end_date !== undefined) { if (b.end_date && !isDate(b.end_date)) fail(400, 'Data de fim inválida.'); f.end_date = b.end_date || null; }
+  if (f.start_date && f.end_date && f.end_date < f.start_date) fail(400, 'A data de fim vem antes do início.');
   return f;
 }
 
@@ -192,7 +199,7 @@ async function today(env, user, url) {
   const { results: tasks } = await env.DB.prepare(
     `SELECT t.*, cl.name AS client_name, u.name AS assignee_name FROM tasks t
      LEFT JOIN clients cl ON cl.id = t.client_id LEFT JOIN users u ON u.id = t.assignee_id
-     WHERE t.status = 'aberta' AND t.due_date <= ? AND (t.client_id IS NULL OR ${twhere})
+     WHERE t.status = 'aberta' AND t.side = 'equipe' AND t.due_date <= ? AND (t.client_id IS NULL OR ${twhere})
      ORDER BY t.due_date, t.due_time`
   ).bind(t, ...tbinds).all();
 
@@ -365,8 +372,8 @@ export async function dataRoutes(ctx) {
     const f = parseRoutine(b);
     const id = uid();
     await DB.prepare(
-      'INSERT INTO routines (id, client_id, profile_id, title, weekdays, time, assignee_id, start_date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-    ).bind(id, c.id, f.profile_id || null, f.title, f.weekdays, f.time || '', f.assignee_id || null, todayLocal(env), nowIso()).run();
+      'INSERT INTO routines (id, client_id, profile_id, title, weekdays, time, assignee_id, start_date, end_date, side, visible_client, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    ).bind(id, c.id, f.profile_id || null, f.title, f.weekdays, f.time || '', f.assignee_id || null, f.start_date || todayLocal(env), f.end_date || null, f.side || 'equipe', f.visible_client || 0, nowIso()).run();
     await generateRoutineTasks(env);
     return json({ id });
   }
@@ -389,9 +396,12 @@ export async function dataRoutes(ctx) {
     if (!title) fail(400, 'Descreva a tarefa.');
     if (!isDate(b.due_date)) fail(400, 'Escolha a data.');
     if (b.client_id && !canSeeClient(user, b.client_id)) forbidden();
+    const side = b.side === 'cliente' ? 'cliente' : 'equipe';
+    if (side === 'cliente' && !b.client_id) fail(400, 'Escolha o cliente da tarefa.');
+    const visible = side === 'cliente' || (b.client_id && b.visible_client) ? 1 : 0;
     const id = uid();
-    await DB.prepare('INSERT INTO tasks (id, client_id, title, due_date, due_time, assignee_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .bind(id, b.client_id || null, title, b.due_date, isTime(b.due_time) ? b.due_time : '', b.assignee_id || null, nowIso()).run();
+    await DB.prepare('INSERT INTO tasks (id, client_id, title, due_date, due_time, assignee_id, side, visible_client, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, b.client_id || null, title, b.due_date, isTime(b.due_time) ? b.due_time : '', side === 'cliente' ? null : (b.assignee_id || null), side, visible, str(b.notes, 2000) || '', nowIso()).run();
     return json({ id });
   }
   if ((m = path.match(/^\/tasks\/([\w-]+)$/)) && method === 'PATCH') {
@@ -410,6 +420,13 @@ export async function dataRoutes(ctx) {
     if (b.due_time !== undefined) { if (b.due_time && !isTime(b.due_time)) fail(400, 'Horário inválido.'); f.due_time = b.due_time || ''; }
     if (b.assignee_id !== undefined) f.assignee_id = b.assignee_id || null;
     if (b.title !== undefined) f.title = str(b.title, 200).trim() || t.title;
+    if (b.notes !== undefined) f.notes = str(b.notes, 2000) || '';
+    if (b.side !== undefined) {
+      f.side = b.side === 'cliente' ? 'cliente' : 'equipe';
+      if (f.side === 'cliente' && !t.client_id) fail(400, 'Tarefa sem cliente não pode ser do cliente.');
+      if (f.side === 'cliente') { f.visible_client = 1; f.assignee_id = null; }
+    }
+    if (b.visible_client !== undefined && (f.side || t.side) !== 'cliente') f.visible_client = b.visible_client && t.client_id ? 1 : 0;
     await updateRow(DB, 'tasks', t.id, f);
     return json({ ok: true });
   }

@@ -535,3 +535,29 @@ td.num { text-align: center; }
   .plan-frame, .client-shell .plan-frame { height: calc(100dvh - 76px); min-height: 460px; }
 }
 .rowlist a.r-main { text-decoration: none; color: inherit; }
+
+/* ---------- Tarefas no calendário e agenda do cliente ---------- */
+button.ev { width: 100%; text-align: left; font: inherit; font-size: .74rem; color: inherit; border: 0; border-left: 3px solid var(--c, var(--petroleo)); cursor: pointer; }
+.week button.ev { font-size: .8rem; }
+.ev.k-tarefa { background: #fff; border: 1px dashed var(--line-2); border-left: 3px solid var(--petroleo-light); }
+.ev.k-tarefa.side-cliente { border-left-color: #C9932E; background: #FFF9EE; }
+.ev.k-tarefa.done, .task-row.done .t, .ag-row.done .t { text-decoration: line-through; opacity: .6; }
+button.item { width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.task-row.side-cliente .thumb { background: #FFF1D6; color: #8A5A0B; }
+.ag-week { display: flex; flex-direction: column; gap: .2rem; }
+.ag-day { font-weight: 600; font-size: .85rem; color: var(--muted); text-transform: capitalize; margin: 1rem 0 .4rem; }
+.ag-day.is-today { color: var(--petroleo); }
+.ag-list { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.ag-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: .7rem; align-items: center; padding: .7rem .8rem; border-bottom: 1px solid var(--line); text-decoration: none; color: inherit; }
+.ag-row:last-child { border-bottom: 0; }
+.ag-row .ic { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--mint-soft); color: var(--petroleo); font-size: .7rem; font-weight: 600; }
+.ag-row .t { font-weight: 500; }
+.ag-row .meta { font-size: .78rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: .2rem .6rem; margin-top: 1px; }
+.ag-row.mine .ic { background: #FFF1D6; color: #8A5A0B; }
+.ag-check { width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid #C9932E; background: #fff; display: grid; place-items: center; cursor: pointer; color: transparent; padding: 0; }
+.ag-check.on { background: #C9932E; color: #fff; }
+.ag-empty { padding: .7rem .8rem; font-size: .85rem; color: var(--muted); }
+.ag-tag { font-size: .7rem; font-weight: 600; padding: .1rem .45rem; border-radius: 99px; background: var(--mint-soft); color: var(--petroleo); white-space: nowrap; }
+.ag-tag.warn { background: #FFF1D6; color: #8A5A0B; }
+.ag-nav { display: flex; align-items: center; gap: .4rem; margin: .4rem 0 .2rem; }
+.ag-nav .period { font-weight: 600; flex: 1; text-align: center; text-transform: capitalize; }

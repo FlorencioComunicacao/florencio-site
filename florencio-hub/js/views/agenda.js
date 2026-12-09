@@ -1,0 +1,110 @@
+// Agenda do cliente: por dia, os posts programados, as tarefas dele (que ele marca como feitas)
+// e o que a Florêncio está fazendo.
+import { api } from '../api.js';
+import { h, clear, icon, href, toast, todaySP, addDays, weekdayOf, WD_LONG, FORMAT } from '../ui.js';
+
+const dayLabel = (d, today) => `${d === today ? 'Hoje · ' : d === addDays(today, 1) ? 'Amanhã · ' : ''}${WD_LONG[weekdayOf(d)]}, ${Number(d.slice(8))}/${d.slice(5, 7)}`;
+
+async function load(from, to) {
+  return api(`/client/agenda?de=${from}&ate=${to}`);
+}
+
+function postRow(p) {
+  const tag = h(`span.ag-tag${p.approve_version_id ? '.warn' : ''}`, p.label);
+  const inner = [
+    h('span.ic', p.time && ['aprovado', 'programado', 'publicado'].includes(p.status) ? p.time : icon(p.format === 'reel' || p.format === 'video' ? 'play' : 'file', 16)),
+    h('span', { style: { minWidth: 0 } },
+      h('div.t', p.title),
+      h('div.meta', h('span', `Post · ${FORMAT[p.format] || p.format}`), p.profile ? h('span', p.profile.name) : null)),
+    tag,
+  ];
+  return p.approve_version_id ? h('a.ag-row', { href: href(`aprovar/${p.approve_version_id}`) }, inner) : h('div.ag-row', inner);
+}
+
+function taskRow(t, refresh) {
+  if (t.can_check) {
+    const done = t.status === 'feita';
+    const btn = h(`button.ag-check${done ? '.on' : ''}`, {
+      type: 'button', 'aria-pressed': String(done), 'aria-label': `${done ? 'Desmarcar' : 'Marcar como feita'}: ${t.title}`,
+      onclick: async () => {
+        btn.disabled = true;
+        try { await api(`/client/tasks/${t.id}`, { method: 'PATCH', body: { status: done ? 'aberta' : 'feita' } }); if (!done) toast('Boa! Tarefa concluída.'); refresh(); }
+        catch (x) { toast(x.message, 'erro'); btn.disabled = false; }
+      },
+    }, icon('check', 16));
+    return h(`div.ag-row.mine${done ? '.done' : ''}`,
+      btn,
+      h('span', { style: { minWidth: 0 } },
+        h('div.t', t.title),
+        h('div.meta', h('span', 'Sua tarefa'), t.time ? h('span', `às ${t.time}`) : null, t.notes ? h('span', t.notes) : null)),
+      done ? h('span.ag-tag', 'Feito') : h('span'));
+  }
+  const done = t.status === 'feita';
+  return h(`div.ag-row${done ? '.done' : ''}`,
+    h('span.ic', done ? icon('check', 16) : 'F'),
+    h('span', { style: { minWidth: 0 } },
+      h('div.t', t.title),
+      h('div.meta', h('span', 'Florêncio'), t.time ? h('span', `às ${t.time}`) : null, t.notes ? h('span', t.notes) : null)),
+    h('span.ag-tag', done ? 'Feito' : 'Florêncio'));
+}
+
+function daysView(from, to, data, refresh, { skipEmpty = false } = {}) {
+  const today = todaySP();
+  const out = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    const posts = data.posts.filter((p) => p.date === d);
+    const mine = data.tasks.filter((t) => t.date === d && t.can_check);
+    const ours = data.tasks.filter((t) => t.date === d && !t.can_check);
+    if (skipEmpty && !posts.length && !mine.length && !ours.length && d !== today) continue;
+    out.push(h(`div.ag-day${d === today ? '.is-today' : ''}`, dayLabel(d, today)),
+      h('div.ag-list', posts.length || mine.length || ours.length
+        ? [...posts.map(postRow), ...mine.map((t) => taskRow(t, refresh)), ...ours.map((t) => taskRow(t, refresh))]
+        : h('div.ag-empty', 'Nada programado.')));
+  }
+  return out;
+}
+
+// Seção da tela inicial: hoje e os próximos 6 dias.
+export async function homeSection() {
+  const wrap = h('section');
+  const today = todaySP();
+  const to = addDays(today, 6);
+  const render = async () => {
+    let data;
+    try { data = await load(today, to); } catch { clear(wrap); return; }
+    if (!data.posts.length && !data.tasks.length) { clear(wrap); return; }
+    const pendingMine = data.tasks.filter((t) => t.can_check && t.status === 'aberta' && t.date === today).length;
+    clear(wrap,
+      h('h2.section-title', { style: { margin: '1rem 0 .2rem' } }, 'Sua agenda'),
+      h('p.small.muted', pendingMine ? `Hoje você tem ${pendingMine} tarefa${pendingMine > 1 ? 's' : ''} para marcar.` : 'Posts programados, suas tarefas e o que a Florêncio está fazendo.'),
+      h('div.ag-week', daysView(today, to, data, render, { skipEmpty: true })),
+      h('p', { style: { marginTop: '.7rem' } }, h('a.btn.btn-light.btn-sm', { href: href('agenda') }, icon('calendario', 16), 'Ver agenda completa')));
+  };
+  await render();
+  return wrap;
+}
+
+// Página completa, semana a semana.
+export default async function agenda(main) {
+  const today = todaySP();
+  const monday = (d) => addDays(d, -((weekdayOf(d) + 6) % 7));
+  let start = monday(today);
+  const nav = h('div.ag-nav');
+  const body = h('div');
+  const render = async () => {
+    const end = addDays(start, 6);
+    clear(nav,
+      h('button.icon-btn', { type: 'button', 'aria-label': 'Semana anterior', onclick: () => { start = addDays(start, -7); render(); } }, icon('left')),
+      h('span.period', `${Number(start.slice(8))}/${start.slice(5, 7)} a ${Number(end.slice(8))}/${end.slice(5, 7)}`),
+      h('button.icon-btn', { type: 'button', 'aria-label': 'Próxima semana', onclick: () => { start = addDays(start, 7); render(); } }, icon('right')),
+      start !== monday(today) ? h('button.btn.btn-ghost.btn-sm', { type: 'button', onclick: () => { start = monday(today); render(); } }, 'Hoje') : null);
+    let data;
+    try { data = await load(start, end); } catch (x) { clear(body, h('p.muted', x.message)); return; }
+    clear(body, daysView(start, end, data, render));
+  };
+  clear(main,
+    h('a.back', { href: href('') }, icon('left', 16), 'Início'),
+    h('div.appr-head', h('h1', 'Agenda'), h('p.muted', 'Posts programados, suas tarefas e o que a Florêncio está fazendo, dia a dia.')),
+    nav, body);
+  await render();
+}
