@@ -4,6 +4,7 @@ import { h, clear, icon, href, field, select, formData, busy, modal, toast, empt
 import { state, loadBoot, go, isAdmin } from '../state.js';
 import { openNewContent } from './common.js';
 import { inviteModal, linkModal } from './usuarios.js';
+import { plansCard } from './planos.js';
 
 export default async function clientes(main) {
   const { clients } = await api('/clients');
@@ -206,7 +207,7 @@ export async function detail(main, { id }) {
         h('a.btn.btn-ghost', { href: href('calendario'), onclick: () => { try { const s = JSON.parse(localStorage.getItem('fh:calendario') || '{}'); s.f = { ...(s.f || {}), cliente: id, perfil: '' }; localStorage.setItem('fh:calendario', JSON.stringify(s)); } catch { /* */ } } }, icon('calendario', 18), 'Calendário'),
         h('button.btn.btn-primary', { type: 'button', onclick: () => openNewContent({ client_id: id }) }, icon('plus', 18), 'Novo conteúdo'))),
     h('div.two-col',
-      h('div.stack', S.info, S.profiles, S.access),
+      h('div.stack', plansCard(id), S.info, S.profiles, S.access),
       h('div.stack', S.team, S.routines, S.brand, S.files)));
   void copyText;
   return off;

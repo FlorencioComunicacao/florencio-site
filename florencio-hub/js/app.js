@@ -14,6 +14,7 @@ const views = {
   marketing: () => import('./views/marketing.js'),
   propostas: () => import('./views/propostas.js'),
   cliente: () => import('./views/cliente.js'),
+  planos: () => import('./views/planos.js'),
 };
 
 const ROUTES = [
@@ -28,6 +29,7 @@ const ROUTES = [
   { re: /^ia(?:\/([\w-]+))?$/, team: 'marketing', admin: true, keys: ['id'] },
   { re: /^propostas$/, team: 'propostas', admin: true },
   { re: /^propostas\/([\w-]+)$/, team: 'propostas:detail', admin: true, keys: ['id'] },
+  { re: /^planos\/([\w-]+)$/, team: 'planos:detail', client: 'planos:detail', keys: ['id'] },
   { re: /^aprovar\/([\w-]+)$/, team: 'cliente:approval', client: 'cliente:approval', keys: ['id'] },
 ];
 const PUBLIC = { entrar: loginView, 'recuperar-senha': forgotView, 'redefinir-senha': tokenView, convite: tokenView, configurar: setupView };
@@ -108,7 +110,7 @@ async function render() {
     if (isClient) clear(app, h('div.client-shell', clientTop(), main));
     else clear(app, shell(main, 'hoje'));
   } else {
-    clear(app, shell(main, target.split(':')[0]));
+    clear(app, shell(main, target.startsWith('planos') ? 'clientes' : target.split(':')[0]));
   }
   main.append(loading());
   window.scrollTo(0, 0);

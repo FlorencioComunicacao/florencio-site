@@ -7,6 +7,7 @@ import { fileRoutes } from './files.js';
 import { demoRoutes } from './demo.js';
 import { marketingRoutes } from './marketing.js';
 import { publicRoutes, proposalRoutes, servePublicPage } from './proposals.js';
+import { planRoutes } from './plans.js';
 
 const SECURITY_HEADERS = {
   'x-frame-options': 'DENY',
@@ -43,7 +44,7 @@ async function handleApi(request, env, url, exec) {
     }
     const user = await loadUser(request, env);
     const ctx = { request, env, url, path, method, user, exec };
-    for (const routes of [publicRoutes, authRoutes, proposalRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes]) {
+    for (const routes of [publicRoutes, authRoutes, proposalRoutes, planRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes]) {
       const res = await routes(ctx);
       if (res) return res;
     }

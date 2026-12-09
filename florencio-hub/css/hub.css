@@ -519,3 +519,19 @@ td.num { text-align: center; }
 .sig-card details > summary { cursor: pointer; font-size: .9rem; color: var(--petroleo-light); margin: .4rem 0 .8rem; }
 .kv-wide { grid-template-columns: 150px minmax(0, 1fr); }
 @media (max-width: 600px) { .kv, .kv-wide { grid-template-columns: 1fr; gap: .1rem; } .kv dd { margin-bottom: .5rem; } }
+
+/* ---------- Planos e programação ---------- */
+.main.plan-main, .client-shell .main.plan-main { max-width: 1280px; }
+.plan-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; margin: .3rem 0 .4rem; }
+.plan-head .tools { display: flex; gap: .4rem; flex-wrap: wrap; }
+.plan-status { display: block; font-size: .8rem; color: var(--muted); margin-top: .25rem; }
+.plan-note { margin: 0 0 .6rem; }
+.plan-frame { display: block; width: 100%; height: calc(100dvh - 210px); min-height: 520px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+.client-shell .plan-frame { height: calc(100dvh - 250px); }
+@media (max-width: 899px) {
+  .plan-note { display: none; }
+  .plan-head { margin-bottom: .6rem; }
+  .plan-head .page-title { font-size: 1.5rem; }
+  .plan-frame, .client-shell .plan-frame { height: calc(100dvh - 76px); min-height: 460px; }
+}
+.rowlist a.r-main { text-decoration: none; color: inherit; }

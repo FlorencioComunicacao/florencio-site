@@ -216,3 +216,13 @@ A guia **Propostas e contratos** (só administradoras) cria propostas, liga cada
 **Privacidade e retenção:** CPF e assinatura nunca vão para o `localStorage`. Eles ficam só no banco privado e aparecem mascarados fora da área administrativa. As páginas de assinatura não são indexadas. As evidências são mantidas por 5 anos (campo `retain_until`). O aviso de privacidade está em `server/proposals.js` (`PRIVACY_TEXT`) e deve passar pela revisão do jurídico.
 
 **Testar:** com `npm run dev` ligado, rode `node florencio-hub/tests/propostas.mjs`. Para usar o HTML real, defina antes `$env:PROPOSTA_HTML="C:\caminho\index.html"`.
+
+## Planos e programação
+
+Na ficha de cada cliente, o cartão **Planos e programação** recebe o HTML de um plano de ação ou cronograma (botão **Enviar plano**, só administradoras). O plano abre dentro do Hub para a equipe (pela ficha do cliente) e para o cliente (na tela inicial dele, em "Planos e programação").
+
+- O plano roda isolado (cabeçalho CSP `sandbox`), sem acesso à sessão do Hub, e só pode ser exibido dentro do próprio Hub.
+- O que o plano guardaria no `localStorage` do navegador (ações marcadas, números de metas) passa a ser salvo no Hub e vale para todos que têm acesso. A tela mostra quem atualizou por último e quando.
+- Em **Configurar**: título, período, visível ou não para o cliente, arquivar, trocar o arquivo (as marcações continuam) e zerar o acompanhamento.
+
+Testar: com `npm run dev` ligado, `node florencio-hub/tests/planos.mjs` (opcional: `$env:PLANO_HTML="C:\caminho\plano.html"`).
