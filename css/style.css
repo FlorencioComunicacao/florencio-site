@@ -355,6 +355,7 @@ em {
 }
 
 .header__cta {
+    white-space: nowrap;
     font-size: .85rem;
     font-weight: 500;
     padding: .6rem 1.3rem;
@@ -371,6 +372,50 @@ em {
 
 .header__cta:hover {
     background: var(--mint);
+}
+
+.header__actions {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: .7rem;
+}
+
+.header__hub {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    font-size: .85rem;
+    font-weight: 500;
+    padding: .55rem 1.1rem;
+    border-radius: 999px;
+    border: 1px solid currentColor;
+    white-space: nowrap;
+    opacity: .85;
+    transition: opacity .3s, background .3s, color .3s;
+}
+
+.header__hub svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+@media (max-width: 1100px) {
+    .nav__list { gap: 1.4rem; }
+}
+
+.header__hub:hover {
+    opacity: 1;
+    background: rgba(255, 255, 255, .08);
+}
+
+.header.is-light .header__hub:hover {
+    background: rgba(15, 61, 62, .06);
 }
 
 .header__toggle {
@@ -1681,6 +1726,10 @@ svg.servico-card__art {
     }
 
     .header__cta {
+        display: none;
+    }
+
+    .header__hub {
         display: none;
     }
 
