@@ -25,7 +25,7 @@ class IgError extends Error {
 
 // ---------- Cifra do token (AES-GCM, chave derivada do segredo do app) ----------
 async function tokenKey(env) {
-  const raw = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${env.IG_APP_SECRET || 'mock-dev'}:florencio-hub:ig-tokens`));
+  const raw = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${(env.IG_APP_SECRET || 'mock-dev').trim()}:florencio-hub:ig-tokens`));
   return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
 }
 const b64 = (u8) => btoa(String.fromCharCode(...u8));
@@ -58,7 +58,7 @@ async function igGet(env, path, params) {
 
 async function exchangeCode(env, url, code) {
   if (isMock(env)) return { access_token: 'mock-token', expires_in: null };
-  const q = new URLSearchParams({ client_id: env.IG_APP_ID, client_secret: env.IG_APP_SECRET, redirect_uri: redirectUri(env, url), code });
+  const q = new URLSearchParams({ client_id: env.IG_APP_ID, client_secret: String(env.IG_APP_SECRET || '').trim(), redirect_uri: redirectUri(env, url), code });
   const res = await fetch(`https://graph.facebook.com/${version(env)}/oauth/access_token?${q}`);
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.access_token) throw new IgError(data.error?.message || 'A Meta recusou a autorização. Tente de novo.');
