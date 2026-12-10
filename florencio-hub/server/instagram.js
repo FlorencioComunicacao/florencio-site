@@ -82,7 +82,16 @@ export async function instagramRoutes(ctx) {
     requireTeam(user);
     if (!canSeeClient(user, m[1])) notFound();
     const acc = await DB.prepare('SELECT * FROM ig_accounts WHERE client_id = ?').bind(m[1]).first();
-    return json({ configured: igConfigured(env), mock: isMock(env), redirect_uri: redirectUri(env, url), account: acc ? accountOut(acc) : null });
+    let secret_check;
+    if (user.role === 'admin' && url.searchParams.get('check') === '1' && !isMock(env)) {
+      // Diagnóstico sem expor a chave: tamanho, formato e se a Meta a aceita.
+      const s = String(env.IG_APP_SECRET || '').trim();
+      const q = new URLSearchParams({ client_id: env.IG_APP_ID, client_secret: s, grant_type: 'client_credentials' });
+      const r = await fetch(`https://graph.facebook.com/${version(env)}/oauth/access_token?${q}`);
+      const d = await r.json().catch(() => ({}));
+      secret_check = { length: s.length, hex32: /^[0-9a-f]{32}$/.test(s), app_id: env.IG_APP_ID, meta_accepts: !!d.access_token, meta_error: d.error?.message || null };
+    }
+    return json({ configured: igConfigured(env), mock: isMock(env), redirect_uri: redirectUri(env, url), account: acc ? accountOut(acc) : null, secret_check });
   }
 
   // Gera o link de autorização (a equipe abre ou manda para o cliente)
