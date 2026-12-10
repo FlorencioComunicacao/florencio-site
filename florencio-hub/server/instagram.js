@@ -90,17 +90,6 @@ export async function instagramRoutes(ctx) {
       const r = await fetch(`https://graph.facebook.com/${version(env)}/oauth/access_token?${q}`);
       const d = await r.json().catch(() => ({}));
       secret_check = { length: s.length, hex32: /^[0-9a-f]{32}$/.test(s), app_id: env.IG_APP_ID, meta_accepts: !!d.access_token, meta_error: d.error?.message || null };
-      if (acc) {
-        // Diagnóstico dos números: respostas cruas da Meta (sem o token).
-        const token = await decrypt(env, acc.token_enc);
-        const probe = async (p, q) => { try { return await igGet(env, p, { ...q, access_token: token }); } catch (e) { return { error: e.message }; } };
-        const last = await DB.prepare("SELECT id FROM ig_media WHERE client_id = ? AND product_type != 'STORY' ORDER BY posted_at DESC LIMIT 1").bind(m[1]).first();
-        secret_check.probe = {
-          perms: await probe('/me/permissions', {}),
-          account: await probe(`/${acc.ig_user_id}/insights`, { metric: 'reach,views,profile_views', period: 'day', metric_type: 'total_value' }),
-          media: last ? await probe(`/${last.id}/insights`, { metric: 'reach,views,total_interactions' }) : null,
-        };
-      }
     }
     return json({ configured: igConfigured(env), mock: isMock(env), redirect_uri: redirectUri(env, url), account: acc ? accountOut(acc) : null, secret_check });
   }
@@ -198,7 +187,35 @@ export async function instagramRoutes(ctx) {
     if (user.role !== 'cliente') fail(403, 'Só para clientes.');
     return json(await results(env, user.client_id, url, false));
   }
+  // Prévia do feed: os posts reais que já estão no perfil (equipe e cliente).
+  if ((m = path.match(/^\/clients\/([\w-]+)\/instagram\/feed$/)) && method === 'GET') {
+    requireTeam(user);
+    if (!canSeeClient(user, m[1])) notFound();
+    return json(await liveFeed(env, m[1]));
+  }
+  if (path === '/client/instagram/feed' && method === 'GET') {
+    requireUser(user);
+    if (user.role !== 'cliente') fail(403, 'Só para clientes.');
+    return json(await liveFeed(env, user.client_id));
+  }
   return null;
+}
+
+async function liveFeed(env, clientId) {
+  const acc = await env.DB.prepare('SELECT * FROM ig_accounts WHERE client_id = ?').bind(clientId).first();
+  if (!acc) return { connected: false };
+  const { results: media } = await env.DB.prepare(
+    "SELECT id, media_type, product_type, permalink, caption, thumbnail_url, posted_at, views, reach, likes, comments FROM ig_media WHERE account_id = ? AND product_type != 'STORY' ORDER BY posted_at DESC LIMIT 36"
+  ).bind(acc.id).all();
+  return {
+    connected: true,
+    account: { username: acc.username, name: acc.name, picture_url: acc.picture_url, followers_count: acc.followers_count, follows_count: acc.follows_count, media_count: acc.media_count },
+    media: media.map((x) => ({
+      id: x.id, type: x.product_type === 'REELS' ? 'reel' : x.media_type === 'CAROUSEL_ALBUM' ? 'carrossel' : x.media_type === 'VIDEO' ? 'video' : 'post',
+      permalink: x.permalink, caption: x.caption.slice(0, 120), thumb: x.thumbnail_url, date: localParts(env, new Date(x.posted_at)).date,
+      views: x.views, reach: x.reach, likes: x.likes, comments: x.comments,
+    })),
+  };
 }
 
 function accountOut(a) {
@@ -271,7 +288,7 @@ export async function syncAccount(env, accountId) {
     const since = new Date(Date.now() - 45 * 86400e3).toISOString();
     const { results: due } = await DB.prepare(
       `SELECT id, product_type FROM ig_media WHERE account_id = ? AND (posted_at >= ? OR product_type = 'STORY' AND insights_at IS NULL)
-       ORDER BY CASE WHEN product_type = 'STORY' THEN 0 ELSE 1 END, COALESCE(insights_at, '') LIMIT 24`
+       ORDER BY CASE WHEN product_type = 'STORY' THEN 0 ELSE 1 END, COALESCE(insights_at, '') LIMIT 20`
     ).bind(acc.id, since).all();
     const upd = [];
     for (let i = 0; i < due.length; i += 6) {
@@ -298,17 +315,30 @@ export async function syncAccount(env, accountId) {
       for (const d of r.data || []) if (d.name === 'reach') for (const v of d.values || []) put(localParts(env, new Date(Date.parse(v.end_time) - 12 * 3600e3)).date, 'reach', num(v.value));
     } catch (e) { if (e.code === 'token') throw e; }
     try {
-      const r = await igGet(env, `${ig}/insights`, { metric: 'views,profile_views,accounts_engaged,total_interactions,website_clicks', period: 'day', metric_type: 'total_value', since: ts(yesterday), until: ts(today), access_token: token });
-      const map = { views: 'views', profile_views: 'profile_views', accounts_engaged: 'accounts_engaged', total_interactions: 'interactions', website_clicks: 'link_clicks' };
-      for (const d of r.data || []) put(yesterday, map[d.name], num(d.total_value?.value));
+      // Novos seguidores por dia (a Meta guarda só os últimos 30 dias).
+      const r = await igGet(env, `${ig}/insights`, { metric: 'follower_count', period: 'day', since: ts(addDays(today, -29)), until: ts(today), access_token: token });
+      for (const d of r.data || []) if (d.name === 'follower_count') for (const v of d.values || []) put(localParts(env, new Date(Date.parse(v.end_time) - 12 * 3600e3)).date, 'new_followers', num(v.value));
     } catch (e) { if (e.code === 'token') throw e; }
+    // Totais por dia (visualizações, visitas ao perfil, contas engajadas, interações, cliques no link):
+    // ontem sempre; e os dias dos últimos 30 que ainda faltam, alguns por rodada.
+    const { results: have } = await DB.prepare('SELECT date FROM ig_daily WHERE account_id = ? AND date >= ? AND views IS NOT NULL').bind(acc.id, addDays(today, -30)).all();
+    const got = new Set(have.map((x) => x.date));
+    const todo = [yesterday];
+    for (let i = 2; i <= 30 && todo.length < 10; i++) { const d = addDays(today, -i); if (!got.has(d)) todo.push(d); }
+    const map = { views: 'views', profile_views: 'profile_views', accounts_engaged: 'accounts_engaged', total_interactions: 'interactions', website_clicks: 'link_clicks' };
+    await Promise.all(todo.map(async (day) => {
+      try {
+        const r = await igGet(env, `${ig}/insights`, { metric: Object.keys(map).join(','), period: 'day', metric_type: 'total_value', since: ts(day), until: ts(addDays(day, 1)), access_token: token });
+        for (const d of r.data || []) put(day, map[d.name], num(d.total_value?.value));
+      } catch (e) { if (e.code === 'token') throw e; }
+    }));
     put(today, 'followers', num(me.followers_count));
     const dstmts = Object.entries(daily).map(([date, v]) => DB.prepare(
-      `INSERT INTO ig_daily (account_id, date, followers, reach, views, profile_views, accounts_engaged, interactions, link_clicks) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO ig_daily (account_id, date, followers, reach, views, profile_views, accounts_engaged, interactions, link_clicks, new_followers) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(account_id, date) DO UPDATE SET followers = COALESCE(excluded.followers, followers), reach = COALESCE(excluded.reach, reach), views = COALESCE(excluded.views, views),
          profile_views = COALESCE(excluded.profile_views, profile_views), accounts_engaged = COALESCE(excluded.accounts_engaged, accounts_engaged),
-         interactions = COALESCE(excluded.interactions, interactions), link_clicks = COALESCE(excluded.link_clicks, link_clicks)`
-    ).bind(acc.id, date, v.followers ?? null, v.reach ?? null, v.views ?? null, v.profile_views ?? null, v.accounts_engaged ?? null, v.interactions ?? null, v.link_clicks ?? null));
+         interactions = COALESCE(excluded.interactions, interactions), link_clicks = COALESCE(excluded.link_clicks, link_clicks), new_followers = COALESCE(excluded.new_followers, new_followers)`
+    ).bind(acc.id, date, v.followers ?? null, v.reach ?? null, v.views ?? null, v.profile_views ?? null, v.accounts_engaged ?? null, v.interactions ?? null, v.link_clicks ?? null, v.new_followers ?? null));
     if (dstmts.length) await DB.batch(dstmts);
 
     await linkContents(env, acc);
@@ -357,7 +387,7 @@ export async function syncDue(env) {
 // ---------- Resultados ----------
 const sum = (list, k) => list.reduce((s, x) => s + (x[k] || 0), 0);
 
-async function results(env, clientId, url, team) {
+export async function results(env, clientId, url, team) {
   const DB = env.DB;
   const acc = await DB.prepare('SELECT * FROM ig_accounts WHERE client_id = ?').bind(clientId).first();
   if (!acc) return { connected: false, configured: igConfigured(env) };
@@ -376,28 +406,54 @@ async function results(env, clientId, url, team) {
   ).bind(acc.id, pFrom + 'T00:00:00Z', addDays(to, 1) + 'T06:00:00Z').all();
   const localDay = (iso) => localParts(env, new Date(iso)).date;
   const inRange = (d, a, b) => d >= a && d <= b;
-  const all = media.map((x) => ({ ...x, day: localDay(x.posted_at) }));
+  const all = media.map((x) => {
+    const lp = localParts(env, new Date(x.posted_at));
+    // Interações: o total da Meta; se vier vazio, a soma de curtidas, comentários, salvamentos e compartilhamentos.
+    const parts = (x.likes || 0) + (x.comments || 0) + (x.saved || 0) + (x.shares || 0);
+    return { ...x, day: lp.date, hour: Number(lp.time.slice(0, 2)), interactions: x.interactions || parts || x.interactions };
+  });
   const cur = all.filter((x) => inRange(x.day, from, to));
   const prev = all.filter((x) => inRange(x.day, pFrom, pTo));
   const { results: daily } = await DB.prepare('SELECT * FROM ig_daily WHERE account_id = ? AND date BETWEEN ? AND ? ORDER BY date').bind(acc.id, pFrom, to).all();
   const dCur = daily.filter((d) => inRange(d.date, from, to));
   const dPrev = daily.filter((d) => inRange(d.date, pFrom, pTo));
+  const followers = acc.followers_count || null;
+  const rate = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : null);
+  const avg = (a, n) => (n ? Math.round(a / n) : null);
+  const has = (list, k) => list.some((d) => d[k] !== null && d[k] !== undefined);
   const totals = (posts, days) => {
     const feed = posts.filter((x) => x.product_type !== 'STORY');
+    const stories = posts.filter((x) => x.product_type === 'STORY');
     const reach = sum(feed, 'reach');
-    const inter = sum(feed, 'interactions') || (sum(feed, 'likes') + sum(feed, 'comments') + sum(feed, 'saved') + sum(feed, 'shares'));
+    const inter = sum(feed, 'interactions');
+    const views = sum(feed, 'views');
+    const n = feed.length;
     return {
-      posts: feed.length, stories: posts.length - feed.length,
-      views: sum(feed, 'views'), reach, interactions: inter, likes: sum(feed, 'likes'), comments: sum(feed, 'comments'), saved: sum(feed, 'saved'), shares: sum(feed, 'shares'),
-      story_views: sum(posts.filter((x) => x.product_type === 'STORY'), 'views'),
-      engagement: reach ? Math.round((inter / reach) * 1000) / 10 : null,
-      profile_reach: sum(days, 'reach'), profile_views: sum(days, 'profile_views'), link_clicks: sum(days, 'link_clicks'), new_followers: null,
+      posts: n, stories: stories.length,
+      views, reach, interactions: inter, likes: sum(feed, 'likes'), comments: sum(feed, 'comments'), saved: sum(feed, 'saved'), shares: sum(feed, 'shares'),
+      story_views: sum(stories, 'views'), story_reach: sum(stories, 'reach'),
+      // Taxas usadas por agências: engajamento sobre alcance e sobre seguidores (média por post).
+      engagement: rate(inter, reach),
+      engagement_followers: followers && n ? rate(inter / n, followers) : null,
+      avg_views: avg(views, n), avg_reach: avg(reach, n), avg_interactions: avg(inter, n),
+      save_rate: rate(sum(feed, 'saved'), reach), share_rate: rate(sum(feed, 'shares'), reach), comment_rate: rate(sum(feed, 'comments'), reach),
+      reach_followers: followers && n ? rate(reach / n, followers) : null,       // alcance médio por post ÷ seguidores
+      per_week: len ? Math.round((n / len) * 7 * 10) / 10 : null,
+      profile_reach: has(days, 'reach') ? sum(days, 'reach') : null,
+      profile_views: has(days, 'profile_views') ? sum(days, 'profile_views') : null,
+      accounts_engaged: has(days, 'accounts_engaged') ? sum(days, 'accounts_engaged') : null,
+      link_clicks: has(days, 'link_clicks') ? sum(days, 'link_clicks') : null,
+      account_views: has(days, 'views') ? sum(days, 'views') : null,
+      new_followers: has(days, 'new_followers') ? sum(days, 'new_followers') : null,
     };
   };
-  const followersAt = (list, last) => { const f = list.filter((d) => d.followers !== null && d.followers !== undefined); return f.length ? f[last ? f.length - 1 : 0].followers : null; };
   const t = totals(cur, dCur); const p = totals(prev, dPrev);
-  const fStart = followersAt(dCur, false), fEnd = followersAt(dCur, true);
-  t.new_followers = fStart !== null && fEnd !== null && dCur.filter((d) => d.followers !== null).length > 1 ? fEnd - fStart : null;
+  t.follow_conversion = t.new_followers !== null && t.profile_views ? rate(t.new_followers, t.profile_views) : null; // visitas que viraram seguidores
+  t.link_conversion = t.link_clicks !== null && t.profile_views ? rate(t.link_clicks, t.profile_views) : null;
+  if (t.new_followers === null) {
+    const f = dCur.filter((d) => d.followers !== null && d.followers !== undefined);
+    if (f.length > 1) t.new_followers = f[f.length - 1].followers - f[0].followers;
+  }
   const out = (x) => ({
     id: x.id, type: x.product_type === 'REELS' ? 'reel' : x.product_type === 'STORY' ? 'story' : x.media_type === 'CAROUSEL_ALBUM' ? 'carrossel' : x.media_type === 'VIDEO' ? 'video' : 'post',
     permalink: x.permalink, caption: x.caption.slice(0, 140), thumb: x.thumbnail_url, date: x.day, views: x.views, reach: x.reach, likes: x.likes, comments: x.comments,
@@ -410,15 +466,31 @@ async function results(env, clientId, url, team) {
     const b = (byPillar[x.pillar] ||= { posts: 0, views: 0, reach: 0, interactions: 0, saved: 0 });
     b.posts++; b.views += x.views || 0; b.reach += x.reach || 0; b.interactions += x.interactions || 0; b.saved += x.saved || 0;
   }
+  // Desempenho por formato, dia da semana e horário (média por post).
+  const group = (keyFn) => {
+    const g = {};
+    for (const x of feedCur) {
+      const k = keyFn(x); const b = (g[k] ||= { posts: 0, views: 0, reach: 0, interactions: 0, saved: 0, shares: 0 });
+      b.posts++; b.views += x.views || 0; b.reach += x.reach || 0; b.interactions += x.interactions || 0; b.saved += x.saved || 0; b.shares += x.shares || 0;
+    }
+    return Object.fromEntries(Object.entries(g).map(([k, b]) => [k, { posts: b.posts, avg_views: avg(b.views, b.posts), avg_reach: avg(b.reach, b.posts), avg_interactions: avg(b.interactions, b.posts), engagement: rate(b.interactions, b.reach), saves: b.saved, shares: b.shares }]));
+  };
+  const fmtKey = (x) => (x.product_type === 'REELS' ? 'reel' : x.media_type === 'CAROUSEL_ALBUM' ? 'carrossel' : x.media_type === 'VIDEO' ? 'video' : 'post');
+  const weekday = (x) => String(new Date(x.day + 'T12:00:00Z').getUTCDay());
+  const slot = (x) => (x.hour < 12 ? 'manha' : x.hour < 18 ? 'tarde' : 'noite');
   return {
     connected: true, configured: igConfigured(env), mock: isMock(env),
     account: { username: acc.username, name: acc.name, picture_url: acc.picture_url, followers_count: acc.followers_count, media_count: acc.media_count, last_sync_at: acc.last_sync_at, last_error: team ? acc.last_error : (acc.last_error ? 'Atualização pendente' : '') },
     period: { from, to, prev_from: pFrom, prev_to: pTo },
     totals: t, previous: p,
-    daily: dCur.map((d) => ({ date: d.date, reach: d.reach, views: d.views, followers: d.followers, profile_views: d.profile_views, link_clicks: d.link_clicks })),
+    daily: dCur.map((d) => ({ date: d.date, reach: d.reach, views: d.views, followers: d.followers, profile_views: d.profile_views, link_clicks: d.link_clicks, new_followers: d.new_followers, accounts_engaged: d.accounts_engaged })),
     top: [...feedCur].sort((a, b) => score(b) - score(a)).slice(0, 6).map(out),
+    bottom: feedCur.length > 6 ? [...feedCur].sort((a, b) => score(a) - score(b)).slice(0, 3).map(out) : [],
     media: cur.map(out),
     by_pillar: byPillar,
+    by_format: group(fmtKey),
+    by_weekday: group(weekday),
+    by_slot: group(slot),
   };
 }
 

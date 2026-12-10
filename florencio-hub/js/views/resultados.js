@@ -6,6 +6,30 @@ const fmt = (n) => (n === null || n === undefined ? '—' : n >= 10000 ? (n / 10
 const ddmm = (d) => `${d.slice(8)}/${d.slice(5, 7)}`;
 const TYPE = { reel: 'Reels', carrossel: 'Carrossel', post: 'Post', video: 'Vídeo', story: 'Story' };
 
+const WEEKDAY = { 0: 'Domingo', 1: 'Segunda', 2: 'Terça', 3: 'Quarta', 4: 'Quinta', 5: 'Sexta', 6: 'Sábado' };
+const SLOT = { manha: 'Manhã (até 12h)', tarde: 'Tarde (12h–18h)', noite: 'Noite (após 18h)' };
+const pctTxt = (v) => (v === null || v === undefined ? null : v.toLocaleString('pt-BR') + '%');
+
+// Taxa com faixa de referência: [bom, ótimo]
+function rateKpi(label, v, prev, hint, [good, great]) {
+  const level = v === null || v === undefined ? null : v >= great ? ['ótimo', 'ok'] : v >= good ? ['bom', 'ok'] : ['abaixo do ideal', 'warn'];
+  return h('div.ac-card.rs-kpi', h('span.ac-card-t', label), h('b', pctTxt(v) ?? '—'),
+    h('span.small.muted', level ? h(`span.rs-level.${level[1]}`, level[0]) : '', prev !== null && prev !== undefined && v !== null && v !== undefined ? ` · antes ${pctTxt(prev)}` : ''),
+    h('span.small.muted', `${hint} · referência: bom a partir de ${good.toLocaleString('pt-BR')}%`));
+}
+
+// Tabela de desempenho por grupo (formato, dia, horário), ordenada pela média de visualizações.
+function breakdown(title, map, label, compact = false) {
+  const rows = Object.entries(map || {}).sort((a, b) => (b[1].avg_views || 0) - (a[1].avg_views || 0));
+  if (!rows.length) return h('div.card', h('h3', title), h('p.small.muted', 'Sem posts no período.'));
+  const max = Math.max(...rows.map((r) => r[1].avg_views || 0)) || 1;
+  return h('div.card', h('h3', title, h('span.small.muted', 'média por post')),
+    h('div.sbars.rs-break', rows.map(([k, b], i) => h('div.sbar', h('span.sbar-l', label(k), i === 0 && rows.length > 1 ? h('span.tag', 'melhor') : null),
+      h('span.sbar-t', h('i', { style: { width: Math.round(((b.avg_views || 0) / max) * 100) + '%' } })),
+      h('b', `${fmt(b.avg_views)} views`),
+      h('small.muted.rs-det', compact ? `${b.posts} post${b.posts > 1 ? 's' : ''} · alcance ${fmt(b.avg_reach)}` : `alcance ${fmt(b.avg_reach)} · ${fmt(b.avg_interactions)} interações · engajamento ${pctTxt(b.engagement) ?? '—'} · ${b.posts} post${b.posts > 1 ? 's' : ''}`)))));
+}
+
 function delta(cur, prev) {
   if (cur === null || cur === undefined || !prev) return null;
   const p = Math.round(((cur - prev) / prev) * 100);
@@ -76,18 +100,46 @@ export async function resultsPanel(clientId, { team = true } = {}) {
             try { await api(`/clients/${clientId}/instagram/sync`, { method: 'POST' }); toast('Números atualizados.'); draw(); } catch (x) { toast(x.message, 'erro'); }
           }) }, icon('refresh', 16), 'Atualizar agora') : null)),
       team && a.last_error ? h('div.notice.notice-warn', icon('alert'), h('span', h('b', 'Última atualização falhou: '), a.last_error, ' ', h('button.link-btn', { type: 'button', onclick: async () => clear(box, await connectBox(clientId, draw, true)) }, 'Conectar de novo'))) : null,
+      h('h3.rs-sec', 'Perfil'),
+      h('div.ac-stats',
+        kpi('Contas alcançadas', t.profile_reach, p.profile_reach, 'pessoas únicas que viram o perfil'),
+        kpi('Visualizações totais', t.account_views, p.account_views, 'posts, reels e stories'),
+        kpi('Novos seguidores', t.new_followers, p.new_followers, t.new_followers === null ? 'aparece após alguns dias' : 'no período'),
+        kpi('Visitas ao perfil', t.profile_views, p.profile_views),
+        kpi('Contas engajadas', t.accounts_engaged, p.accounts_engaged, 'pessoas que interagiram'),
+        kpi('Cliques no link da bio', t.link_clicks, p.link_clicks),
+        kpi('Visita → seguidor', pctTxt(t.follow_conversion), null, 'das visitas viraram seguidores'),
+        kpi('Visita → clique no link', pctTxt(t.link_conversion), null, 'das visitas clicaram no link')),
+      h('h3.rs-sec', 'Posts e reels'),
       h('div.ac-stats',
         kpi('Visualizações dos posts', t.views, p.views),
         kpi('Alcance dos posts', t.reach, p.reach),
-        kpi('Interações', t.interactions, p.interactions),
-        kpi('Taxa de engajamento', t.engagement === null ? null : t.engagement.toLocaleString('pt-BR') + '%', null, t.engagement === null ? '' : 'interações ÷ alcance (%)'),
-        kpi('Novos seguidores', t.new_followers, null, t.new_followers === null ? 'aparece após alguns dias' : 'no período'),
-        kpi('Posts publicados', t.posts, p.posts, `${t.stories} stories`),
-        kpi('Visitas ao perfil', t.profile_views, p.profile_views),
-        kpi('Cliques no link', t.link_clicks, p.link_clicks)),
+        kpi('Interações', t.interactions, p.interactions, 'curtidas, comentários, salvos e compartilhamentos'),
+        kpi('Posts publicados', t.posts, p.posts, `${t.stories} stories · ${t.per_week ?? '—'} posts/semana`),
+        kpi('Média de views por post', t.avg_views, p.avg_views),
+        kpi('Alcance médio por post', t.avg_reach, p.avg_reach, t.reach_followers !== null ? `${pctTxt(t.reach_followers)} dos seguidores` : ''),
+        kpi('Interações por post', t.avg_interactions, p.avg_interactions),
+        kpi('Stories: visualizações', t.story_views, p.story_views, `${t.stories} stories`)),
+      h('h3.rs-sec', 'Taxas (o que o mercado acompanha)'),
+      h('div.ac-stats',
+        rateKpi('Engajamento sobre alcance', t.engagement, p.engagement, 'interações ÷ alcance', [3, 6]),
+        rateKpi('Engajamento sobre seguidores', t.engagement_followers, p.engagement_followers, 'interações por post ÷ seguidores', [1, 3]),
+        rateKpi('Taxa de salvamento', t.save_rate, p.save_rate, 'salvos ÷ alcance: conteúdo útil', [0.5, 1.5]),
+        rateKpi('Taxa de compartilhamento', t.share_rate, p.share_rate, 'compart. ÷ alcance: viralização', [0.5, 1.5]),
+        rateKpi('Taxa de comentários', t.comment_rate, p.comment_rate, 'comentários ÷ alcance: conversa', [0.3, 1]),
+        rateKpi('Alcance sobre seguidores', t.reach_followers, p.reach_followers, 'alcance médio por post ÷ seguidores', [20, 40])),
       h('div.card', h('h3', 'Alcance do perfil por dia', h('span.small.muted', `${ddmm(d.period.from)} a ${ddmm(d.period.to)}`)), chart(d.daily, 'reach', 'Alcance')),
+      h('div.two-col',
+        h('div.card', h('h3', 'Visitas ao perfil por dia'), chart(d.daily, 'profile_views', 'Visitas')),
+        h('div.card', h('h3', 'Novos seguidores por dia'), chart(d.daily, 'new_followers', 'Novos seguidores'))),
+      breakdown('Desempenho por formato', d.by_format, (k) => TYPE[k] || k),
+      h('div.two-col',
+        breakdown('Melhor dia da semana', d.by_weekday, (k) => WEEKDAY[k], true),
+        breakdown('Melhor horário', d.by_slot, (k) => SLOT[k], true)),
       h('div.card', h('h3', 'Melhores posts do período', h('span.small.muted', 'por visualizações')),
         d.top.length ? h('div.rs-grid', d.top.map((x) => postCard(x, team))) : h('p.small.muted', 'Nenhum post publicado no período.')),
+      d.bottom && d.bottom.length ? h('div.card', h('h3', 'Posts com menor desempenho', h('span.small.muted', 'para entender o que evitar')),
+        h('div.rs-grid', d.bottom.map((x) => postCard(x, team)))) : null,
       pillars.length ? h('div.card', h('h3', 'Desempenho por pilar', h('span.small.muted', 'média por post')),
         h('div.sbars', (() => {
           const rows = pillars.map(([k, b]) => [k, Math.round(b.views / b.posts), b]);

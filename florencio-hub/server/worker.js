@@ -11,6 +11,7 @@ import { planRoutes } from './plans.js';
 import { agendaRoutes } from './agenda.js';
 import { handleMcp, tokenRoutes } from './mcp.js';
 import { instagramRoutes, syncDue } from './instagram.js';
+import { analysisRoutes, weeklyAnalyses } from './analysis.js';
 
 const SECURITY_HEADERS = {
   'x-frame-options': 'DENY',
@@ -37,9 +38,9 @@ export default {
     return env.ASSETS.fetch(request);
   },
 
-  // De hora em hora: atualiza os números do Instagram (uma conta por rodada).
+  // De hora em hora: atualiza os números do Instagram (uma conta por rodada) e, às segundas, gera a análise semanal da IA.
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(syncDue(env));
+    ctx.waitUntil(syncDue(env).then(() => weeklyAnalyses(env)));
   },
 };
 
@@ -56,7 +57,7 @@ async function handleApi(request, env, url, exec) {
     }
     const user = await loadUser(request, env);
     const ctx = { request, env, url, path, method, user, exec };
-    for (const routes of [publicRoutes, authRoutes, proposalRoutes, planRoutes, agendaRoutes, tokenRoutes, instagramRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes]) {
+    for (const routes of [publicRoutes, authRoutes, proposalRoutes, planRoutes, agendaRoutes, tokenRoutes, analysisRoutes, instagramRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes]) {
       const res = await routes(ctx);
       if (res) return res;
     }

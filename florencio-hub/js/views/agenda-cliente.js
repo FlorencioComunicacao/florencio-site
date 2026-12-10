@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { h, clear, icon, href, toast, todaySP, addDays, weekdayOf, FORMAT, STATUS, PILLAR, FUNNEL, statusBadge, copyText } from '../ui.js';
 import { teamFeed } from './feed.js';
 import { resultsPanel } from './resultados.js';
+import { aiPanel } from './analise.js';
 import { loadBoot } from '../state.js';
 import { qs, openNewContent } from './common.js';
 import { taskEditor } from './tarefas.js';
@@ -259,7 +260,9 @@ export default async function agendaCliente(main, { id }) {
     return h('div.card', h('h3', 'Leitura rápida'), h('ul.tips', tips.map((t) => h('li', t))));
   };
   const renderStrategy = () => [
-    h('p.small.muted', { style: { margin: '1rem 0 .6rem' } }, 'Equilíbrio dos posts do período. Marque o pilar e a etapa do funil em cada post (na tela do post, em Dados).'),
+    (() => { const slot = h('div', h('p.muted', { style: { marginTop: '1rem' } }, 'Carregando análise da IA…')); aiPanel(id).then((el) => clear(slot, el)).catch((x) => clear(slot, h('p.muted', x.message))); return slot; })(),
+    h('h3.rs-sec', 'Equilíbrio dos posts planejados'),
+    h('p.small.muted', { style: { margin: '0 0 .6rem' } }, 'Equilíbrio dos posts do período. Marque o pilar e a etapa do funil em cada post (na tela do post, em Dados).'),
     h('div.two-col', bars('Pilares de conteúdo', PILLAR, 'pillar', 'sobre o que falamos'), bars('Etapa do funil', FUNNEL, 'funnel', 'para que serve')),
     strategyTips(),
   ];
