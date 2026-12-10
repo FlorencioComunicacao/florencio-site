@@ -3,6 +3,12 @@
 import { api } from '../api.js';
 import { h, clear, icon, href, toast, todaySP, addDays, weekdayOf, WD_LONG, FORMAT } from '../ui.js';
 
+// Como o cliente vê a situação de um post (igual ao servidor).
+export const CLIENT_POST = {
+  ideia: 'Em produção', producao: 'Em produção', revisao: 'Em produção', aguardando: 'Para você aprovar',
+  ajustes: 'Em ajuste', aprovado: 'Aprovado', programado: 'Programado', publicado: 'Publicado',
+};
+
 const dayLabel = (d, today) => `${d === today ? 'Hoje · ' : d === addDays(today, 1) ? 'Amanhã · ' : ''}${WD_LONG[weekdayOf(d)]}, ${Number(d.slice(8))}/${d.slice(5, 7)}`;
 
 async function load(from, to) {
@@ -26,7 +32,9 @@ function taskRow(t, refresh) {
     const done = t.status === 'feita';
     const btn = h(`button.ag-check${done ? '.on' : ''}`, {
       type: 'button', 'aria-pressed': String(done), 'aria-label': `${done ? 'Desmarcar' : 'Marcar como feita'}: ${t.title}`,
+      disabled: !refresh, title: refresh ? null : 'Visualização: só o cliente marca as tarefas dele',
       onclick: async () => {
+        if (!refresh) return;
         btn.disabled = true;
         try { await api(`/client/tasks/${t.id}`, { method: 'PATCH', body: { status: done ? 'aberta' : 'feita' } }); if (!done) toast('Boa! Tarefa concluída.'); refresh(); }
         catch (x) { toast(x.message, 'erro'); btn.disabled = false; }
@@ -48,7 +56,7 @@ function taskRow(t, refresh) {
     h('span.ag-tag', done ? 'Feito' : 'Florêncio'));
 }
 
-function daysView(from, to, data, refresh, { skipEmpty = false } = {}) {
+export function daysView(from, to, data, refresh, { skipEmpty = false } = {}) {
   const today = todaySP();
   const out = [];
   for (let d = from; d <= to; d = addDays(d, 1)) {

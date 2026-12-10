@@ -88,7 +88,8 @@ export default async function calendario(main) {
       h('span', { style: { flex: 1 } }),
       h('div.seg', { role: 'group', 'aria-label': 'Visualização' }, segBtn('mes', 'Mês'), segBtn('semana', 'Semana'), segBtn('lista', 'Lista')));
     clear(legend, Object.entries(KINDS).map(([k, v]) =>
-      h('label.chip-check', h('input', { type: 'checkbox', checked: kinds[k], onchange: (e) => { kinds[k] = e.target.checked; load(); } }), h('span', v.label))));
+      h('label.chip-check', h('input', { type: 'checkbox', checked: kinds[k], onchange: (e) => { kinds[k] = e.target.checked; load(); } }), h('span', v.label))),
+      values.cliente ? h('a.btn.btn-light.btn-sm', { href: href(`clientes/${values.cliente}/agenda`) }, 'Agenda e relatório do cliente') : null);
   };
 
   const taskEv = (e, { long = false } = {}) => {

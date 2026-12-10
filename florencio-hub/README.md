@@ -236,3 +236,12 @@ Testar: com `npm run dev` ligado, `node florencio-hub/tests/planos.mjs` (opciona
 - A tela **Hoje** da equipe continua mostrando só as tarefas da equipe.
 
 Testar: com `npm run dev` ligado, `node florencio-hub/tests/agenda.mjs`.
+
+### Agenda do cliente (visão da equipe)
+
+Na ficha do cliente, o botão **Agenda do cliente** (ou "Agenda e relatório do cliente" no Calendário filtrado por cliente) abre a visão macro do período (semana, 2 semanas, mês ou datas escolhidas):
+
+- **Números do período:** tarefas do cliente e da Florêncio feitas/total e atrasadas, posts por etapa e o que há para hoje.
+- **Visão geral:** cada dia com três colunas (Posts, Florêncio, Cliente). Clique num item para editar, concluir ou mudar a data; o **+** cria um post ou tarefa naquele dia. Itens atrasados ficam em vermelho.
+- **Como o cliente vê:** a agenda exatamente como aparece no celular do cliente (só visualização).
+- **Relatório:** resumo pronto para copiar (WhatsApp/e-mail), tabela dia a dia, atrasadas e concluídas, planilha CSV e impressão/PDF.

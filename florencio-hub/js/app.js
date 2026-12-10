@@ -16,6 +16,7 @@ const views = {
   cliente: () => import('./views/cliente.js'),
   planos: () => import('./views/planos.js'),
   agenda: () => import('./views/agenda.js'),
+  agendacliente: () => import('./views/agenda-cliente.js'),
 };
 
 const ROUTES = [
@@ -31,6 +32,7 @@ const ROUTES = [
   { re: /^propostas$/, team: 'propostas', admin: true },
   { re: /^propostas\/([\w-]+)$/, team: 'propostas:detail', admin: true, keys: ['id'] },
   { re: /^agenda$/, client: 'agenda' },
+  { re: /^clientes\/([\w-]+)\/agenda$/, team: 'agendacliente', keys: ['id'] },
   { re: /^planos\/([\w-]+)$/, team: 'planos:detail', client: 'planos:detail', keys: ['id'] },
   { re: /^aprovar\/([\w-]+)$/, team: 'cliente:approval', client: 'cliente:approval', keys: ['id'] },
 ];
@@ -112,7 +114,7 @@ async function render() {
     if (isClient) clear(app, h('div.client-shell', clientTop(), main));
     else clear(app, shell(main, 'hoje'));
   } else {
-    clear(app, shell(main, target.startsWith('planos') ? 'clientes' : target.split(':')[0]));
+    clear(app, shell(main, /^(planos|agendacliente)/.test(target) ? 'clientes' : target.split(':')[0]));
   }
   main.append(loading());
   window.scrollTo(0, 0);
