@@ -2,12 +2,12 @@
 import { api, mediaUrl, Upload, uploadsFor, onUploadsChange, getUploadConfig } from '../api.js';
 import {
   h, clear, icon, href, field, select, formData, busy, modal, toast, confirmDialog, copyText,
-  FORMAT, STATUS, VERSION_STATUS, statusBadge, fmtStamp, fmtDateTime, fmtSize, todaySP,
+  FORMAT, STATUS, VERSION_STATUS, PILLAR, FUNNEL, statusBadge, fmtStamp, fmtDateTime, fmtSize, todaySP,
 } from '../ui.js';
 import { state, loadBoot, go, profilesOf } from '../state.js';
 import { viewer } from './viewer.js';
 
-const EDITABLE = ['title', 'profile_id', 'format', 'assignee_id', 'due_production', 'due_approval', 'publish_at', 'briefing', 'caption', 'internal_notes'];
+const EDITABLE = ['title', 'profile_id', 'format', 'pillar', 'funnel', 'assignee_id', 'due_production', 'due_approval', 'publish_at', 'briefing', 'caption', 'internal_notes'];
 const CAPTION_LIMIT = 2200;
 
 export default async function conteudo(main, { id }) {
@@ -65,6 +65,9 @@ export default async function conteudo(main, { id }) {
         h('div.grid-2',
           field('Perfil de destino', select('profile_id', [{ value: '', label: profiles.length ? 'Escolha o perfil' : 'Sem perfis' }, ...profiles.map((p) => ({ value: p.id, label: p.name }))], c.profile_id || '')),
           field('Formato', select('format', Object.entries(FORMAT).map(([value, label]) => ({ value, label })), c.format))),
+        h('div.grid-2',
+          field('Pilar de conteúdo', select('pillar', [{ value: '', label: 'Sem pilar' }, ...Object.entries(PILLAR).map(([value, label]) => ({ value, label }))], c.pillar || ''), 'Sobre o que é o post.'),
+          field('Etapa do funil', select('funnel', [{ value: '', label: 'Sem etapa' }, ...Object.entries(FUNNEL).map(([value, label]) => ({ value, label }))], c.funnel || ''), 'Para que serve: atrair, nutrir ou vender.')),
         field('Responsável', select('assignee_id', [{ value: '', label: 'Sem responsável' }, ...state.boot.team.map((t) => ({ value: t.id, label: t.name }))], c.assignee_id || '')),
         h('div.grid-3',
           field('Prazo interno de produção', h('input', { type: 'date', name: 'due_production', value: c.due_production || '' })),

@@ -1,6 +1,6 @@
 // Experiência do cliente: materiais liberados e aprovação pelo celular.
 import { api, mediaUrl } from '../api.js';
-import { h, clear, icon, href, modal, toast, busy, flower, FORMAT, NETWORK, fmtDateTime, fmtStamp, firstName } from '../ui.js';
+import { h, clear, icon, href, modal, toast, busy, flower, confirmDialog, FORMAT, NETWORK, fmtDateTime, fmtStamp, firstName } from '../ui.js';
 import { state, go, isTeam } from '../state.js';
 import { viewer } from './viewer.js';
 import { clientPlansSection } from './planos.js';
@@ -26,10 +26,31 @@ export async function home(main) {
       h('div.eyebrow', state.client?.name || ''),
       h('h1', `Olá, ${firstName(state.user.name)}`),
       h('p.muted', { style: { marginTop: '.3rem' } }, pending.length ? `Você tem ${pending.length} conteúdo${pending.length > 1 ? 's' : ''} para aprovar.` : 'Nada aguardando sua aprovação agora.')),
+    h('div.quick-links',
+      h('a.btn.btn-light.btn-sm', { href: href('agenda') }, icon('calendario', 16), 'Agenda'),
+      h('a.btn.btn-light.btn-sm', { href: href('feed') }, icon('grid', 16), 'Prévia do feed')),
     agendaBox,
     plans,
-    pending.length ? h('section', h('h2.section-title', { style: { margin: '1rem 0 .6rem' } }, 'Para aprovar'), pending.map(card)) : h('div.empty', flower(36), h('p', 'Quando a Florêncio enviar um conteúdo, ele aparece aqui.')),
+    pending.length ? h('section',
+      h('h2.section-title', { style: { margin: '1rem 0 .6rem', justifyContent: 'space-between' } }, 'Para aprovar',
+        pending.length > 1 ? h('button.btn.btn-ok.btn-sm', { type: 'button', onclick: (e) => approveAll(e.currentTarget, pending, () => home(main)) }, icon('check', 16), `Aprovar todos (${pending.length})`) : null),
+      pending.map(card)) : h('div.empty', flower(36), h('p', 'Quando a Florêncio enviar um conteúdo, ele aparece aqui.')),
     done.length ? h('section', h('h2.section-title', { style: { margin: '1.6rem 0 .6rem' } }, 'Já vistos'), done.map(card)) : null);
+}
+
+// Aprova vários conteúdos de uma vez (cada um vira uma aprovação registrada, como se fosse aprovado individualmente).
+async function approveAll(btn, list, done) {
+  const ok = await confirmDialog(`Aprovar ${list.length} conteúdos?`,
+    `Você confirma que viu e aprova: ${list.map((i) => '“' + i.title + '”').join(', ')}. Se quiser ajustar algum, abra o conteúdo e peça o ajuste antes.`, 'Aprovar todos');
+  if (!ok) return;
+  await busy(btn, async () => {
+    let n = 0;
+    for (const i of list) {
+      try { await api(`/versions/${i.version_id}/decision`, { method: 'POST', body: { decision: 'aprovar' } }); n++; } catch { /* segue com os outros */ }
+    }
+    toast(n === list.length ? 'Tudo aprovado. Obrigado!' : `${n} de ${list.length} aprovados. Tente de novo os que faltaram.`, n === list.length ? undefined : 'erro');
+    done();
+  });
 }
 
 export async function approval(main, { id }) {

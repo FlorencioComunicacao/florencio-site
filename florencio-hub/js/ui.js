@@ -48,6 +48,7 @@ export const href = (p = '') => `${BASE}/${p.replace(/^\//, '')}`;
 const ICONS = {
   hoje: 'M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4M12 8a4 4 0 100 8 4 4 0 000-8z',
   calendario: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   producao: 'M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v6h-4z',
   clientes: 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 11a3 3 0 100-6M22 21c0-3-2-5-5-5.5',
   entregas: 'M4 20V10M10 20V4M16 20v-8M22 20H2',
@@ -152,6 +153,8 @@ export const STATUS = {
   ajustes: 'Ajustes solicitados', aprovado: 'Aprovado', programado: 'Programado', publicado: 'Publicado',
 };
 export const STATUS_ORDER = Object.keys(STATUS);
+export const PILLAR = { autoridade: 'Autoridade', educacao: 'Educação', prova_social: 'Prova social', bastidores: 'Bastidores', relacionamento: 'Relacionamento', oferta: 'Oferta' };
+export const FUNNEL = { topo: 'Atrair (topo)', meio: 'Nutrir (meio)', fundo: 'Converter (fundo)' };
 export const FORMAT = { reel: 'Reel', carrossel: 'Carrossel', post: 'Post', stories: 'Stories', video: 'Vídeo', outro: 'Outro' };
 export const NETWORK = { instagram: 'Instagram', tiktok: 'TikTok', linkedin: 'LinkedIn', facebook: 'Facebook', youtube: 'YouTube', outro: 'Outra' };
 export const VERSION_STATUS = { pendente: 'Aguardando aprovação', aprovado: 'Aprovada', ajustes: 'Ajustes pedidos', substituida: 'Substituída' };

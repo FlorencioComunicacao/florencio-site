@@ -2,7 +2,7 @@
 import {
   BASE, fail, notFound, forbidden, json, body, uid, nowIso, str, sha256, updateRow,
   todayLocal, localParts, addDays, weekday, isDate, isTime, optDate, optDateTime,
-  STATUSES, FORMATS, STATUS_LABEL,
+  STATUSES, FORMATS, PILLARS, FUNNEL, STATUS_LABEL,
 } from './lib.js';
 import { requireTeam, requireAdmin, requireUser, canSeeClient, teamClientFilter, isTeam, appOrigin } from './auth.js';
 import { mediaOut } from './files.js';
@@ -102,6 +102,7 @@ function listItem(r) {
     assignee_id: r.assignee_id, assignee_name: r.assignee_name, due_production: r.due_production,
     due_approval: r.due_approval, publish_at: r.publish_at, published_url: r.published_url, thumb_id: r.thumb_id,
     last_version_status: r.last_version_status, last_version_number: r.last_version_number, is_demo: !!r.is_demo,
+    pillar: r.pillar || '', funnel: r.funnel || '',
   };
 }
 
@@ -513,6 +514,8 @@ export async function dataRoutes(ctx) {
     const changes = [];
     if (b.title !== undefined) { f.title = str(b.title, 200).trim(); if (!f.title) fail(400, 'Dê um título ao conteúdo.'); }
     if (b.format !== undefined) { if (!FORMATS.includes(b.format)) fail(400, 'Formato inválido.'); f.format = b.format; }
+    if (b.pillar !== undefined) { if (b.pillar && !PILLARS.includes(b.pillar)) fail(400, 'Pilar inválido.'); f.pillar = b.pillar || ''; }
+    if (b.funnel !== undefined) { if (b.funnel && !FUNNEL.includes(b.funnel)) fail(400, 'Etapa do funil inválida.'); f.funnel = b.funnel || ''; }
     if (b.briefing !== undefined) f.briefing = str(b.briefing);
     if (b.caption !== undefined) f.caption = str(b.caption);
     if (b.internal_notes !== undefined) f.internal_notes = str(b.internal_notes);

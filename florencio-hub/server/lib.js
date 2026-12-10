@@ -155,6 +155,8 @@ export async function updateRow(db, table, id, fields) {
 
 export const STATUSES = ['ideia', 'producao', 'revisao', 'aguardando', 'ajustes', 'aprovado', 'programado', 'publicado'];
 export const FORMATS = ['reel', 'carrossel', 'post', 'stories', 'video', 'outro'];
+export const PILLARS = ['autoridade', 'educacao', 'prova_social', 'bastidores', 'relacionamento', 'oferta'];
+export const FUNNEL = ['topo', 'meio', 'fundo'];
 export const STATUS_LABEL = {
   ideia: 'Ideia', producao: 'Em produção', revisao: 'Revisão interna', aguardando: 'Aguardando aprovação',
   ajustes: 'Ajustes solicitados', aprovado: 'Aprovado', programado: 'Programado', publicado: 'Publicado',

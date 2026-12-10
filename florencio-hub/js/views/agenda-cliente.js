@@ -1,7 +1,8 @@
 // Agenda do cliente para a equipe: visão geral editável (posts, tarefas da Florêncio e do cliente),
 // "como o cliente vê" e relatório com estatísticas do período.
 import { api } from '../api.js';
-import { h, clear, icon, href, toast, todaySP, addDays, weekdayOf, FORMAT, STATUS, statusBadge, copyText } from '../ui.js';
+import { h, clear, icon, href, toast, todaySP, addDays, weekdayOf, FORMAT, STATUS, PILLAR, FUNNEL, statusBadge, copyText } from '../ui.js';
+import { teamFeed } from './feed.js';
 import { loadBoot } from '../state.js';
 import { qs, openNewContent } from './common.js';
 import { taskEditor } from './tarefas.js';
@@ -102,7 +103,7 @@ export default async function agendaCliente(main, { id }) {
 
   const renderTabs = () => {
     const t = (k, label) => h(`button${tab === k ? '.on' : ''}`, { type: 'button', role: 'tab', 'aria-selected': String(tab === k), onclick: () => { tab = k; render(); } }, label);
-    clear(tabsBox, t('geral', 'Visão geral'), t('cliente', 'Como o cliente vê'), t('relatorio', 'Relatório'));
+    clear(tabsBox, t('geral', 'Visão geral'), t('feed', 'Prévia do feed'), t('estrategia', 'Estratégia'), t('cliente', 'Como o cliente vê'), t('relatorio', 'Relatório'));
   };
 
   const card = (title, big, sub, bar, extra) => h('div.ac-card',
@@ -230,11 +231,48 @@ export default async function agendaCliente(main, { id }) {
     ];
   };
 
+  // ----- Estratégia: equilíbrio de pilares e funil no período -----
+  const bars = (title, map, key, hint) => {
+    const total = data.posts.length;
+    const counts = Object.keys(map).map((k) => [k, data.posts.filter((p) => p[key] === k).length]);
+    const none = data.posts.filter((p) => !p[key]).length;
+    return h('div.card',
+      h('h3', title, h('span.small.muted', hint)),
+      total ? h('div.sbars',
+        counts.map(([k, n]) => h('div.sbar', h('span.sbar-l', map[k]), h('span.sbar-t', h('i', { style: { width: pct(n, total) + '%' } })), h('b', `${n}`))),
+        none ? h('div.sbar.none', h('span.sbar-l', 'Sem marcação'), h('span.sbar-t', h('i', { style: { width: pct(none, total) + '%' } })), h('b', `${none}`)) : null)
+        : h('p.small.muted', 'Nenhum post no período.'));
+  };
+  const strategyTips = () => {
+    const total = data.posts.length;
+    if (!total) return null;
+    const share = (key, k) => pct(data.posts.filter((p) => p[key] === k).length, total);
+    const tips = [];
+    const marked = data.posts.filter((p) => p.pillar).length;
+    if (marked < total) tips.push(`${total - marked} post(s) sem pilar: marque em cada post para a análise ficar completa.`);
+    if (share('pillar', 'oferta') > 40) tips.push('Mais de 40% dos posts são de oferta. O público tende a cansar; equilibre com educação, prova social e bastidores.');
+    if (marked && share('pillar', 'prova_social') === 0) tips.push('Nenhum post de prova social no período: depoimentos, obras entregues e resultados geram confiança para vender.');
+    if (data.posts.some((p) => p.funnel) && share('funnel', 'fundo') === 0) tips.push('Nenhum post de conversão (fundo do funil): inclua chamadas claras para o WhatsApp ou orçamento.');
+    if (data.posts.some((p) => p.funnel) && share('funnel', 'topo') === 0) tips.push('Nenhum post para atrair gente nova (topo do funil): sem isso, o público para de crescer.');
+    if (!tips.length) tips.push('Boa distribuição de conteúdo no período.');
+    return h('div.card', h('h3', 'Leitura rápida'), h('ul.tips', tips.map((t) => h('li', t))));
+  };
+  const renderStrategy = () => [
+    h('p.small.muted', { style: { margin: '1rem 0 .6rem' } }, 'Equilíbrio dos posts do período. Marque o pilar e a etapa do funil em cada post (na tela do post, em Dados).'),
+    h('div.two-col', bars('Pilares de conteúdo', PILLAR, 'pillar', 'sobre o que falamos'), bars('Etapa do funil', FUNNEL, 'funnel', 'para que serve')),
+    strategyTips(),
+  ];
+
   const render = () => {
     const s = computeStats(data.tasks, data.posts, today);
     renderTabs();
     renderStats(s);
-    clear(body, ...(tab === 'geral' ? renderOverview() : tab === 'cliente' ? [renderClientView()] : renderReport(s)));
+    if (tab === 'feed') {
+      clear(body, h('p.muted', 'Carregando…'));
+      teamFeed(id, { STATUS }).then((el) => { if (tab === 'feed') clear(body, h('div', { style: { marginTop: '1rem' } }, el)); }).catch((x) => clear(body, h('p.muted', x.message)));
+      return;
+    }
+    clear(body, ...(tab === 'geral' ? renderOverview() : tab === 'estrategia' ? renderStrategy() : tab === 'cliente' ? [renderClientView()] : renderReport(s)));
   };
 
   clear(main,

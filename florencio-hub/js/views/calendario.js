@@ -4,22 +4,24 @@ import { h, clear, icon, href, select, todaySP, addDays, weekdayOf, monthName, W
 import { state, loadBoot, remember } from '../state.js';
 import { qs, newButton, fab, openNewContent } from './common.js';
 import { taskEditor, SIDE } from './tarefas.js';
+import { datesBetween } from '../datas.js';
 
 const KINDS = {
+  data: { label: 'Datas comemorativas', short: '' },
   publicacao: { label: 'Publicação', short: '' },
   producao: { label: 'Prazo de produção', short: 'Produção' },
   aprovacao: { label: 'Prazo de aprovação', short: 'Aprovação' },
   tarefa: { label: 'Tarefas da Florêncio', short: '' },
   tarefa_cliente: { label: 'Tarefas do cliente', short: '' },
 };
-const ORDER = { publicacao: 0, producao: 1, aprovacao: 2, tarefa: 3, tarefa_cliente: 4 };
+const ORDER = { data: -1, publicacao: 0, producao: 1, aprovacao: 2, tarefa: 3, tarefa_cliente: 4 };
 const DOW = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
 export default async function calendario(main) {
   await loadBoot();
   const saved = remember('calendario') || {};
   const values = { cliente: '', perfil: '', responsavel: '', formato: '', status: '', ...saved.f };
-  const kinds = { publicacao: true, producao: true, aprovacao: true, tarefa: true, tarefa_cliente: true, ...saved.k };
+  const kinds = { data: true, publicacao: true, producao: true, aprovacao: true, tarefa: true, tarefa_cliente: true, ...saved.k };
   let mode = saved.mode && !isMobile() ? saved.mode : (isMobile() ? 'lista' : 'mes');
   let anchor = todaySP();
 
@@ -51,6 +53,7 @@ export default async function calendario(main) {
       kinds.tarefa || kinds.tarefa_cliente ? api('/tasks' + qs({ cliente: values.cliente, responsavel: values.responsavel, de: from, ate: to })) : { tasks: [] },
     ]);
     const events = [];
+    if (kinds.data) for (const d of datesBetween(from, to)) events.push({ kind: 'data', date: d.date, time: '', d });
     for (const t of tdata.tasks) {
       const kind = t.side === 'cliente' ? 'tarefa_cliente' : 'tarefa';
       if (kinds[kind]) events.push({ kind, date: t.date, time: t.time, t });
@@ -132,7 +135,7 @@ export default async function calendario(main) {
         values.cliente ? h('a.btn.btn-ghost.btn-sm.cf-agenda', { href: href(`clientes/${values.cliente}/agenda`) }, 'Agenda e relatório do cliente') : null),
       panelOpen ? h('div.cf-panel',
         h('div.cf-group', h('span.cf-title', 'Mostrar no calendário'),
-          h('div.cf-toggles', toggle('publicacao', 'Publicações'), toggle('producao', 'Prazos de produção'), toggle('aprovacao', 'Prazos de aprovação'), toggle('tarefa', 'Tarefas da Florêncio'), toggle('tarefa_cliente', 'Tarefas do cliente'))),
+          h('div.cf-toggles', toggle('data', 'Datas comemorativas'), toggle('publicacao', 'Publicações'), toggle('producao', 'Prazos de produção'), toggle('aprovacao', 'Prazos de aprovação'), toggle('tarefa', 'Tarefas da Florêncio'), toggle('tarefa_cliente', 'Tarefas do cliente'))),
         h('div.cf-group.cf-grid',
           h('label.field', h('span.field-label', 'Perfil'), sel('perfil')),
           h('label.field', h('span.field-label', 'Formato'), sel('formato')),
@@ -151,6 +154,7 @@ export default async function calendario(main) {
 
   const ev = (e, opts = {}) => {
     if (e.t) return taskEv(e, opts);
+    if (e.d) return h('div.ev.k-data', { title: `Data comemorativa: ${e.d.name}` }, '✦ ', e.d.name);
     const { long = false } = opts;
     const c = e.c;
     const tip = `${KINDS[e.kind].label}: ${c.title} · ${c.client_name}${c.profile_name ? ' · ' + c.profile_name : ''} · ${STATUS[c.status]}`;
@@ -205,6 +209,7 @@ export default async function calendario(main) {
   };
 
   const listRow = (e) => {
+    if (e.d) return h('div.item.date-row', h('span.thumb', '✦'), h('span', h('div.t', e.d.name), h('div.reason', 'Data comemorativa: vale um post?')), h('span'));
     if (e.t) {
       const t = e.t;
       return h(`button.item.task-row.side-${t.side}${t.status === 'feita' ? '.done' : ''}`, { type: 'button', onclick: () => taskEditor(t, {}, load) },
