@@ -61,16 +61,45 @@ async function handleApi(request, env, url, exec) {
   }
 }
 
+// Arquivos versionados: /florencio-hub/v/<versão>/js/app.js serve js/app.js com cache longo.
+// A versão muda a cada publicação, então o navegador guarda os arquivos e só baixa de novo quando há deploy.
+const VERSIONED = /^\/florencio-hub\/v\/[\w-]{1,64}\/((?:js|css|img)\/[\w./-]+)$/;
+
+function assetVersion(env, url) {
+  if (['localhost', '127.0.0.1'].includes(url.hostname)) return ''; // no desenvolvimento, sempre o arquivo novo
+  return ((env.CF_VERSION && env.CF_VERSION.id) || '').replace(/[^\w-]/g, '').slice(0, 64);
+}
+
 async function handleApp(request, env, url) {
   if (!['GET', 'HEAD'].includes(request.method)) return new Response('Método não permitido', { status: 405 });
+  const vm = url.pathname.match(VERSIONED);
+  if (vm && !vm[1].includes('..')) {
+    const res = await env.ASSETS.fetch(new Request(`${url.origin}${BASE}/${vm[1]}`, { method: request.method, headers: request.headers }));
+    const out = new Response(res.body, res);
+    for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v);
+    if (res.ok) out.headers.set('cache-control', 'public, max-age=31536000, immutable');
+    return out;
+  }
   let res = await env.ASSETS.fetch(request);
   const last = url.pathname.split('/').pop();
   if (res.status === 404 && !last.includes('.')) {
     // Rotas internas do aplicativo (ex.: /florencio-hub/aprovar/...): entrega o index.html.
     res = await env.ASSETS.fetch(new Request(`${url.origin}${BASE}/`, { headers: request.headers }));
   }
-  const out = new Response(res.body, res);
+  let out = new Response(res.body, res);
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v);
-  if ((out.headers.get('content-type') || '').includes('text/html')) out.headers.set('cache-control', 'no-cache');
+  if ((out.headers.get('content-type') || '').includes('text/html')) {
+    out.headers.set('cache-control', 'no-cache');
+    const ver = assetVersion(env, url);
+    if (ver && res.ok && typeof HTMLRewriter !== 'undefined') {
+      const v = `${BASE}/v/${ver}/`;
+      out.headers.delete('etag');
+      out = new HTMLRewriter()
+        .on('link[rel="stylesheet"][href="css/hub.css"]', { element: (el) => el.setAttribute('href', v + 'css/hub.css') })
+        .on('script[type="module"][src="js/app.js"]', { element: (el) => el.setAttribute('src', v + 'js/app.js') })
+        .on('head', { element: (el) => el.append(['ui', 'api', 'state'].map((m) => `<link rel="modulepreload" href="${v}js/${m}.js">`).join(''), { html: true }) })
+        .transform(out);
+    }
+  }
   return out;
 }

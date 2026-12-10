@@ -46,5 +46,8 @@
   // IA Florêncio: Workers AI da Cloudflare, sem chave e com cota gratuita diária.
   "ai": { "binding": "AI" },
 
+  // Identificador da versão publicada: usado para guardar JS/CSS no navegador até o próximo deploy.
+  "version_metadata": { "binding": "CF_VERSION" },
+
   "observability": { "enabled": true }
 }

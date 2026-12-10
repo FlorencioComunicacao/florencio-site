@@ -654,3 +654,75 @@ body { overflow-x: hidden; }
   .ac-table { display: block; overflow-x: auto; }
   .phone { border-width: 6px; border-radius: 26px; }
 }
+
+/* ---------- Interação: relevo, toque e animações leves ---------- */
+:root { --ease: cubic-bezier(.2, .8, .2, 1); --lift: 0 1px 1px rgba(4,19,20,.06), 0 2px 6px rgba(4,19,20,.08); --lift-hi: 0 2px 4px rgba(4,19,20,.08), 0 10px 22px rgba(4,19,20,.12); }
+html { -webkit-tap-highlight-color: transparent; }
+
+/* Botões em alto-relevo: sobem no hover e "afundam" ao clicar */
+.btn { transition: background .2s, border-color .2s, opacity .2s, transform .18s var(--ease), box-shadow .18s var(--ease); }
+.btn-primary, .btn-ok, .btn-danger, .btn-wa {
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 1px 1px rgba(4,19,20,.12), 0 4px 12px rgba(4,19,20,.16);
+}
+.btn-light { box-shadow: inset 0 1px 0 #fff, var(--lift); }
+.btn:not(:disabled):hover { transform: translateY(-1px); }
+.btn-primary:not(:disabled):hover, .btn-ok:not(:disabled):hover, .btn-danger:not(:disabled):hover, .btn-wa:not(:disabled):hover {
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 2px 3px rgba(4,19,20,.14), 0 10px 22px rgba(4,19,20,.2);
+}
+.btn-light:not(:disabled):hover { box-shadow: inset 0 1px 0 #fff, var(--lift-hi); }
+.btn:not(:disabled):active { transform: translateY(1px) scale(.98); box-shadow: inset 0 2px 4px rgba(4,19,20,.18); transition-duration: .06s; }
+.icon-btn, .seg button, .chip-check span, .ag-check, .mac-add, .tabbar a, .tabbar button, .fab {
+  transition: transform .15s var(--ease), background .2s, color .2s, box-shadow .2s, border-color .2s;
+}
+.icon-btn:active, .seg button:active, .chip-check span:active, .mac-add:active, .tabbar a:active, .tabbar button:active { transform: scale(.92); }
+.fab { box-shadow: 0 4px 10px rgba(4,19,20,.2), 0 12px 28px rgba(4,19,20,.22); }
+.fab:active { transform: scale(.92); }
+.seg button.on { transition: background .25s var(--ease), box-shadow .25s var(--ease); }
+
+/* Foco visível para teclado */
+:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+
+/* Cartões e linhas clicáveis: leve elevação */
+.client-card, a.card, .ac-card, .mac-chip, .ag-row, .item, .nav a, .rowlist a {
+  transition: transform .2s var(--ease), box-shadow .2s var(--ease), border-color .2s, background .2s;
+}
+@media (hover: hover) {
+  .client-card:hover, a.card:hover { transform: translateY(-2px); box-shadow: var(--lift-hi); }
+  .mac-chip:hover { transform: translateX(2px); }
+  a.item:hover, button.item:hover { background: #FAF9F6; }
+  .nav a:hover { transform: translateX(2px); }
+}
+.client-card:active, a.card:active, a.item:active, button.item:active, .mac-chip:active { transform: scale(.985); }
+
+/* Marcar tarefa: "pop" e preenchimento animado */
+.ag-check { transition: background .25s var(--ease), color .25s, transform .15s var(--ease); }
+.ag-check:active { transform: scale(.85); }
+.ag-check.on { animation: pop .35s var(--ease); }
+@keyframes pop { 0% { transform: scale(.7); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
+
+/* Entrada suave de cada tela (só na abertura, não a cada filtro) */
+.main.enter > * { animation: rise .45s var(--ease) both; }
+.main.enter > *:nth-child(2) { animation-delay: .04s; }
+.main.enter > *:nth-child(3) { animation-delay: .08s; }
+.main.enter > *:nth-child(4) { animation-delay: .12s; }
+.main.enter > *:nth-child(5) { animation-delay: .16s; }
+.main.enter > *:nth-child(n+6) { animation-delay: .2s; }
+.main.enter .ac-stats > *, .main.enter .client-cards > *, .main.enter .summary > * { animation: rise .45s var(--ease) both; }
+.main.enter .ac-stats > *:nth-child(2), .main.enter .client-cards > *:nth-child(2), .main.enter .summary > *:nth-child(2) { animation-delay: .06s; }
+.main.enter .ac-stats > *:nth-child(3), .main.enter .client-cards > *:nth-child(3), .main.enter .summary > *:nth-child(3) { animation-delay: .12s; }
+.main.enter .ac-stats > *:nth-child(n+4), .main.enter .client-cards > *:nth-child(n+4), .main.enter .summary > *:nth-child(n+4) { animation-delay: .18s; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+
+/* Barras de progresso enchem ao aparecer */
+.ac-bar i { animation: grow .8s var(--ease) both; transform-origin: left; }
+@keyframes grow { from { transform: scaleX(0); } }
+
+/* Janelas: aparecem com leve zoom no computador */
+@media (min-width: 900px) { .modal { animation: zoom .22s var(--ease); } }
+@keyframes zoom { from { opacity: 0; transform: translateY(8px) scale(.97); } }
+
+/* Respeita quem prefere menos movimento */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
+  .boot .flower, .loading .flower, .btn.is-busy::after { animation-duration: 1s !important; animation-iteration-count: infinite !important; }
+}

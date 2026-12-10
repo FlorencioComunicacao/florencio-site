@@ -245,3 +245,7 @@ Na ficha do cliente, o botão **Agenda do cliente** (ou "Agenda e relatório do 
 - **Visão geral:** cada dia com três colunas (Posts, Florêncio, Cliente). Clique num item para editar, concluir ou mudar a data; o **+** cria um post ou tarefa naquele dia. Itens atrasados ficam em vermelho.
 - **Como o cliente vê:** a agenda exatamente como aparece no celular do cliente (só visualização).
 - **Relatório:** resumo pronto para copiar (WhatsApp/e-mail), tabela dia a dia, atrasadas e concluídas, planilha CSV e impressão/PDF.
+
+## Cache dos arquivos (velocidade)
+
+Em produção, o Worker reescreve o `index.html` para carregar o CSS e o JS por um endereço com a versão publicada (`/florencio-hub/v/<versão>/js/app.js`), usando o binding `CF_VERSION` (`version_metadata` em `wrangler.jsonc`). Esses arquivos são guardados no navegador por até 1 ano (`immutable`); a cada deploy a versão muda e o navegador baixa só o que é novo. Não precisa mais de Ctrl+F5 depois de uma atualização. Em `localhost`/`127.0.0.1` a reescrita fica desligada, para o desenvolvimento sempre ver o arquivo novo.

@@ -117,6 +117,7 @@ async function render() {
     clear(app, shell(main, /^(planos|agendacliente)/.test(target) ? 'clientes' : target.split(':')[0]));
   }
   main.append(loading());
+  document.title = 'Florêncio Hub';
   window.scrollTo(0, 0);
 
   const [mod, fn = 'default'] = target.split(':');
@@ -124,7 +125,9 @@ async function render() {
     const module = await views[mod]();
     if (id !== renderId) return;
     main.replaceChildren();
+    main.classList.add('enter');
     cleanup = (await module[fn === 'default' ? 'default' : fn](main, params, query)) || null;
+    setTimeout(() => main.classList.remove('enter'), 900);
   } catch (e) {
     if (id !== renderId) return;
     console.error(e);
