@@ -632,3 +632,25 @@ button.item { width: 100%; text-align: left; font: inherit; color: inherit; back
 .auth-brand b { font-size: 1.5rem; }
 .client-card b { font-size: 1.08rem; }
 .modal-head h2 { font-size: 1.2rem; }
+
+/* ---------- iPhone: nada pode estourar a largura da tela ---------- */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { overflow-x: hidden; }
+.main > *, .card, .stack, .prop-grid > *, .two-col > *, .grid-2 > *, .grid-3 > * { min-width: 0; }
+.card, .kv dd, .rowlist small, .r-main { overflow-wrap: anywhere; }
+.two-col { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 1000px) { .two-col { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1050px) { .prop-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 899px) {
+  .grid-2, .grid-3 { grid-template-columns: minmax(0, 1fr); }
+  /* campos com menos de 16px fazem o iPhone dar zoom ao tocar */
+  .filters select, .filters input, .linkbox input, .ac-dates input { font-size: 16px; }
+  .filters select, .filters input { min-width: 0; flex: 1 1 140px; }
+  .page-head .tools { width: 100%; }
+  .modal { max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 12px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .ac-period { gap: .4rem; }
+  .ac-dates { width: 100%; }
+  .ac-dates input { flex: 1 1 120px; }
+  .ac-table { display: block; overflow-x: auto; }
+  .phone { border-width: 6px; border-radius: 26px; }
+}
