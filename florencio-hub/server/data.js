@@ -303,7 +303,7 @@ export async function dataRoutes(ctx) {
       DB.prepare('SELECT u.id, u.name FROM client_team t JOIN users u ON u.id = t.user_id WHERE t.client_id = ? ORDER BY u.name').bind(c.id).all(),
       DB.prepare('SELECT r.*, u.name AS assignee_name, p.name AS profile_name FROM routines r LEFT JOIN users u ON u.id = r.assignee_id LEFT JOIN profiles p ON p.id = r.profile_id WHERE r.client_id = ? ORDER BY r.active DESC, r.title').bind(c.id).all(),
       DB.prepare("SELECT * FROM media WHERE client_id = ? AND role = 'arquivo' AND removed_at IS NULL AND status = 'pronto' ORDER BY created_at DESC").bind(c.id).all(),
-      DB.prepare("SELECT id, name, email, phone, active, last_login_at, (password_hash IS NOT NULL) AS has_password FROM users WHERE role = 'cliente' AND client_id = ? ORDER BY name").bind(c.id).all(),
+      DB.prepare("SELECT id, name, email, phone, active, last_login_at, (password_hash IS NOT NULL) AS has_password FROM users WHERE role = 'cliente' AND client_id = ? AND deleted_at IS NULL ORDER BY name").bind(c.id).all(),
     ]);
     return json({
       client: c, profiles: profiles.results, team: team.results, routines: routines.results,

@@ -288,7 +288,7 @@ export async function authRoutes(ctx) {
   // ---------- Usuários (administradora) ----------
   if (path === '/users' && method === 'GET') {
     requireTeam(user);
-    const { results } = await DB.prepare('SELECT * FROM users ORDER BY role, name').all();
+    const { results } = await DB.prepare('SELECT * FROM users WHERE deleted_at IS NULL ORDER BY role, name').all();
     const { results: team } = await DB.prepare('SELECT * FROM client_team').all();
     const list = results.map((u) => ({
       ...publicUser(u),
@@ -331,10 +331,40 @@ export async function authRoutes(ctx) {
   }
 
   let m;
+  if ((m = path.match(/^\/users\/([\w-]+)$/)) && method === 'DELETE') {
+    requireAdmin(user);
+    const target = await DB.prepare('SELECT * FROM users WHERE id = ? AND deleted_at IS NULL').bind(m[1]).first();
+    if (!target) notFound();
+    if (target.id === user.id) fail(400, 'Você não pode excluir o próprio usuário.');
+    if (target.role === 'admin') {
+      const r = await DB.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND active = 1 AND deleted_at IS NULL AND id != ?").bind(target.id).first();
+      if (!r || !r.n) fail(400, 'É preciso manter pelo menos uma administradora ativa.');
+    }
+    // Tira o acesso e as responsabilidades em aberto.
+    await DB.batch([
+      DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(target.id),
+      DB.prepare('DELETE FROM auth_tokens WHERE user_id = ?').bind(target.id),
+      DB.prepare('DELETE FROM client_team WHERE user_id = ?').bind(target.id),
+      DB.prepare('UPDATE contents SET assignee_id = NULL WHERE assignee_id = ?').bind(target.id),
+      DB.prepare('UPDATE routines SET assignee_id = NULL WHERE assignee_id = ?').bind(target.id),
+      DB.prepare("UPDATE tasks SET assignee_id = NULL WHERE assignee_id = ? AND status = 'aberta'").bind(target.id),
+    ]);
+    // Sem histórico ligado a ele: apaga de vez. Com histórico (comentários, pedidos à IA...): remove os dados pessoais e o acesso.
+    try {
+      await DB.prepare('DELETE FROM users WHERE id = ?').bind(target.id).run();
+      return json({ ok: true, mode: 'apagado' });
+    } catch {
+      await DB.prepare(`UPDATE users SET active = 0, deleted_at = ?, updated_at = ?, email = ?, phone = '',
+        password_hash = NULL, password_salt = NULL, password_iter = NULL WHERE id = ?`)
+        .bind(nowIso(), nowIso(), `removido-${target.id}@removido.invalid`, target.id).run();
+      return json({ ok: true, mode: 'anonimizado' });
+    }
+  }
+
   if ((m = path.match(/^\/users\/([\w-]+)$/)) && method === 'PATCH') {
     requireAdmin(user);
     const b = await body(request);
-    const target = await DB.prepare('SELECT * FROM users WHERE id = ?').bind(m[1]).first();
+    const target = await DB.prepare('SELECT * FROM users WHERE id = ? AND deleted_at IS NULL').bind(m[1]).first();
     if (!target) notFound();
     const f = {};
     if (b.name !== undefined) f.name = str(b.name, 120).trim() || target.name;
@@ -373,7 +403,7 @@ export async function authRoutes(ctx) {
 
   if ((m = path.match(/^\/users\/([\w-]+)\/link$/)) && method === 'POST') {
     requireAdmin(user);
-    const target = await DB.prepare('SELECT * FROM users WHERE id = ?').bind(m[1]).first();
+    const target = await DB.prepare('SELECT * FROM users WHERE id = ? AND deleted_at IS NULL').bind(m[1]).first();
     if (!target) notFound();
     const kind = target.password_hash ? 'senha' : 'convite';
     const token = await issueToken(env, target.id, kind);

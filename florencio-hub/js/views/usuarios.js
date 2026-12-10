@@ -20,7 +20,8 @@ export default async function usuarios(main) {
       h('button.btn.btn-ghost.btn-sm', { type: 'button', onclick: (e) => busy(e.currentTarget, async () => {
         try { linkModal(u, await api(`/users/${u.id}/link`, { method: 'POST' })); } catch (x) { toast(x.message, 'erro'); }
       }) }, u.has_password ? 'Link de nova senha' : 'Link de convite'),
-      h('button.btn.btn-ghost.btn-sm', { type: 'button', onclick: () => editModal(u, reload) }, 'Editar')));
+      h('button.btn.btn-ghost.btn-sm', { type: 'button', onclick: () => editModal(u, reload) }, 'Editar'),
+      u.id !== state.user.id ? deleteButton(u, reload) : null));
 
   const group = (role, title) => {
     const list = users.filter((u) => u.role === role);
@@ -45,6 +46,17 @@ export default async function usuarios(main) {
             : h('button.btn.btn-light', { type: 'button', onclick: (e) => busy(e.currentTarget, async () => {
               try { await api('/demo', { method: 'POST' }); toast('Exemplo carregado.'); await loadBoot(true); reload(); } catch (x) { toast(x.message, 'erro'); }
             }) }, icon('plus', 18), 'Carregar exemplo')))));
+}
+
+// Excluir usuário: confirma e explica o que acontece com o histórico.
+export function deleteButton(u, onDone) {
+  return h('button.btn.btn-ghost.btn-sm.btn-del', { type: 'button', title: `Excluir ${u.name}`, 'aria-label': `Excluir ${u.name}`, onclick: (e) => busy(e.currentTarget, async () => {
+    const ok = await confirmDialog(`Excluir ${u.name}?`,
+      `${u.name} perde o acesso ao Hub na hora e sai das responsabilidades em aberto. O que essa pessoa já fez (aprovações, comentários) continua no histórico, só com o nome. E-mail, telefone e senha são apagados. Não dá para desfazer; se precisar, convide de novo.`,
+      'Excluir usuário', true);
+    if (!ok) return;
+    try { await api(`/users/${u.id}`, { method: 'DELETE' }); toast(`${u.name} foi excluído.`); onDone?.(); } catch (x) { toast(x.message, 'erro'); }
+  }) }, icon('trash', 16), 'Excluir');
 }
 
 // Campo "Empresa" do cliente, com opção de cadastrar uma empresa nova ali mesmo.

@@ -726,3 +726,41 @@ html { -webkit-tap-highlight-color: transparent; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
   .boot .flower, .loading .flower, .btn.is-busy::after { animation-duration: 1s !important; animation-iteration-count: infinite !important; }
 }
+.btn-del { color: var(--danger); }
+.btn-del:not(:disabled):hover { background: #FBEDEC; border-color: var(--danger); }
+
+/* ---------- Calendário: filtros simples ---------- */
+.cal-filters { margin-bottom: 1rem; }
+.cf-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.cf-sel { position: relative; display: inline-flex; align-items: center; }
+.cf-sel > .icon { position: absolute; left: .7rem; color: var(--muted); pointer-events: none; }
+.cf-sel select { width: auto; min-width: 190px; min-height: 38px; padding: .35rem 2rem .35rem 2.1rem; border-radius: 999px; font-size: .88rem; background-color: var(--paper); box-shadow: var(--lift); }
+.cf-more { position: relative; }
+.cf-more.open { background: var(--mint-soft); border-color: var(--petroleo-light); }
+.cf-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--petroleo); color: #fff; font-size: .7rem; font-weight: 700; }
+.cf-agenda { margin-left: auto; }
+.cf-panel { margin-top: .7rem; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 1rem; animation: rise .25s var(--ease) both; }
+.cf-title { display: block; font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: .5rem; }
+.cf-toggles { display: flex; flex-wrap: wrap; gap: .4rem; }
+.ftoggle { display: inline-flex; align-items: center; gap: .45rem; padding: .4rem .8rem; border-radius: 999px; border: 1px solid var(--line-2); background: #fff; font: inherit; font-size: .84rem; color: var(--muted); cursor: pointer; transition: all .2s var(--ease); }
+.ftoggle.on { color: var(--ink); border-color: var(--petroleo-light); background: var(--mint-soft); font-weight: 500; }
+.ftoggle:active { transform: scale(.95); }
+.ftoggle .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--line-2); transition: background .2s; }
+.ftoggle.on .dk-publicacao { background: var(--petroleo); }
+.ftoggle.on .dk-producao { background: #D9B46A; }
+.ftoggle.on .dk-aprovacao { background: #9C8CD0; }
+.ftoggle.on .dk-tarefa { background: var(--petroleo-light); }
+.ftoggle.on .dk-tarefa_cliente { background: #C9932E; }
+.cf-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; }
+.cf-grid .field { margin: 0; }
+.cf-chips { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .6rem; }
+.fchip { display: inline-flex; align-items: center; gap: .35rem; padding: .25rem .4rem .25rem .7rem; border-radius: 999px; border: 0; background: var(--mint-soft); color: var(--petroleo); font: inherit; font-size: .78rem; cursor: pointer; transition: background .2s, transform .15s; }
+.fchip span { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: rgba(15,61,62,.12); font-size: .9rem; line-height: 1; }
+.fchip:hover { background: #D6EBE5; }
+.fchip:active { transform: scale(.95); }
+@media (max-width: 899px) {
+  .cf-sel { flex: 1 1 100%; }
+  .cf-sel select { width: 100%; min-width: 0; font-size: 16px; }
+  .cf-agenda { margin-left: 0; }
+  .cf-grid { grid-template-columns: minmax(0, 1fr); }
+}

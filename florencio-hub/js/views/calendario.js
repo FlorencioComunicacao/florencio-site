@@ -1,8 +1,8 @@
 // Calendário: mês, semana e agenda em lista (celular).
 import { api } from '../api.js';
-import { h, clear, icon, href, todaySP, addDays, weekdayOf, monthName, WD_LONG, isMobile, statusBadge, profileTag, FORMAT, STATUS } from '../ui.js';
+import { h, clear, icon, href, select, todaySP, addDays, weekdayOf, monthName, WD_LONG, isMobile, statusBadge, profileTag, FORMAT, STATUS } from '../ui.js';
 import { state, loadBoot, remember } from '../state.js';
-import { filterBar, qs, newButton, fab, openNewContent } from './common.js';
+import { qs, newButton, fab, openNewContent } from './common.js';
 import { taskEditor, SIDE } from './tarefas.js';
 
 const KINDS = {
@@ -24,7 +24,8 @@ export default async function calendario(main) {
   let anchor = todaySP();
 
   const toolbar = h('div.cal-toolbar');
-  const legend = h('div.legend');
+  const filtersBox = h('div.cal-filters');
+  let panelOpen = false;
   const body = h('div');
 
   const range = () => {
@@ -87,9 +88,56 @@ export default async function calendario(main) {
       h('button.btn.btn-ghost.btn-sm', { type: 'button', onclick: () => { anchor = todaySP(); load(); } }, 'Hoje'),
       h('span', { style: { flex: 1 } }),
       h('div.seg', { role: 'group', 'aria-label': 'Visualização' }, segBtn('mes', 'Mês'), segBtn('semana', 'Semana'), segBtn('lista', 'Lista')));
-    clear(legend, Object.entries(KINDS).map(([k, v]) =>
-      h('label.chip-check', h('input', { type: 'checkbox', checked: kinds[k], onchange: (e) => { kinds[k] = e.target.checked; load(); } }), h('span', v.label))),
-      values.cliente ? h('a.btn.btn-light.btn-sm', { href: href(`clientes/${values.cliente}/agenda`) }, 'Agenda e relatório do cliente') : null);
+    renderFilters();
+  };
+
+  // Filtros: só Cliente e Responsável à vista; o resto fica em "Mais filtros".
+  const boot = state.boot;
+  const optsFor = {
+    cliente: () => [{ value: '', label: 'Todos os clientes' }, ...boot.clients.filter((c) => c.active).map((c) => ({ value: c.id, label: c.name }))],
+    responsavel: () => [{ value: '', label: 'Todos os responsáveis' }, { value: state.user.id, label: 'Eu' },
+      ...boot.team.filter((t) => t.id !== state.user.id).map((t) => ({ value: t.id, label: t.name })), { value: 'nenhum', label: 'Sem responsável' }],
+    perfil: () => [{ value: '', label: 'Todos' }, ...boot.profiles.filter((p) => !values.cliente || p.client_id === values.cliente).map((p) => ({ value: p.id, label: p.name }))],
+    formato: () => [{ value: '', label: 'Todos' }, ...Object.entries(FORMAT).map(([value, label]) => ({ value, label }))],
+    status: () => [{ value: '', label: 'Todas' }, ...Object.entries(STATUS).map(([value, label]) => ({ value, label }))],
+  };
+  const LBL = { cliente: 'Cliente', responsavel: 'Responsável', perfil: 'Perfil', formato: 'Formato', status: 'Etapa' };
+  const setF = (k, v) => { values[k] = v; if (k === 'cliente') values.perfil = ''; load(); };
+  const sel = (k) => {
+    const el = select(k, optsFor[k](), values[k] || '', { 'aria-label': LBL[k] });
+    el.addEventListener('change', () => setF(k, el.value));
+    return el;
+  };
+  const optLabel = (k) => optsFor[k]().find((o) => o.value === values[k])?.label || '';
+  const extraCount = () => ['perfil', 'formato', 'status'].filter((k) => values[k]).length + Object.values(kinds).filter((v) => !v).length;
+
+  const renderFilters = () => {
+    const n = extraCount();
+    const chips = [
+      ...['perfil', 'formato', 'status'].filter((k) => values[k]).map((k) => h('button.fchip', { type: 'button', onclick: () => setF(k, '') }, `${LBL[k]}: ${optLabel(k)}`, h('span', { 'aria-hidden': 'true' }, '×'))),
+      ...Object.entries(KINDS).filter(([k]) => !kinds[k]).map(([k, v]) => h('button.fchip', { type: 'button', title: 'Mostrar de novo', onclick: () => { kinds[k] = true; load(); } }, `Sem ${v.label.toLowerCase()}`, h('span', { 'aria-hidden': 'true' }, '×'))),
+    ];
+    const toggle = (k, label) => h(`button.ftoggle${kinds[k] ? '.on' : ''}`, { type: 'button', 'aria-pressed': String(kinds[k]), onclick: () => { kinds[k] = !kinds[k]; load(); } },
+      h(`i.dot.dk-${k}`), label);
+    const anyActive = n || values.cliente || values.responsavel;
+    clear(filtersBox,
+      h('div.cf-row',
+        h('label.cf-sel', icon('clientes', 16), sel('cliente')),
+        h('label.cf-sel', icon('usuarios', 16), sel('responsavel')),
+        h(`button.btn.btn-light.btn-sm.cf-more${panelOpen ? '.open' : ''}`, { type: 'button', 'aria-expanded': String(panelOpen), onclick: () => { panelOpen = !panelOpen; renderFilters(); } },
+          icon('filter', 16), 'Mais filtros', n ? h('span.cf-count', String(n)) : null),
+        anyActive ? h('button.link-btn.small', { type: 'button', onclick: () => {
+          Object.keys(values).forEach((k) => { values[k] = ''; }); Object.keys(kinds).forEach((k) => { kinds[k] = true; }); load();
+        } }, 'Limpar') : null,
+        values.cliente ? h('a.btn.btn-ghost.btn-sm.cf-agenda', { href: href(`clientes/${values.cliente}/agenda`) }, 'Agenda e relatório do cliente') : null),
+      panelOpen ? h('div.cf-panel',
+        h('div.cf-group', h('span.cf-title', 'Mostrar no calendário'),
+          h('div.cf-toggles', toggle('publicacao', 'Publicações'), toggle('producao', 'Prazos de produção'), toggle('aprovacao', 'Prazos de aprovação'), toggle('tarefa', 'Tarefas da Florêncio'), toggle('tarefa_cliente', 'Tarefas do cliente'))),
+        h('div.cf-group.cf-grid',
+          h('label.field', h('span.field-label', 'Perfil'), sel('perfil')),
+          h('label.field', h('span.field-label', 'Formato'), sel('formato')),
+          h('label.field', h('span.field-label', 'Etapa'), sel('status')))) : null,
+      !panelOpen && chips.length ? h('div.cf-chips', chips) : null);
   };
 
   const taskEv = (e, { long = false } = {}) => {
@@ -184,8 +232,7 @@ export default async function calendario(main) {
         h('button.btn.btn-ghost', { type: 'button', onclick: () => taskEditor(null, { client_id: values.cliente }, load) }, icon('check', 18), 'Tarefa'),
         h('span.hide-mobile', newButton(() => ({ client_id: values.cliente }))))),
     toolbar,
-    filterBar({ keys: ['cliente', 'perfil', 'responsavel', 'formato', 'status'], values, onChange: load }),
-    legend,
+    filtersBox,
     body,
     fab(() => ({ client_id: values.cliente })));
   await load();

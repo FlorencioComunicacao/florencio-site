@@ -3,7 +3,7 @@ import { api, mediaUrl, Upload, uploadsFor, onUploadsChange } from '../api.js';
 import { h, clear, icon, href, field, select, formData, busy, modal, toast, empty, copyText, NETWORK, fmtSize, fmtStamp, WD_LONG } from '../ui.js';
 import { state, loadBoot, go, isAdmin } from '../state.js';
 import { openNewContent } from './common.js';
-import { inviteModal, linkModal } from './usuarios.js';
+import { inviteModal, linkModal, deleteButton } from './usuarios.js';
 import { plansCard } from './planos.js';
 
 export default async function clientes(main) {
@@ -204,7 +204,8 @@ export async function detail(main, { id }) {
         h('span.r-main', h('b', u.name), h('small', `${u.email}${u.has_password ? (u.last_login_at ? ' · último acesso ' + fmtStamp(u.last_login_at) : ' · ainda não entrou') : ' · convite pendente'}${u.active ? '' : ' · desativado'}`)),
         admin ? h('button.btn.btn-ghost.btn-sm', { type: 'button', onclick: (e) => busy(e.currentTarget, async () => {
           try { const r = await api(`/users/${u.id}/link`, { method: 'POST' }); linkModal(u, r); } catch (x) { toast(x.message, 'erro'); }
-        }) }, u.has_password ? 'Link de nova senha' : 'Link de convite') : null)))
+        }) }, u.has_password ? 'Link de nova senha' : 'Link de convite') : null,
+        admin ? deleteButton(u, refresh) : null)))
         : h('p.small.muted', 'Convide as pessoas do cliente que vão aprovar os conteúdos. Cada uma vê só os materiais desta empresa.'));
   };
 
