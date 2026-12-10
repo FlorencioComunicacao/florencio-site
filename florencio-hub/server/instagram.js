@@ -90,7 +90,7 @@ export async function instagramRoutes(ctx) {
     ]);
     const link = isMock(env)
       ? `${redirectUri(env, url)}?code=mock&state=${state}`
-      : `https://www.instagram.com/oauth/authorize?${new URLSearchParams({ client_id: env.IG_APP_ID, redirect_uri: redirectUri(env, url), response_type: 'code', scope: SCOPES, state, force_reauth: 'true' })}`;
+      : `https://www.instagram.com/oauth/authorize?${new URLSearchParams({ client_id: env.IG_APP_ID, redirect_uri: redirectUri(env, url), response_type: 'code', scope: SCOPES, state })}`;
     return json({ url: link, expires_days: STATE_DAYS });
   }
 
