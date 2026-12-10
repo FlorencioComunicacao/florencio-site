@@ -260,11 +260,12 @@ Em **Minha conta › Conectar assistente de IA** (página `conectores`), cada pe
 
 ## Instagram: resultados reais
 
-Aba **Resultados** na Agenda do cliente (equipe) e página `resultados` no portal do cliente. Usa a API oficial do Instagram com login do Instagram (permissões `instagram_business_basic` e `instagram_business_manage_insights`, só leitura).
+Aba **Resultados** na Agenda do cliente (equipe) e página `resultados` no portal do cliente. Usa a API do Instagram com **login unificado** da Meta (Login do Facebook para Empresas com configuração; token de usuário do sistema que não expira; chamadas em graph.facebook.com). Permissões só de leitura: `instagram_basic` e `instagram_manage_insights`.
 
-- Configuração (uma vez): crie o app na Meta for Developers, cadastre o endereço de retorno `https://florenciocomunicacao.com.br/florencio-hub/api/instagram/callback`, coloque o ID do app do Instagram em `IG_APP_ID` (wrangler.jsonc) e o segredo com `npx wrangler secret put IG_APP_SECRET`.
+- App da Meta "Florêncio Hub" (ID 1184327967330565), ligado ao portfólio "Florêncio Comunicação". Configuração do login "Hub - resultados Instagram" (ID 4717207641891166). Endereço de retorno cadastrado em Login do Facebook para Empresas › Configurações: `https://florenciocomunicacao.com.br/florencio-hub/api/instagram/callback`.
+- `IG_APP_ID` e `IG_CONFIG_ID` ficam no wrangler.jsonc; a chave secreta do app (Configurações do app › Básico) vai com `npx wrangler secret put IG_APP_SECRET`.
 - Conectar: na aba Resultados, "Conectar agora" (quem tem a senha) ou "Copiar link" para o cliente autorizar (vale 7 dias). A conta precisa ser profissional.
-- O token fica cifrado (AES-GCM) na tabela `ig_accounts` e é renovado sozinho antes dos 60 dias. Números em `ig_media` (por post) e `ig_daily` (perfil). Migração 0010.
+- O token fica cifrado (AES-GCM) na tabela `ig_accounts` (não expira; se o cliente remover o acesso, a tela pede para conectar de novo). Números em `ig_media` (por post) e `ig_daily` (perfil). Migração 0010.
 - Atualização: cron de hora em hora (`triggers.crons`), uma conta por rodada, cada conta no máximo a cada 3 horas; ou "Atualizar agora".
 - Posts do Hub são ligados ao post do Instagram pelo link publicado ou, se houver só um post aprovado/programado no dia, pela data.
 - Desenvolvimento: `IG_MOCK=1` no `.dev.vars` usa dados simulados.

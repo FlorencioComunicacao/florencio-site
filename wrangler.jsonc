@@ -41,8 +41,10 @@
     "TIMEZONE": "America/Sao_Paulo",
     // Iterações do hash de senha (10000 a 100000). Veja o README sobre o plano gratuito de Workers.
     "PASSWORD_ITERATIONS": "20000",
-    // Instagram (app da Meta): o ID do app do Instagram é público; o segredo vai em "npx wrangler secret put IG_APP_SECRET".
-    "IG_APP_ID": ""
+    // Instagram (app da Meta "Florêncio Hub"): o ID do app é público; o segredo vai em "npx wrangler secret put IG_APP_SECRET".
+    "IG_APP_ID": "1184327967330565",
+    // ID da configuração do Login do Facebook para Empresas (login unificado do Instagram)
+    "IG_CONFIG_ID": "4717207641891166"
   },
 
   // IA Florêncio: Workers AI da Cloudflare, sem chave e com cota gratuita diária.

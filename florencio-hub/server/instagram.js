@@ -1,19 +1,21 @@
-// Integração com o Instagram (API oficial da Meta com login do Instagram).
+// Integração com o Instagram (API oficial da Meta, login unificado: Login do Facebook para Empresas com configuração).
 // - Conectar: a equipe gera um link de autorização; quem tem a senha do Instagram (a equipe ou o cliente) autoriza.
 // - Números: visualizações, alcance, curtidas, comentários, salvamentos, compartilhamentos e interações por post;
 //   alcance, visualizações, visitas ao perfil, cliques no link e seguidores do perfil.
 // - Atualização: automática (cron de hora em hora, uma conta por vez) e pelo botão "Atualizar agora".
-// Configuração: IG_APP_ID (vars do wrangler.jsonc) e IG_APP_SECRET (segredo: npx wrangler secret put IG_APP_SECRET).
+// Configuração: IG_APP_ID (ID do app da Meta) e IG_CONFIG_ID (ID da configuração do login) nas vars do wrangler.jsonc;
+// IG_APP_SECRET (chave secreta do app, em Configurações do app › Básico): npx wrangler secret put IG_APP_SECRET.
+// O token é de "usuário do sistema" da empresa do cliente e não expira; a chamada vai para graph.facebook.com.
 // Desenvolvimento: IG_MOCK=1 no .dev.vars usa dados simulados (sem falar com a Meta).
 import { BASE, json, body, uid, nowIso, randomToken, fail, notFound, isDate, addDays, todayLocal, localParts, HttpError } from './lib.js';
 import { requireTeam, requireUser, canSeeClient, appOrigin } from './auth.js';
 
-const SCOPES = 'instagram_business_basic,instagram_business_manage_insights';
+const PROFILE_FIELDS = 'id,username,name,profile_picture_url,followers_count,follows_count,media_count';
 const MEDIA_FIELDS = 'id,caption,media_type,media_product_type,permalink,thumbnail_url,media_url,timestamp,like_count,comments_count';
 const STATE_DAYS = 7;
 
 const isMock = (env) => env.IG_MOCK === '1';
-export const igConfigured = (env) => isMock(env) || !!(env.IG_APP_ID && env.IG_APP_SECRET);
+export const igConfigured = (env) => isMock(env) || !!(env.IG_APP_ID && env.IG_CONFIG_ID && env.IG_APP_SECRET);
 const version = (env) => env.IG_API_VERSION || 'v24.0';
 const redirectUri = (env, url) => `${appOrigin(env, url)}${BASE}/api/instagram/callback`;
 
@@ -41,27 +43,32 @@ async function decrypt(env, enc) {
 }
 
 // ---------- Chamadas à Meta ----------
-async function igGet(env, path, params, { versioned = true } = {}) {
+async function igGet(env, path, params) {
   if (isMock(env)) return mockApi(path, params);
   const q = new URLSearchParams(params);
-  const res = await fetch(`https://graph.instagram.com${versioned ? '/' + version(env) : ''}${path}?${q}`);
+  const res = await fetch(`https://graph.facebook.com/${version(env)}${path}?${q}`);
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data.error) {
     const e = data.error || {};
     const expired = e.code === 190;
-    throw new IgError(expired ? 'A conexão com o Instagram expirou ou foi removida. Conecte de novo.' : (e.message || `Instagram respondeu ${res.status}.`), expired ? 'token' : (e.code || res.status));
+    throw new IgError(expired ? 'A conexão com o Instagram foi removida ou expirou. Conecte de novo.' : (e.message || `Instagram respondeu ${res.status}.`), expired ? 'token' : (e.code || res.status));
   }
   return data;
 }
 
 async function exchangeCode(env, url, code) {
-  if (isMock(env)) return { access_token: 'mock-token', expires_in: 5184000, user_id: 'mock-user' };
-  const form = new URLSearchParams({ client_id: env.IG_APP_ID, client_secret: env.IG_APP_SECRET, grant_type: 'authorization_code', redirect_uri: redirectUri(env, url), code });
-  const res = await fetch('https://api.instagram.com/oauth/access_token', { method: 'POST', body: form });
-  const short = await res.json().catch(() => ({}));
-  if (!res.ok || !short.access_token) throw new IgError(short.error_message || short.error?.message || 'O Instagram recusou a autorização. Tente de novo.');
-  const long = await igGet(env, '/access_token', { grant_type: 'ig_exchange_token', client_secret: env.IG_APP_SECRET, access_token: short.access_token }, { versioned: false });
-  return { access_token: long.access_token, expires_in: long.expires_in, user_id: short.user_id };
+  if (isMock(env)) return { access_token: 'mock-token', expires_in: null };
+  const q = new URLSearchParams({ client_id: env.IG_APP_ID, client_secret: env.IG_APP_SECRET, redirect_uri: redirectUri(env, url), code });
+  const res = await fetch(`https://graph.facebook.com/${version(env)}/oauth/access_token?${q}`);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.access_token) throw new IgError(data.error?.message || 'A Meta recusou a autorização. Tente de novo.');
+  return { access_token: data.access_token, expires_in: data.expires_in || null };
+}
+
+// Contas do Instagram que a pessoa liberou para o app no login.
+async function grantedAccounts(env, token) {
+  const r = await igGet(env, '/me/assigned_instagram_accounts', { fields: 'id,username', limit: '25', access_token: token });
+  return (r.data || []).filter((a) => a && a.id);
 }
 
 // ---------- Rotas ----------
@@ -90,7 +97,7 @@ export async function instagramRoutes(ctx) {
     ]);
     const link = isMock(env)
       ? `${redirectUri(env, url)}?code=mock&state=${state}`
-      : `https://www.instagram.com/oauth/authorize?${new URLSearchParams({ client_id: env.IG_APP_ID, redirect_uri: redirectUri(env, url), response_type: 'code', scope: SCOPES, state })}`;
+      : `https://www.facebook.com/${version(env)}/dialog/oauth?${new URLSearchParams({ client_id: env.IG_APP_ID, config_id: env.IG_CONFIG_ID, redirect_uri: redirectUri(env, url), response_type: 'code', override_default_response_type: 'true', state })}`;
     return json({ url: link, expires_days: STATE_DAYS });
   }
 
@@ -106,16 +113,16 @@ export async function instagramRoutes(ctx) {
     if (!code) return page('Conexão não concluída', 'O Instagram não enviou a autorização. Tente de novo.', false);
     try {
       const tok = await exchangeCode(env, url, code);
-      const me = await igGet(env, '/me', { fields: 'user_id,username,name,account_type,profile_picture_url,followers_count,follows_count,media_count', access_token: tok.access_token });
-      if (me.account_type && !['BUSINESS', 'MEDIA_CREATOR', 'CREATOR'].includes(me.account_type)) {
-        return page('Conta pessoal', 'Esta conta do Instagram é pessoal. Mude para conta profissional (Comercial ou Criador de conteúdo) nas configurações do Instagram e conecte de novo.', false);
-      }
+      const accounts = await grantedAccounts(env, tok.access_token);
+      if (!accounts.length) return page('Nenhuma conta liberada', 'Na autorização, marque a conta do Instagram da empresa (perfil profissional) e conclua de novo.', false);
+      const me = await igGet(env, `/${accounts[0].id}`, { fields: PROFILE_FIELDS, access_token: tok.access_token });
+      me.account_type = 'BUSINESS';
       const enc = await encrypt(env, tok.access_token);
-      const exp = new Date(Date.now() + (tok.expires_in || 5184000) * 1000).toISOString();
+      const exp = tok.expires_in ? new Date(Date.now() + tok.expires_in * 1000).toISOString() : null;
       const existing = await DB.prepare('SELECT id, ig_user_id FROM ig_accounts WHERE client_id = ?').bind(st.client_id).first();
       const accId = existing?.id || uid();
       const stmts = [DB.prepare('DELETE FROM ig_oauth_states WHERE state = ?').bind(state)];
-      if (existing && existing.ig_user_id !== String(me.user_id || me.id)) {
+      if (existing && existing.ig_user_id !== String(me.id)) {
         // Outra conta: limpa os números da conta anterior.
         stmts.push(DB.prepare('DELETE FROM ig_media WHERE account_id = ?').bind(accId), DB.prepare('DELETE FROM ig_daily WHERE account_id = ?').bind(accId));
       }
@@ -124,7 +131,7 @@ export async function instagramRoutes(ctx) {
         ON CONFLICT(client_id) DO UPDATE SET ig_user_id = excluded.ig_user_id, username = excluded.username, name = excluded.name, account_type = excluded.account_type,
           picture_url = excluded.picture_url, token_enc = excluded.token_enc, token_expires_at = excluded.token_expires_at, followers_count = excluded.followers_count,
           follows_count = excluded.follows_count, media_count = excluded.media_count, connected_by = excluded.connected_by, connected_at = excluded.connected_at, last_error = ''`)
-        .bind(accId, st.client_id, String(me.user_id || me.id), me.username || '', me.name || '', me.account_type || '', me.profile_picture_url || '', enc, exp,
+        .bind(accId, st.client_id, String(me.id), me.username || '', me.name || '', me.account_type || '', me.profile_picture_url || '', enc, exp,
           me.followers_count ?? null, me.follows_count ?? null, me.media_count ?? null, st.user_id, nowIso()));
       await DB.batch(stmts);
       // Primeira leitura dos números em segundo plano.
@@ -219,18 +226,12 @@ export async function syncAccount(env, accountId) {
   const acc = await DB.prepare('SELECT * FROM ig_accounts WHERE id = ?').bind(accountId).first();
   if (!acc) return;
   try {
-    let token = await decrypt(env, acc.token_enc);
-    // Renova o token de 60 dias quando faltar menos de 15.
-    if (!isMock(env) && acc.token_expires_at && Date.parse(acc.token_expires_at) - Date.now() < 15 * 86400e3) {
-      const r = await igGet(env, '/refresh_access_token', { grant_type: 'ig_refresh_token', access_token: token }, { versioned: false });
-      token = r.access_token;
-      await DB.prepare('UPDATE ig_accounts SET token_enc = ?, token_expires_at = ? WHERE id = ?')
-        .bind(await encrypt(env, token), new Date(Date.now() + (r.expires_in || 5184000) * 1000).toISOString(), acc.id).run();
-    }
+    const token = await decrypt(env, acc.token_enc);
+    const ig = `/${acc.ig_user_id}`;
     const [me, media, stories] = await Promise.all([
-      igGet(env, '/me', { fields: 'user_id,username,name,account_type,profile_picture_url,followers_count,follows_count,media_count', access_token: token }),
-      igGet(env, '/me/media', { fields: MEDIA_FIELDS, limit: '50', access_token: token }),
-      igGet(env, '/me/stories', { fields: MEDIA_FIELDS, access_token: token }).catch(() => ({ data: [] })),
+      igGet(env, ig, { fields: PROFILE_FIELDS, access_token: token }),
+      igGet(env, `${ig}/media`, { fields: MEDIA_FIELDS, limit: '50', access_token: token }),
+      igGet(env, `${ig}/stories`, { fields: MEDIA_FIELDS, access_token: token }).catch(() => ({ data: [] })),
     ]);
     const items = [...(media.data || []), ...(stories.data || []).map((s) => ({ ...s, media_product_type: 'STORY' }))];
     const now = nowIso();
@@ -272,12 +273,12 @@ export async function syncAccount(env, accountId) {
     const daily = {};
     const put = (date, col, v) => { if (v === null || v === undefined) return; (daily[date] ||= {})[col] = v; };
     try {
-      const r = await igGet(env, '/me/insights', { metric: 'reach', period: 'day', since: ts(addDays(today, -29)), until: ts(today), access_token: token });
+      const r = await igGet(env, `${ig}/insights`, { metric: 'reach', period: 'day', since: ts(addDays(today, -29)), until: ts(today), access_token: token });
       // end_time marca o fim do dia medido: o dia é o anterior a ele.
       for (const d of r.data || []) if (d.name === 'reach') for (const v of d.values || []) put(localParts(env, new Date(Date.parse(v.end_time) - 12 * 3600e3)).date, 'reach', num(v.value));
     } catch (e) { if (e.code === 'token') throw e; }
     try {
-      const r = await igGet(env, '/me/insights', { metric: 'views,profile_views,accounts_engaged,total_interactions,website_clicks', period: 'day', metric_type: 'total_value', since: ts(yesterday), until: ts(today), access_token: token });
+      const r = await igGet(env, `${ig}/insights`, { metric: 'views,profile_views,accounts_engaged,total_interactions,website_clicks', period: 'day', metric_type: 'total_value', since: ts(yesterday), until: ts(today), access_token: token });
       const map = { views: 'views', profile_views: 'profile_views', accounts_engaged: 'accounts_engaged', total_interactions: 'interactions', website_clicks: 'link_clicks' };
       for (const d of r.data || []) put(yesterday, map[d.name], num(d.total_value?.value));
     } catch (e) { if (e.code === 'token') throw e; }
@@ -403,9 +404,11 @@ async function results(env, clientId, url, team) {
 
 // ---------- Dados simulados (IG_MOCK=1, só para desenvolvimento) ----------
 function mockApi(path, params) {
+  if (path === '/me/assigned_instagram_accounts') return { data: [{ id: 'mock-ig', username: 'catanho.engenharia' }] };
+  path = path.replace(/^\/mock-ig(?=\/|$)/, '/me');
   const day = 86400e3;
   const seed = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
-  if (path === '/me') return { user_id: 'mock-user', id: 'mock-user', username: 'catanho.engenharia', name: 'Catanho Engenharia', account_type: 'BUSINESS', profile_picture_url: '', followers_count: 1840 + Math.floor((Date.now() / day) % 7) * 3, follows_count: 312, media_count: 48 };
+  if (path === '/me') return { id: 'mock-ig', username: 'catanho.engenharia', name: 'Catanho Engenharia', account_type: 'BUSINESS', profile_picture_url: '', followers_count: 1840 + Math.floor((Date.now() / day) % 7) * 3, follows_count: 312, media_count: 48 };
   if (path === '/me/media') {
     const kinds = [['VIDEO', 'REELS'], ['CAROUSEL_ALBUM', 'FEED'], ['IMAGE', 'FEED']];
     return { data: Array.from({ length: 14 }, (_, i) => { const [mt, pt] = kinds[i % 3]; return { id: `mock_m${i + 1}`, caption: `Post de teste ${i + 1} da Catanho`, media_type: mt, media_product_type: pt, permalink: `https://www.instagram.com/p/mock${i + 1}/`, thumbnail_url: '', timestamp: new Date(Date.now() - (i * 3 + 1) * day).toISOString() }; }) };
