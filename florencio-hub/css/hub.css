@@ -796,3 +796,4 @@ html { -webkit-tap-highlight-color: transparent; }
 .ev.k-data { background: none; color: #8A5A0B; font-weight: 600; font-size: .7rem; padding: 0 .2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .date-row .thumb { background: #FFF1D6; color: #8A5A0B; }
 .date-row .t { color: #8A5A0B; }
+ol.steps { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: .6rem; font-size: .92rem; }

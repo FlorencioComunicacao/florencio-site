@@ -249,3 +249,11 @@ Na ficha do cliente, o botão **Agenda do cliente** (ou "Agenda e relatório do 
 ## Cache dos arquivos (velocidade)
 
 Em produção, o Worker reescreve o `index.html` para carregar o CSS e o JS por um endereço com a versão publicada (`/florencio-hub/v/<versão>/js/app.js`), usando o binding `CF_VERSION` (`version_metadata` em `wrangler.jsonc`). Esses arquivos são guardados no navegador por até 1 ano (`immutable`); a cada deploy a versão muda e o navegador baixa só o que é novo. Não precisa mais de Ctrl+F5 depois de uma atualização. Em `localhost`/`127.0.0.1` a reescrita fica desligada, para o desenvolvimento sempre ver o arquivo novo.
+
+## Conector para assistentes de IA (Muse da Meta)
+
+Em **Minha conta › Conectar assistente de IA** (página `conectores`), cada pessoa da equipe cria chaves para ligar o Hub ao Muse da Meta (conector personalizado) ou a outro cliente MCP.
+
+- Endereço: `https://florenciocomunicacao.com.br/florencio-hub/mcp` com `Authorization: Bearer <chave>`, ou `.../florencio-hub/mcp/<chave>` para apps que só aceitam um endereço (MCP Streamable HTTP, respostas JSON).
+- A chave age com as permissões de quem a criou; guardamos só o hash (tabela `api_tokens`, migração 0009). Pode ser revogada a qualquer momento.
+- Permissões: "Só consultar" (listar_clientes, resumo_de_hoje, ver_agenda, listar_conteudos, ver_conteudo, relatorio_cliente) ou "Consultar e mexer em tarefas" (+ criar_tarefa, concluir_tarefa). Nada de aprovar, publicar ou apagar.

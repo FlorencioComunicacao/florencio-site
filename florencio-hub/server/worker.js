@@ -9,6 +9,7 @@ import { marketingRoutes } from './marketing.js';
 import { publicRoutes, proposalRoutes, servePublicPage } from './proposals.js';
 import { planRoutes } from './plans.js';
 import { agendaRoutes } from './agenda.js';
+import { handleMcp, tokenRoutes } from './mcp.js';
 
 const SECURITY_HEADERS = {
   'x-frame-options': 'DENY',
@@ -24,6 +25,10 @@ export default {
 
     if (p === BASE) return Response.redirect(`${url.origin}${BASE}/${url.search}`, 301);
     if (p.startsWith(API + '/')) return handleApi(request, env, url, exec);
+    // Conector para assistentes de IA (Muse da Meta e outros clientes MCP).
+    if (p === BASE + '/mcp' || p.startsWith(BASE + '/mcp/')) {
+      try { return await handleMcp(request, env, url); } catch (e) { console.error('MCP', e && e.stack); return json({ jsonrpc: '2.0', id: null, error: { code: -32603, message: 'Erro no servidor.' } }, 500); }
+    }
     if (p.startsWith(BASE + '/')) return handleApp(request, env, url);
     // Propostas publicadas pelo Hub (ex.: /catanho/). Só chega aqui o que não é arquivo estático do site.
     const proposal = await servePublicPage(request, env, url);
@@ -45,7 +50,7 @@ async function handleApi(request, env, url, exec) {
     }
     const user = await loadUser(request, env);
     const ctx = { request, env, url, path, method, user, exec };
-    for (const routes of [publicRoutes, authRoutes, proposalRoutes, planRoutes, agendaRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes]) {
+    for (const routes of [publicRoutes, authRoutes, proposalRoutes, planRoutes, agendaRoutes, tokenRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes]) {
       const res = await routes(ctx);
       if (res) return res;
     }

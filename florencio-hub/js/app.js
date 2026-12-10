@@ -18,6 +18,7 @@ const views = {
   agenda: () => import('./views/agenda.js'),
   agendacliente: () => import('./views/agenda-cliente.js'),
   feed: () => import('./views/feed.js'),
+  conectores: () => import('./views/conectores.js'),
 };
 
 const ROUTES = [
@@ -34,6 +35,7 @@ const ROUTES = [
   { re: /^propostas\/([\w-]+)$/, team: 'propostas:detail', admin: true, keys: ['id'] },
   { re: /^agenda$/, client: 'agenda' },
   { re: /^feed$/, client: 'feed' },
+  { re: /^conectores$/, team: 'conectores' },
   { re: /^clientes\/([\w-]+)\/agenda$/, team: 'agendacliente', keys: ['id'] },
   { re: /^planos\/([\w-]+)$/, team: 'planos:detail', client: 'planos:detail', keys: ['id'] },
   { re: /^aprovar\/([\w-]+)$/, team: 'cliente:approval', client: 'cliente:approval', keys: ['id'] },
@@ -201,6 +203,7 @@ function accountModal() {
     const err = h('div.form-error', { hidden: true });
     const form = h('form',
       h('p.muted.small', `${u.name} · ${u.email}`),
+      u.role !== 'cliente' ? h('a.btn.btn-light.btn-sm', { href: href('conectores'), onclick: () => close(), style: { marginTop: '.6rem' } }, icon('link', 16), 'Conectar assistente de IA (Muse)') : null,
       h('h3', { style: { margin: '1rem 0 .6rem', fontSize: '.95rem' } }, 'Trocar senha'),
       err,
       field('Senha atual', h('input', { type: 'password', name: 'current', autocomplete: 'current-password', required: true })),
