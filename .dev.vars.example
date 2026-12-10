@@ -19,3 +19,6 @@ SETUP_TOKEN=troque-por-um-codigo-longo-e-aleatorio
 # IA Florêncio: usa o Workers AI (gratuito, sem chave). Opcional: OpenAI paga.
 # OPENAI_API_KEY=
 # MARKETING_AI_MODEL=
+
+# Instagram: use dados simulados no desenvolvimento (não fala com a Meta)
+IG_MOCK=1

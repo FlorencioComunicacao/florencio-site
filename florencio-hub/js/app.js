@@ -19,6 +19,7 @@ const views = {
   agendacliente: () => import('./views/agenda-cliente.js'),
   feed: () => import('./views/feed.js'),
   conectores: () => import('./views/conectores.js'),
+  resultados: () => import('./views/resultados.js'),
 };
 
 const ROUTES = [
@@ -35,6 +36,7 @@ const ROUTES = [
   { re: /^propostas\/([\w-]+)$/, team: 'propostas:detail', admin: true, keys: ['id'] },
   { re: /^agenda$/, client: 'agenda' },
   { re: /^feed$/, client: 'feed' },
+  { re: /^resultados$/, client: 'resultados' },
   { re: /^conectores$/, team: 'conectores' },
   { re: /^clientes\/([\w-]+)\/agenda$/, team: 'agendacliente', keys: ['id'] },
   { re: /^planos\/([\w-]+)$/, team: 'planos:detail', client: 'planos:detail', keys: ['id'] },

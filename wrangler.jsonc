@@ -40,11 +40,16 @@
     "UPLOAD_PART_MB": "10",
     "TIMEZONE": "America/Sao_Paulo",
     // Iterações do hash de senha (10000 a 100000). Veja o README sobre o plano gratuito de Workers.
-    "PASSWORD_ITERATIONS": "20000"
+    "PASSWORD_ITERATIONS": "20000",
+    // Instagram (app da Meta): o ID do app do Instagram é público; o segredo vai em "npx wrangler secret put IG_APP_SECRET".
+    "IG_APP_ID": ""
   },
 
   // IA Florêncio: Workers AI da Cloudflare, sem chave e com cota gratuita diária.
   "ai": { "binding": "AI" },
+
+  // De hora em hora: atualiza os números do Instagram dos clientes conectados.
+  "triggers": { "crons": ["17 * * * *"] },
 
   // Identificador da versão publicada: usado para guardar JS/CSS no navegador até o próximo deploy.
   "version_metadata": { "binding": "CF_VERSION" },

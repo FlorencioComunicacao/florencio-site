@@ -3,6 +3,7 @@
 import { api } from '../api.js';
 import { h, clear, icon, href, toast, todaySP, addDays, weekdayOf, FORMAT, STATUS, PILLAR, FUNNEL, statusBadge, copyText } from '../ui.js';
 import { teamFeed } from './feed.js';
+import { resultsPanel } from './resultados.js';
 import { loadBoot } from '../state.js';
 import { qs, openNewContent } from './common.js';
 import { taskEditor } from './tarefas.js';
@@ -103,7 +104,7 @@ export default async function agendaCliente(main, { id }) {
 
   const renderTabs = () => {
     const t = (k, label) => h(`button${tab === k ? '.on' : ''}`, { type: 'button', role: 'tab', 'aria-selected': String(tab === k), onclick: () => { tab = k; render(); } }, label);
-    clear(tabsBox, t('geral', 'Visão geral'), t('feed', 'Prévia do feed'), t('estrategia', 'Estratégia'), t('cliente', 'Como o cliente vê'), t('relatorio', 'Relatório'));
+    clear(tabsBox, t('geral', 'Visão geral'), t('resultados', 'Resultados'), t('feed', 'Prévia do feed'), t('estrategia', 'Estratégia'), t('cliente', 'Como o cliente vê'), t('relatorio', 'Relatório'));
   };
 
   const card = (title, big, sub, bar, extra) => h('div.ac-card',
@@ -267,6 +268,11 @@ export default async function agendaCliente(main, { id }) {
     const s = computeStats(data.tasks, data.posts, today);
     renderTabs();
     renderStats(s);
+    if (tab === 'resultados') {
+      clear(body, h('p.muted', 'Carregando…'));
+      resultsPanel(id, { team: true }).then((el) => { if (tab === 'resultados') clear(body, h('div', { style: { marginTop: '1rem' } }, el)); }).catch((x) => clear(body, h('p.muted', x.message)));
+      return;
+    }
     if (tab === 'feed') {
       clear(body, h('p.muted', 'Carregando…'));
       teamFeed(id, { STATUS }).then((el) => { if (tab === 'feed') clear(body, h('div', { style: { marginTop: '1rem' } }, el)); }).catch((x) => clear(body, h('p.muted', x.message)));

@@ -797,3 +797,30 @@ html { -webkit-tap-highlight-color: transparent; }
 .date-row .thumb { background: #FFF1D6; color: #8A5A0B; }
 .date-row .t { color: #8A5A0B; }
 ol.steps { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: .6rem; font-size: .92rem; }
+
+/* ---------- Resultados do Instagram ---------- */
+.rs-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .8rem; margin-bottom: 1rem; }
+.rs-acc { display: flex; align-items: center; gap: .7rem; }
+.rs-acc img, .rs-avatar { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; background: var(--mint-soft); display: grid; place-items: center; color: var(--petroleo); box-shadow: 0 0 0 2px #fff, 0 0 0 4px #E1306C33; }
+.rs-acc b { display: block; }
+.rs-tools { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.rs-delta { font-weight: 700; font-size: .78rem; }
+.rs-delta.up { color: var(--ok); }
+.rs-delta.down { color: var(--danger); }
+.rs-chart { width: 100%; height: auto; display: block; }
+.rs-line { stroke-dasharray: 2000; stroke-dashoffset: 2000; animation: draw 1.4s var(--ease) forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.rs-axis { font-size: 11px; fill: var(--muted); font-family: inherit; }
+.rs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .7rem; }
+.rs-post { display: flex; gap: .7rem; padding: .6rem; border: 1px solid var(--line); border-radius: 12px; text-decoration: none; color: inherit; background: #fff; transition: transform .2s var(--ease), box-shadow .2s var(--ease); }
+@media (hover: hover) { .rs-post:hover { transform: translateY(-2px); box-shadow: var(--lift-hi); } }
+.rs-thumb { position: relative; flex: 0 0 76px; height: 96px; border-radius: 8px; overflow: hidden; background: linear-gradient(160deg, #E6F2EE, #F4EFE4); display: grid; place-items: center; color: var(--petroleo); }
+.rs-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.rs-type { position: absolute; left: 4px; bottom: 4px; font-size: .6rem; background: rgba(4,19,20,.7); color: #fff; padding: 1px 5px; border-radius: 99px; }
+.rs-pbody { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
+.rs-pbody b { font-size: .86rem; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rs-nums { display: flex; flex-wrap: wrap; gap: .25rem .7rem; font-size: .78rem; color: var(--ink); margin-top: auto; }
+.rs-nums span { display: inline-flex; align-items: center; gap: .15rem; font-variant-numeric: tabular-nums; }
+.rs-table-wrap { overflow-x: auto; margin-top: .6rem; }
+details.card summary { cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: .95rem; list-style: none; }
+.rs-setup p { margin: .4rem 0; }

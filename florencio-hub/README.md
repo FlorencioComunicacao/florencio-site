@@ -257,3 +257,14 @@ Em **Minha conta › Conectar assistente de IA** (página `conectores`), cada pe
 - Endereço: `https://florenciocomunicacao.com.br/florencio-hub/mcp` com `Authorization: Bearer <chave>`, ou `.../florencio-hub/mcp/<chave>` para apps que só aceitam um endereço (MCP Streamable HTTP, respostas JSON).
 - A chave age com as permissões de quem a criou; guardamos só o hash (tabela `api_tokens`, migração 0009). Pode ser revogada a qualquer momento.
 - Permissões: "Só consultar" (listar_clientes, resumo_de_hoje, ver_agenda, listar_conteudos, ver_conteudo, relatorio_cliente) ou "Consultar e mexer em tarefas" (+ criar_tarefa, concluir_tarefa). Nada de aprovar, publicar ou apagar.
+
+## Instagram: resultados reais
+
+Aba **Resultados** na Agenda do cliente (equipe) e página `resultados` no portal do cliente. Usa a API oficial do Instagram com login do Instagram (permissões `instagram_business_basic` e `instagram_business_manage_insights`, só leitura).
+
+- Configuração (uma vez): crie o app na Meta for Developers, cadastre o endereço de retorno `https://florenciocomunicacao.com.br/florencio-hub/api/instagram/callback`, coloque o ID do app do Instagram em `IG_APP_ID` (wrangler.jsonc) e o segredo com `npx wrangler secret put IG_APP_SECRET`.
+- Conectar: na aba Resultados, "Conectar agora" (quem tem a senha) ou "Copiar link" para o cliente autorizar (vale 7 dias). A conta precisa ser profissional.
+- O token fica cifrado (AES-GCM) na tabela `ig_accounts` e é renovado sozinho antes dos 60 dias. Números em `ig_media` (por post) e `ig_daily` (perfil). Migração 0010.
+- Atualização: cron de hora em hora (`triggers.crons`), uma conta por rodada, cada conta no máximo a cada 3 horas; ou "Atualizar agora".
+- Posts do Hub são ligados ao post do Instagram pelo link publicado ou, se houver só um post aprovado/programado no dia, pela data.
+- Desenvolvimento: `IG_MOCK=1` no `.dev.vars` usa dados simulados.
