@@ -90,6 +90,17 @@ export async function instagramRoutes(ctx) {
       const r = await fetch(`https://graph.facebook.com/${version(env)}/oauth/access_token?${q}`);
       const d = await r.json().catch(() => ({}));
       secret_check = { length: s.length, hex32: /^[0-9a-f]{32}$/.test(s), app_id: env.IG_APP_ID, meta_accepts: !!d.access_token, meta_error: d.error?.message || null };
+      if (acc) {
+        // Diagnóstico dos números: respostas cruas da Meta (sem o token).
+        const token = await decrypt(env, acc.token_enc);
+        const probe = async (p, q) => { try { return await igGet(env, p, { ...q, access_token: token }); } catch (e) { return { error: e.message }; } };
+        const last = await DB.prepare("SELECT id FROM ig_media WHERE client_id = ? AND product_type != 'STORY' ORDER BY posted_at DESC LIMIT 1").bind(m[1]).first();
+        secret_check.probe = {
+          perms: await probe('/me/permissions', {}),
+          account: await probe(`/${acc.ig_user_id}/insights`, { metric: 'reach,views,profile_views', period: 'day', metric_type: 'total_value' }),
+          media: last ? await probe(`/${last.id}/insights`, { metric: 'reach,views,total_interactions' }) : null,
+        };
+      }
     }
     return json({ configured: igConfigured(env), mock: isMock(env), redirect_uri: redirectUri(env, url), account: acc ? accountOut(acc) : null, secret_check });
   }
