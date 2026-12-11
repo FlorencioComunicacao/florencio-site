@@ -7,9 +7,10 @@ import { BASE, HttpError, json, body, uid, nowIso, randomToken, sha256, fail, no
 import { isTeam, requireTeam } from './auth.js';
 import { dataRoutes } from './data.js';
 import { agendaRoutes } from './agenda.js';
+import { editRoutes } from './edicao.js';
 
 const PROTOCOL = '2025-06-18';
-const SCOPES = { leitura: 'Só consultar', tarefas: 'Consultar e mexer em tarefas' };
+const SCOPES = { leitura: 'Só consultar', tarefas: 'Consultar, mexer em tarefas e editar vídeos' };
 const TOKEN_PREFIX = 'fh_';
 
 // ---------- Rotas de gestão das chaves (na API normal, com login) ----------
@@ -69,7 +70,7 @@ async function callApi(env, url, user, method, path, query, payload) {
   const u = new URL(`${url.origin}${BASE}/api${path}${q.toString() ? '?' + q : ''}`);
   const request = new Request(u, { method, headers: { 'content-type': 'application/json' }, body: payload ? JSON.stringify(payload) : undefined });
   const ctx = { request, env, url: u, path, method, user, exec: null };
-  for (const routes of [agendaRoutes, dataRoutes]) {
+  for (const routes of [agendaRoutes, editRoutes, dataRoutes]) {
     const res = await routes(ctx);
     if (res) {
       const data = await res.json();
@@ -103,6 +104,7 @@ function range(args, days = 7) {
 }
 
 const STATUS = { ideia: 'Ideia', producao: 'Em produção', revisao: 'Revisão interna', aguardando: 'Aguardando aprovação', ajustes: 'Ajustes solicitados', aprovado: 'Aprovado', programado: 'Programado', publicado: 'Publicado' };
+const edit = (e) => ({ id: e.id, titulo: e.title, situacao: e.status_label, cliente: e.client_name || null, conteudo: e.content_title || null, origem_no_icloud: e.source, instrucoes: e.instructions, velocidade: e.speed + 'x', legendas: e.subtitles, arquivo_final: e.result_file || null, relatorio: e.report || null, pedido_por: e.created_by_name, pedido_em: e.created_at });
 const post = (c) => ({ id: c.id, titulo: c.title, cliente: c.client_name, formato: c.format, etapa: STATUS[c.status] || c.status, publicacao: c.publish_at || null, responsavel: c.assignee_name || null, pilar: c.pillar || null, funil: c.funnel || null, link: null });
 const task = (t) => ({ id: t.id, titulo: t.title, cliente: t.client_name || null, data: t.date, horario: t.time || null, quem_faz: t.side === 'cliente' ? 'cliente' : 'Florêncio', responsavel: t.assignee_name || null, situacao: t.status, rotina: !!t.routine, concluida_por: t.done_by_name || null });
 
@@ -239,9 +241,37 @@ const TOOLS = [
       return { ok: true };
     },
   },
+  {
+    name: 'listar_edicoes',
+    description: 'Pedidos de edição de vídeo feitos no Hub. Padrão: os que estão na fila ou sendo editados. Cada pedido diz onde está o vídeo bruto no iCloud Drive (campo origem) e as instruções.',
+    inputSchema: { type: 'object', properties: { situacao: { type: 'string', enum: ['abertos', 'pendente', 'editando', 'pronto', 'erro'], description: 'Padrão: abertos (na fila + editando)' } } },
+    annotations: { readOnlyHint: true },
+    run: async (ctx, a) => {
+      const { edits } = await callApi(ctx.env, ctx.url, ctx.user, 'GET', '/edits', { status: a.situacao || 'abertos' });
+      return edits.map(edit);
+    },
+  },
+  {
+    name: 'iniciar_edicao',
+    description: 'Marca um pedido de edição como "Editando" no Hub (a equipe vê que o Claude começou). Chame antes de editar o vídeo.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+    write: true,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    run: async (ctx, a) => edit(await callApi(ctx.env, ctx.url, ctx.user, 'PATCH', `/edits/${encodeURIComponent(a.id)}`, null, { status: 'editando' })),
+  },
+  {
+    name: 'concluir_edicao',
+    description: 'Registra no Hub o resultado de uma edição: onde o vídeo final foi salvo no iCloud Drive e um relatório curto do que foi feito (e do que não pôde ser feito). Use ok=false se a edição não pôde ser concluída, explicando o motivo no relatório. Só chame depois que o arquivo final existir de verdade.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, ok: { type: 'boolean' }, arquivo_final: { type: 'string', description: 'Caminho do vídeo final dentro do iCloud Drive' }, relatorio: { type: 'string' } }, required: ['id', 'ok', 'relatorio'] },
+    write: true,
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    run: async (ctx, a) => edit(await callApi(ctx.env, ctx.url, ctx.user, 'PATCH', `/edits/${encodeURIComponent(a.id)}`, null, {
+      status: a.ok === false ? 'erro' : 'pronto', result_file: a.arquivo_final || '', report: a.relatorio || '',
+    })),
+  },
 ];
 
-const INSTRUCTIONS = 'Florêncio Hub: sistema da agência Florêncio Comunicação (social media). Use listar_clientes para achar o cliente; ver_agenda para o que acontece em cada dia (posts e tarefas); resumo_de_hoje para prioridades; relatorio_cliente para números. Datas em AAAA-MM-DD, fuso de São Paulo. Responda em português.';
+const INSTRUCTIONS = 'Florêncio Hub: sistema da agência Florêncio Comunicação (social media). Use listar_clientes para achar o cliente; ver_agenda para o que acontece em cada dia (posts e tarefas); resumo_de_hoje para prioridades; relatorio_cliente para números; listar_edicoes, iniciar_edicao e concluir_edicao para os pedidos de edição de vídeo (os vídeos ficam no iCloud Drive, nunca no Hub). Datas em AAAA-MM-DD, fuso de São Paulo. Responda em português.';
 
 async function rpc(msg, ctx) {
   const { id, method, params = {} } = msg || {};

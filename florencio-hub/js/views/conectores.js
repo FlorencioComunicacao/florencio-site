@@ -2,7 +2,7 @@
 import { api } from '../api.js';
 import { h, clear, icon, field, select, formData, busy, modal, toast, copyText, confirmDialog, fmtStamp } from '../ui.js';
 
-const SCOPE = { leitura: 'Só consultar', tarefas: 'Consultar e mexer em tarefas' };
+const SCOPE = { leitura: 'Só consultar', tarefas: 'Consultar, mexer em tarefas e editar vídeos' };
 
 export default async function conectores(main) {
   const load = async () => {
@@ -33,7 +33,12 @@ export default async function conectores(main) {
             h('li', 'No Muse, abra ', h('b', 'Conectores'), ' e escolha adicionar um ', h('b', 'conector personalizado'), ' (servidor MCP).'),
             h('li', 'Cole o endereço. Se o Muse pedir o endereço e a chave separados, use:', h('div.linkbox', { style: { marginTop: '.4rem' } }, h('input', { type: 'text', readOnly: true, value: endpoint }), h('button.btn.btn-light.btn-sm', { type: 'button', onclick: () => copyText(endpoint) }, icon('copy', 16), 'Copiar')), 'e a chave como “Bearer token” (cabeçalho Authorization).'),
             h('li', 'Teste perguntando: “Quais clientes tenho no Florêncio Hub?”')),
-          h('p.small.muted', { style: { marginTop: '.6rem' } }, 'O que o assistente pode fazer: listar clientes, resumo de hoje, agenda do período, listar e ver conteúdos, relatório do cliente e, com a permissão de tarefas, criar e concluir tarefas. Ele não aprova, não publica e não apaga nada.'))));
+          h('h3', { style: { marginTop: '1.2rem' } }, 'Como conectar no Claude (edição de vídeo)'),
+          h('ol.steps',
+            h('li', 'Crie uma ', h('b', 'Nova chave'), ' com a permissão “Consultar, mexer em tarefas e editar vídeos” e copie o endereço com a chave.'),
+            h('li', 'Em claude.ai, abra ', h('b', 'Configurações › Conectores'), ' e clique em ', h('b', 'Adicionar conector personalizado'), '. Dê o nome “Florêncio Hub” e cole o endereço.'),
+            h('li', 'No Claude do computador da agência, peça: “Edite os vídeos pendentes do Florêncio Hub”.')),
+          h('p.small.muted', { style: { marginTop: '.6rem' } }, 'O que o assistente pode fazer: listar clientes, resumo de hoje, agenda do período, listar e ver conteúdos, relatório do cliente e, com a permissão de tarefas, criar e concluir tarefas e registrar os pedidos de edição de vídeo. Ele não aprova, não publica e não apaga nada.'))));
   };
   await load();
 }

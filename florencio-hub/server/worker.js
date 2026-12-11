@@ -12,6 +12,7 @@ import { agendaRoutes } from './agenda.js';
 import { handleMcp, tokenRoutes } from './mcp.js';
 import { instagramRoutes, syncDue } from './instagram.js';
 import { analysisRoutes, weeklyAnalyses } from './analysis.js';
+import { editRoutes } from './edicao.js';
 
 const SECURITY_HEADERS = {
   'x-frame-options': 'DENY',
@@ -57,7 +58,7 @@ async function handleApi(request, env, url, exec) {
     }
     const user = await loadUser(request, env);
     const ctx = { request, env, url, path, method, user, exec };
-    for (const routes of [publicRoutes, authRoutes, proposalRoutes, planRoutes, agendaRoutes, tokenRoutes, analysisRoutes, instagramRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes]) {
+    for (const routes of [publicRoutes, authRoutes, proposalRoutes, planRoutes, agendaRoutes, tokenRoutes, editRoutes, analysisRoutes, instagramRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes]) {
       const res = await routes(ctx);
       if (res) return res;
     }

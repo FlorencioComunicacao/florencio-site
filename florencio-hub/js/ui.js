@@ -70,6 +70,7 @@ const ICONS = {
   sair: 'M15 4h4v16h-4M10 17l5-5-5-5M15 12H3',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   play: 'M7 4l13 8-13 8z',
+  video: 'M3 6h12v12H3zM15 10l6-3v10l-6-3',
   download: 'M12 4v12M7 11l5 5 5-5M4 20h16',
   file: 'M6 2h9l5 5v15H6zM14 2v6h6',
   refresh: 'M20 11a8 8 0 10-2.3 5.7M20 4v7h-7',

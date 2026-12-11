@@ -19,6 +19,7 @@ const views = {
   agendacliente: () => import('./views/agenda-cliente.js'),
   feed: () => import('./views/feed.js'),
   conectores: () => import('./views/conectores.js'),
+  edicao: () => import('./views/edicao.js'),
   resultados: () => import('./views/resultados.js'),
 };
 
@@ -30,6 +31,7 @@ const ROUTES = [
   { re: /^clientes$/, team: 'clientes' },
   { re: /^clientes\/([\w-]+)$/, team: 'clientes:detail', keys: ['id'] },
   { re: /^entregas$/, team: 'entregas' },
+  { re: /^edicao$/, team: 'edicao' },
   { re: /^usuarios$/, team: 'usuarios', admin: true },
   { re: /^ia(?:\/([\w-]+))?$/, team: 'marketing', admin: true, keys: ['id'] },
   { re: /^propostas$/, team: 'propostas', admin: true },
@@ -120,7 +122,7 @@ async function render() {
     if (isClient) clear(app, h('div.client-shell', clientTop(target), main, target === 'cliente:approval' ? null : clientTabs(target)));
     else clear(app, shell(main, 'hoje'));
   } else {
-    clear(app, shell(main, /^(planos|agendacliente)/.test(target) ? 'clientes' : target.split(':')[0]));
+    clear(app, shell(main, /^(planos|agendacliente)/.test(target) ? 'clientes' : target === 'edicao' ? 'video' : target.split(':')[0]));
   }
   main.append(loading());
   document.title = 'Florêncio Hub';
@@ -156,6 +158,7 @@ function shell(main, active) {
     ['producao', 'producao', 'Produção'],
     ['clientes', 'clientes', 'Clientes'],
     ['entregas', 'entregas', 'Entregas'],
+    ['edicao', 'video', 'Edição de vídeo'],
     ...(isAdmin() ? [['propostas', 'propostas', 'Propostas e contratos'], ['ia', 'marketing', 'IA Florêncio'], ['usuarios', 'usuarios', 'Usuários']] : []),
   ];
   const navLink = ([p, ic, label]) => h(`a${ic === active ? '.active' : ''}`, { href: href(p), 'aria-current': ic === active ? 'page' : null }, icon(ic), label);
@@ -177,13 +180,14 @@ function shell(main, active) {
     main,
     h('nav.tabbar', { 'aria-label': 'Principal' },
       links.slice(0, 4).map(([p, ic, label]) => h(`a${ic === active ? '.active' : ''}`, { href: href(p) }, icon(ic, 22), label)),
-      h(`button${['entregas', 'usuarios', 'propostas', 'marketing'].includes(active) ? '.active' : ''}`, { type: 'button', onclick: moreMenu }, icon('mais', 22), 'Mais')),
+      h(`button${['entregas', 'video', 'usuarios', 'propostas', 'marketing'].includes(active) ? '.active' : ''}`, { type: 'button', onclick: moreMenu }, icon('mais', 22), 'Mais')),
   );
 }
 
 function moreMenu() {
   modal('Mais', (close) => h('div.rowlist',
     h('div', h('a.r-main', { href: href('entregas'), onclick: close }, h('b', 'Entregas do mês'))),
+    h('div', h('a.r-main', { href: href('edicao'), onclick: close }, h('b', 'Edição de vídeo'))),
     isAdmin() ? h('div', h('a.r-main', { href: href('propostas'), onclick: close }, h('b', 'Propostas e contratos'))) : null,
     isAdmin() ? h('div', h('a.r-main', { href: href('usuarios'), onclick: close }, h('b', 'Usuários e acessos'))) : null,
     isAdmin() ? h('div', h('a.r-main', { href: href('ia'), onclick: close }, h('b', 'IA Florêncio'))) : null,

@@ -955,3 +955,18 @@ details.card summary { cursor: pointer; display: flex; justify-content: space-be
 .vl-in small { font-size: .8rem; color: rgba(255,255,255,.85); line-height: 1.4; }
 .video-link:hover .vl-play { transform: scale(1.06); background: rgba(255,255,255,.28); }
 .media-link.primary { margin-top: 0; border-style: solid; border-color: var(--mint, #BFDCD3); background: var(--mint-soft); }
+/* Edição de vídeo */
+.edit-card .ec-head { display: flex; justify-content: space-between; align-items: flex-start; gap: .8rem; }
+.edit-card .ec-head > div { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.edit-card .ec-info { display: grid; grid-template-columns: minmax(0, 1fr); margin: .8rem 0 0; font-size: .9rem; }
+.edit-card .ec-info dt { color: var(--muted, #6B7575); font-size: .78rem; font-weight: 600; }
+.edit-card .ec-info dd { margin: 0 0 .5rem; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.edit-card code { font-size: .85em; background: var(--off, #F4F2EE); padding: .05rem .35rem; border-radius: 6px; }
+.edit-card .ec-report { margin-top: .8rem; font-size: .9rem; }
+.edit-card .ec-report summary { cursor: pointer; font-weight: 600; }
+.edit-card .ec-report p { white-space: pre-wrap; margin: .5rem 0 0; }
+.edit-card .ec-link { margin-top: .9rem; display: flex; flex-direction: column; gap: .4rem; }
+.edit-card .ec-actions { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: flex-end; margin-top: .8rem; }
+.edit-card .ec-actions:empty { display: none; }
+.edit-card .ec-link .linkbox { flex-wrap: wrap; }
+.edit-card .ec-link .linkbox input { flex: 1 1 100%; min-width: 0; }

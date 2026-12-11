@@ -240,6 +240,29 @@ async function main() {
   await ca2.req('/auth/logout', { method: 'POST' });
   ok((await ca2.req('/client/items')).status === 401, 'sair encerra a sessão');
 
+  step('Edição de vídeo: pedido no Hub, Claude edita pelo conector');
+  const noSrc = await admin.req('/edits', { method: 'POST', body: { title: 'Sem origem' } });
+  ok(noSrc.status === 400, 'pedido sem a pasta do iCloud é recusado');
+  const ed = await admin.req('/edits', { method: 'POST', body: { title: 'Reel obra', content_id: cid, source: 'Cliente A/Brutos/IMG_1.MOV', instructions: 'Cortar o final', speed: '1.2' } });
+  ok(ed.status === 201 && ed.data.status === 'pendente' && ed.data.client_id === cA, 'pedido criado na fila, ligado ao post e ao cliente');
+  ok((await ca.req('/edits')).status === 403, 'cliente não vê os pedidos de edição');
+  const key = (await admin.req('/tokens', { method: 'POST', body: { name: 'Claude teste', scope: 'tarefas' } })).data.token;
+  const mcp = async (name, args) => {
+    const r = await fetch(`${BASE}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) });
+    const j = await r.json();
+    return { err: j.result?.isError, data: j.result?.structuredContent };
+  };
+  const fila = await mcp('listar_edicoes', {});
+  ok(!fila.err && fila.data.itens.some((x) => x.id === ed.data.id && x.origem_no_icloud === 'Cliente A/Brutos/IMG_1.MOV'), 'Claude vê o pedido na fila pelo conector');
+  ok((await mcp('iniciar_edicao', { id: ed.data.id })).data?.situacao === 'Editando', 'Claude marca como editando');
+  const fim = await mcp('concluir_edicao', { id: ed.data.id, ok: true, arquivo_final: 'Cliente A/Brutos/Editados/IMG_1_final_com_legendas.mp4', relatorio: 'Cortes e 1.2x.' });
+  ok(fim.data?.situacao === 'Pronto' && fim.data.arquivo_final.includes('Editados'), 'Claude registra o vídeo final e o relatório');
+  const badRes = await admin.req(`/edits/${ed.data.id}`, { method: 'PATCH', body: { result_link: 'javascript:alert(1)' } });
+  ok(badRes.status === 400, 'link do vídeo final precisa ser https');
+  await admin.req(`/edits/${ed.data.id}`, { method: 'PATCH', body: { result_link: 'https://www.icloud.com/iclouddrive/0final#IMG_1' } });
+  ok((await admin.req(`/contents/${cid}`)).data.content.media_link === 'https://www.icloud.com/iclouddrive/0final#IMG_1', 'link do vídeo final vai direto para o post');
+  ok((await admin.req(`/edits/${ed.data.id}`, { method: 'DELETE' })).status === 200, 'pedido excluído (vídeos continuam no iCloud)');
+
   if (GRANDE_MB > 0) {
     step(`Arquivo grande: ${GRANDE_MB} MB em partes`);
     const size = GRANDE_MB * 1024 * 1024 + 12345;
