@@ -94,7 +94,8 @@ export async function fileRoutes(ctx) {
     }
     const filename = str(b.filename, 200) || 'arquivo';
     const mime = guessMime(filename, b.mime);
-    if (role === 'previa' && mime !== 'video/mp4') fail(400, 'A prévia precisa ser um arquivo MP4.');
+    // Vídeos dos conteúdos vão sempre por link do iCloud (campo "Link do vídeo").
+    if ((role === 'midia' || role === 'previa') && mime.startsWith('video/')) fail(400, 'Vídeos vão por link: cole o link do iCloud no campo "Link do vídeo".');
     if (role === 'capa' && !mime.startsWith('image/')) fail(400, 'A capa precisa ser uma imagem.');
     const id = uid();
     const key = `clientes/${clientId}/${contentId || 'arquivos'}/${id}/${safeName(filename)}`;

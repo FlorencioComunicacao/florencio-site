@@ -59,16 +59,23 @@ function fallback(m, text) {
     h('a.btn.btn-light.btn-sm', { href: mediaUrl(m.id, true), download: m.filename }, icon('download', 16), 'Baixar arquivo'));
 }
 
-// Vídeo guardado fora do Hub (iCloud, Google Drive, Dropbox…): capa + botão que abre o link numa nova aba.
+// Vídeo guardado fora do Hub (iCloud, Google Drive, Dropbox…): capa + botão "Assistir o vídeo".
+// No iPhone/iPad o link abre na mesma aba: assim o iOS entrega o link do iCloud ao app Fotos (ou Arquivos),
+// e o Hub continua aberto no Safari para o cliente voltar e aprovar. Nos outros aparelhos, abre numa nova aba.
 const SOURCES = [[/icloud\.com/i, 'iCloud'], [/drive\.google\.com|docs\.google\.com/i, 'Google Drive'], [/dropbox\.com/i, 'Dropbox'], [/wetransfer\.com|we\.tl/i, 'WeTransfer'], [/onedrive|sharepoint|1drv\.ms/i, 'OneDrive'], [/vimeo\.com/i, 'Vimeo'], [/youtu/i, 'YouTube']];
+const isApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 export function videoLink(url, { cover } = {}) {
   if (!/^https:\/\//i.test(url || '')) return null;
   const src = (SOURCES.find(([re]) => re.test(url)) || [null, 'link externo'])[1];
-  return h('a.video-link', { href: url, target: '_blank', rel: 'noopener noreferrer' },
+  const apple = isApple();
+  const icloud = src === 'iCloud';
+  const hint = apple && icloud
+    ? 'O vídeo abre no seu iPhone (app Fotos ou Arquivos). Depois volte aqui para o Hub para aprovar ou pedir ajuste.'
+    : `Abre no ${src}${apple ? '' : ' numa nova aba'}. Depois volte aqui para aprovar ou pedir ajuste.`;
+  return h('a.video-link', { href: url, target: apple ? null : '_blank', rel: 'noopener noreferrer' },
     cover ? h('img', { src: mediaUrl(cover.id), alt: '' }) : null,
     h('span.vl-in',
       h('span.vl-play', icon('play', 30)),
       h('b', 'Assistir o vídeo'),
-      h('small', `Abre no ${src} numa nova aba. Depois volte aqui para aprovar ou pedir ajuste.`)));
+      h('small', hint)));
 }
-

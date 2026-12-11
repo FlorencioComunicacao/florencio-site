@@ -5,7 +5,7 @@ import {
   FORMAT, STATUS, VERSION_STATUS, PILLAR, FUNNEL, statusBadge, fmtStamp, fmtDateTime, fmtSize, todaySP,
 } from '../ui.js';
 import { state, loadBoot, go, profilesOf } from '../state.js';
-import { viewer } from './viewer.js';
+import { viewer, videoLink } from './viewer.js';
 
 const EDITABLE = ['title', 'profile_id', 'format', 'pillar', 'funnel', 'assignee_id', 'due_production', 'due_approval', 'publish_at', 'briefing', 'caption', 'internal_notes'];
 const CAPTION_LIMIT = 2200;
@@ -166,7 +166,8 @@ export default async function conteudo(main, { id }) {
     const media = data.media.filter((m) => m.role === 'midia' && m.status === 'pronto')
       .map((m) => ({ ...m, preview: data.media.find((p) => p.role === 'previa' && p.preview_of === m.id && p.status === 'pronto') || null }));
     const cover = data.media.find((m) => m.id === data.content.cover_media_id);
-    clear(S.viewer, viewer(media, { cover }));
+    const link = data.content.media_link;
+    clear(S.viewer, link && !media.length ? videoLink(link, { cover }) : viewer(media, { cover }));
   };
 
   let limits = { maxMb: 5120, partMb: 10 };
@@ -186,12 +187,19 @@ export default async function conteudo(main, { id }) {
   const renderMedia = () => {
     const main = data.media.filter((m) => m.role === 'midia');
     const ups = uploadsFor('content_id', id).filter((u) => u.meta.role === 'midia');
-    const input = picker('image/*,video/*,.mov,.heic', true, (files) => startUploads(files, { role: 'midia' }));
+    // Vídeos são sempre por link (iCloud). Upload só de imagens.
+    const isVideoFormat = ['reel', 'video'].includes(data.content.format);
+    const onlyImages = (files) => {
+      const ok = files.filter((f) => f.type.startsWith('image/') || /\.(heic|heif|jpe?g|png|webp)$/i.test(f.name));
+      if (ok.length < files.length) toast('Vídeos vão por link: cole o link do iCloud no campo "Link do vídeo".', 'erro');
+      if (ok.length) startUploads(ok, { role: 'midia' });
+    };
+    const input = picker('image/*,.heic', true, onlyImages);
     const drop = h('div.dropzone', { tabIndex: 0, role: 'button', onclick: () => input.click(), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } } },
-      icon('upload', 22), h('span', h('b', 'Adicionar vídeos ou imagens'), ' — toque ou arraste aqui'), h('small', limitText()), input);
+      icon('upload', 22), h('span', h('b', 'Adicionar imagens'), ' — toque ou arraste aqui'), h('small', limitText()), input);
     drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
     drop.addEventListener('dragleave', () => drop.classList.remove('over'));
-    drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); startUploads([...e.dataTransfer.files], { role: 'midia' }); });
+    drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); onlyImages([...e.dataTransfer.files]); });
 
     const row = (m, i) => {
       const preview = data.media.find((p) => p.role === 'previa' && p.preview_of === m.id);
@@ -218,11 +226,11 @@ export default async function conteudo(main, { id }) {
           h('button.icon-btn', { type: 'button', 'aria-label': 'Remover', title: 'Remover', onclick: () => remove(m) }, icon('trash', 18))),
         sub);
     };
-    clear(S.media,
-      h('h3', data.content.format === 'carrossel' ? 'Imagens do carrossel (em ordem)' : 'Mídias', h('span.muted.small', main.length ? `${main.length} arquivo(s)` : '')),
-      h('div.media-list', main.map(row), ups.filter((u) => u.state !== 'pronto').map(uploadRow)),
-      h('div', { style: { marginTop: '.8rem' } }, drop),
-      linkBox());
+    const listed = h('div.media-list', main.map(row), ups.filter((u) => u.state !== 'pronto').map(uploadRow));
+    clear(S.media, isVideoFormat
+      ? [h('h3', 'Vídeo', data.content.media_link ? h('span.badge.st-aguardando', 'O cliente vê') : null), linkBox(true), main.length ? listed : null]
+      : [h('h3', data.content.format === 'carrossel' ? 'Imagens do carrossel (em ordem)' : 'Imagens', h('span.muted.small', main.length ? `${main.length} arquivo(s)` : '')),
+        listed, h('div', { style: { marginTop: '.8rem' } }, drop), linkBox(false)]);
 
     // Capa
     const cover = data.media.find((m) => m.id === data.content.cover_media_id);
@@ -241,21 +249,21 @@ export default async function conteudo(main, { id }) {
   };
 
   // Link externo do vídeo (iCloud, Drive, Dropbox): para vídeos grandes, sem enviar o arquivo ao Hub.
-  const linkBox = () => {
+  const linkBox = (primary) => {
     const cur = data.content.media_link || '';
-    const input = h('input', { type: 'url', inputMode: 'url', value: cur, placeholder: 'https://www.icloud.com/iclouddrive/…', 'aria-label': 'Link do vídeo' });
+    const input = h('input', { type: 'url', inputMode: 'url', value: cur, placeholder: 'Cole aqui o link do iCloud', 'aria-label': 'Link do vídeo' });
     const save = (value, btn) => busy(btn, async () => {
       try {
         await api(`/contents/${id}`, { method: 'PATCH', body: { media_link: value } });
-        toast(value ? 'Link do vídeo salvo. O cliente vê um botão para assistir.' : 'Link removido.');
+        toast(value ? 'Link do vídeo salvo. O cliente vê o botão "Assistir o vídeo".' : 'Link removido.');
         await refresh();
       } catch (x) { toast(x.message, 'erro'); }
     });
-    return h('div.media-link',
-      h('div.ml-head', icon('link', 18), h('b', 'Vídeo grande? Use o link'), cur ? h('span.badge.st-aguardando', 'O cliente vê') : null),
-      h('p.small.muted', 'Cole o link do vídeo no iCloud, Google Drive ou Dropbox. Na aprovação, o cliente toca em "Assistir o vídeo" e aprova aqui no Hub. No iCloud: abra o vídeo na pasta compartilhada, toque em Compartilhar › Copiar link.'),
+    return h(`div.media-link${primary ? '.primary' : ''}`,
+      h('div.ml-head', icon('link', 18), h('b', primary ? 'Link do vídeo no iCloud' : 'Tem vídeo? Cole o link do iCloud'), !primary && cur ? h('span.badge.st-aguardando', 'O cliente vê') : null),
+      h('p.small.muted', 'No iPhone, abra o vídeo, toque em Compartilhar › Copiar link do iCloud e cole aqui. Na aprovação, o cliente toca em "Assistir o vídeo", o vídeo abre no iPhone dele e depois ele volta para aprovar.'),
       h('div.linkbox', input,
-        h('button.btn.btn-light.btn-sm', { type: 'button', onclick: (e) => save(input.value.trim(), e.currentTarget) }, 'Salvar'),
+        h('button.btn.btn-primary.btn-sm', { type: 'button', onclick: (e) => save(input.value.trim(), e.currentTarget) }, cur ? 'Salvar' : 'Salvar link'),
         cur ? h('a.btn.btn-ghost.btn-sm', { href: cur, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir') : null,
         cur ? h('button.btn.btn-ghost.btn-sm', { type: 'button', onclick: (e) => save('', e.currentTarget) }, 'Remover') : null));
   };

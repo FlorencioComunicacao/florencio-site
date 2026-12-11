@@ -954,3 +954,4 @@ details.card summary { cursor: pointer; display: flex; justify-content: space-be
 .vl-in b { font-size: 1.15rem; }
 .vl-in small { font-size: .8rem; color: rgba(255,255,255,.85); line-height: 1.4; }
 .video-link:hover .vl-play { transform: scale(1.06); background: rgba(255,255,255,.28); }
+.media-link.primary { margin-top: 0; border-style: solid; border-color: var(--mint, #BFDCD3); background: var(--mint-soft); }

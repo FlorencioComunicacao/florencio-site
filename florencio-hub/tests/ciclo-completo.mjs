@@ -125,17 +125,19 @@ async function main() {
   const cid = created.data.id;
   ok(!!cid, 'Reel criado');
   await team.req(`/contents/${cid}`, { method: 'PATCH', body: { briefing: 'Roteiro de teste', caption: 'Legenda versão 1', due_production: '2026-12-10', due_approval: '2026-12-15' } });
+  // Vídeos vão sempre por link do iCloud; o Hub guarda só imagens (capa, carrossel).
   const demoMp4 = readFileSync(join(ROOT, 'florencio-hub', 'demo', 'reel-exemplo.mp4'));
-  const up = await upload(team, { content_id: cid, role: 'midia' }, demoMp4, 'reel.mp4', 'video/mp4');
-  ok(up.media?.status === 'pronto', `vídeo enviado (${demoMp4.length} bytes)`);
-  const movBytes = Buffer.concat([Buffer.from('....ftypqt  '), Buffer.alloc(30000, 7)]);
-  const mov = await upload(team, { content_id: cid, role: 'midia' }, movBytes, 'IMG_0001.MOV', 'video/quicktime');
-  ok(mov.media?.mime === 'video/quicktime', 'arquivo MOV do iPhone aceito e guardado como original');
-  const prev = await upload(team, { content_id: cid, role: 'previa', preview_of: mov.media.id }, demoMp4, 'previa.mp4', 'video/mp4');
-  ok(prev.media?.role === 'previa', 'prévia MP4 vinculada ao MOV');
-  const badPrev = await team.req('/uploads', { method: 'POST', body: { content_id: cid, role: 'previa', preview_of: mov.media.id, filename: 'x.mov', size: 10, mime: 'video/quicktime' } });
-  ok(badPrev.status === 400, 'prévia que não é MP4 é recusada com mensagem clara');
-  const tooBig = await team.req('/uploads', { method: 'POST', body: { content_id: cid, role: 'midia', filename: 'enorme.mov', size: 6 * 1024 ** 4, mime: 'video/quicktime' } });
+  const noVideo = await team.req('/uploads', { method: 'POST', body: { content_id: cid, role: 'midia', filename: 'reel.mp4', size: demoMp4.length, mime: 'video/mp4' } });
+  ok(noVideo.status === 400 && /link/.test(noVideo.data.error), 'envio de arquivo de vídeo é recusado: vídeo vai por link');
+  const noMov = await team.req('/uploads', { method: 'POST', body: { content_id: cid, role: 'midia', filename: 'IMG_0001.MOV', size: 30000, mime: 'video/quicktime' } });
+  ok(noMov.status === 400, 'MOV do iPhone também vai por link');
+  const badLink = await team.req(`/contents/${cid}`, { method: 'PATCH', body: { media_link: 'javascript:alert(1)' } });
+  ok(badLink.status === 400, 'link do vídeo precisa começar com https://');
+  const ICLOUD = 'https://www.icloud.com/iclouddrive/0abcTESTE#reel';
+  ok((await team.req(`/contents/${cid}`, { method: 'PATCH', body: { media_link: ICLOUD } })).status === 200, 'link do iCloud salvo no conteúdo');
+  const up = await upload(team, { content_id: cid, role: 'midia' }, demoMp4, 'quadro.jpg', 'image/jpeg');
+  ok(up.media?.status === 'pronto', `imagem enviada (${demoMp4.length} bytes)`);
+  const tooBig = await team.req('/uploads', { method: 'POST', body: { content_id: cid, role: 'midia', filename: 'enorme.jpg', size: 6 * 1024 ** 4, mime: 'image/jpeg' } });
   ok(tooBig.status === 413 && /limite/.test(tooBig.data.error), `arquivo acima do limite recusado: "${tooBig.data.error}"`);
 
   step('Envio para aprovação (versão 1)');
@@ -154,11 +156,12 @@ async function main() {
   ok(view1.status === 200 && view1.data.can_decide, 'cliente A vê a peça e pode decidir');
   ok(view1.data.version.snapshot.caption === 'Legenda versão 1', 'legenda da versão');
   ok(!('internal_notes' in view1.data.version.snapshot) && view1.data.content_id === undefined, 'notas internas não aparecem para o cliente');
+  ok(view1.data.version.snapshot.media_link === ICLOUD, 'cliente vê o link do vídeo no iCloud');
   const vid = view1.data.version.snapshot.media[0];
   const full = await ca.req(`/media/${vid.id}/arquivo`);
-  ok(full.status === 200 && Number(full.res.headers.get('content-length')) === demoMp4.length, 'cliente A baixa o vídeo');
+  ok(full.status === 200 && Number(full.res.headers.get('content-length')) === demoMp4.length, 'cliente A baixa a imagem');
   const rng = await ca.req(`/media/${vid.id}/arquivo`, { headers: { range: 'bytes=0-99' } });
-  ok(rng.status === 206 && rng.res.headers.get('content-range') === `bytes 0-99/${demoMp4.length}`, 'vídeo com suporte a Range (iPhone)');
+  ok(rng.status === 206 && rng.res.headers.get('content-range') === `bytes 0-99/${demoMp4.length}`, 'arquivo com suporte a Range (iPhone)');
   const noNote = await ca.req(`/versions/${v1}/decision`, { method: 'POST', body: { decision: 'ajuste', note: '' } });
   ok(noNote.status === 400, 'ajuste exige descrição');
   const adj = await ca.req(`/versions/${v1}/decision`, { method: 'POST', body: { decision: 'ajuste', note: 'Trocar a música e corrigir a legenda.' } });
@@ -180,7 +183,7 @@ async function main() {
   step('Cliente B tenta acessar o material do cliente A');
   const v2 = s2.data.version_id;
   ok((await cb.req(`/versions/${v2}`)).status === 404, 'cliente B não abre a peça do A');
-  ok((await cb.req(`/media/${vid.id}/arquivo`)).status === 404, 'cliente B não vê o vídeo do A');
+  ok((await cb.req(`/media/${vid.id}/arquivo`)).status === 404, 'cliente B não vê o arquivo do A');
   ok((await cb.req(`/media/${vid.id}/download`)).status === 404, 'cliente B não baixa o arquivo do A');
   ok((await cb.req(`/versions/${v2}/decision`, { method: 'POST', body: { decision: 'aprovar' } })).status === 404, 'cliente B não aprova a peça do A');
   ok((await cb.req(`/versions/${v2}/comments`, { method: 'POST', body: { body: 'oi' } })).status === 404, 'cliente B não comenta na peça do A');
@@ -241,12 +244,12 @@ async function main() {
     step(`Arquivo grande: ${GRANDE_MB} MB em partes`);
     const size = GRANDE_MB * 1024 * 1024 + 12345;
     const t0 = Date.now();
-    const big = await upload(team, { content_id: cid, role: 'midia' }, size, 'video-grande.mov', 'video/quicktime');
+    const big = await upload(team, { content_id: cid, role: 'midia' }, size, 'imagem-grande.jpg', 'image/jpeg');
     const secs = ((Date.now() - t0) / 1000).toFixed(1);
     ok(big.media?.size === size, `${(size / 1024 ** 2).toFixed(1)} MB enviados em ${secs}s`);
     const head = await team.req(`/media/${big.media.id}/arquivo`, { method: 'HEAD' });
     ok(Number(head.res.headers.get('content-length')) === size, 'tamanho conferido no armazenamento');
-    const partSize = 10 * 1024 * 1024;
+    const partSize = (await team.req('/uploads/config')).data.partMb * 1024 * 1024;
     const lastPart = Math.ceil(size / partSize);
     const off = (lastPart - 1) * partSize;
     const tail = await team.req(`/media/${big.media.id}/arquivo`, { headers: { range: `bytes=${off}-${off + 15}` } });
