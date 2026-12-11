@@ -58,6 +58,8 @@ export default async function agendaCliente(main, { id }) {
 
   const statsBox = h('div.ac-stats');
   const tabsBox = h('div.seg.no-print', { role: 'tablist' });
+  // No celular as abas deslizam: tira o esmaecido da borda quando chega ao fim.
+  tabsBox.addEventListener('scroll', () => tabsBox.classList.toggle('at-end', tabsBox.scrollLeft + tabsBox.clientWidth >= tabsBox.scrollWidth - 4), { passive: true });
   const periodBox = h('div.ac-period.no-print');
   const body = h('div');
 
@@ -105,7 +107,15 @@ export default async function agendaCliente(main, { id }) {
 
   const renderTabs = () => {
     const t = (k, label) => h(`button${tab === k ? '.on' : ''}`, { type: 'button', role: 'tab', 'aria-selected': String(tab === k), onclick: () => { tab = k; render(); } }, label);
+    const left = tabsBox.scrollLeft;
     clear(tabsBox, t('geral', 'Visão geral'), t('resultados', 'Resultados'), t('feed', 'Prévia do feed'), t('estrategia', 'Estratégia'), t('cliente', 'Como o cliente vê'), t('relatorio', 'Relatório'));
+    tabsBox.scrollLeft = left;
+    requestAnimationFrame(() => {
+      const on = tabsBox.querySelector('.on');
+      if (!on) return;
+      if (on.offsetLeft + on.offsetWidth > tabsBox.scrollLeft + tabsBox.clientWidth) tabsBox.scrollLeft = on.offsetLeft + on.offsetWidth - tabsBox.clientWidth + 24;
+      else if (on.offsetLeft < tabsBox.scrollLeft) tabsBox.scrollLeft = Math.max(0, on.offsetLeft - 8);
+    });
   };
 
   const card = (title, big, sub, bar, extra) => h('div.ac-card',

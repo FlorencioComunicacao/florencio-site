@@ -39,7 +39,8 @@ function delta(cur, prev) {
 function chart(daily, key, label) {
   const pts = daily.filter((d) => d[key] !== null && d[key] !== undefined);
   if (pts.length < 2) return h('p.small.muted', 'O gráfico aparece depois de alguns dias de leitura.');
-  const W = 640, H = 160, P = 24;
+  // Largura do desenho acompanha a tela, para o texto do eixo não ficar minúsculo no celular.
+  const W = Math.round(Math.min(640, Math.max(300, (window.innerWidth || 640) - 64))), H = W < 480 ? 150 : 160, P = 24;
   const max = Math.max(...pts.map((d) => d[key])) || 1;
   const x = (i) => P + (i * (W - 2 * P)) / (pts.length - 1);
   const y = (v) => H - P - (v / max) * (H - 2 * P);

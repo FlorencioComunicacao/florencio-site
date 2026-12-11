@@ -117,7 +117,7 @@ async function render() {
 
   const main = h('main.main', { id: 'main' });
   if (isClient || target.startsWith('cliente:')) {
-    if (isClient) clear(app, h('div.client-shell', clientTop(), main));
+    if (isClient) clear(app, h('div.client-shell', clientTop(target), main, target === 'cliente:approval' ? null : clientTabs(target)));
     else clear(app, shell(main, 'hoje'));
   } else {
     clear(app, shell(main, /^(planos|agendacliente)/.test(target) ? 'clientes' : target.split(':')[0]));
@@ -192,11 +192,24 @@ function moreMenu() {
   ));
 }
 
-function clientTop() {
+const CLIENT_LINKS = [['', 'cliente', 'casa', 'Início'], ['agenda', 'agenda', 'calendario', 'Agenda'], ['feed', 'feed', 'grid', 'Feed'], ['resultados', 'resultados', 'entregas', 'Resultados']];
+const clientActive = (target) => (target === 'cliente:approval' || target.startsWith('planos') ? 'cliente' : target.split(':')[0]);
+
+function clientTop(target) {
+  const active = clientActive(target);
   return h('header.client-top',
     h('a.brand', { href: href('') }, flower(24), h('span', h('b', 'Florêncio'))),
+    h('nav.client-nav', { 'aria-label': 'Principal' },
+      CLIENT_LINKS.map(([p, key, , label]) => h(`a${key === active ? '.active' : ''}`, { href: href(p), 'aria-current': key === active ? 'page' : null }, label))),
     h('span.company', state.client?.name || ''),
     h('button.icon-btn', { type: 'button', 'aria-label': 'Minha conta', onclick: accountModal }, icon('usuarios', 20)));
+}
+
+// Barra de navegação do cliente no celular (fica escondida na tela da aprovação, que tem a própria barra).
+function clientTabs(target) {
+  const active = clientActive(target);
+  return h('nav.tabbar.client-tabbar', { 'aria-label': 'Principal' },
+    CLIENT_LINKS.map(([p, key, ic, label]) => h(`a${key === active ? '.active' : ''}`, { href: href(p), 'aria-current': key === active ? 'page' : null }, icon(ic, 22), label)));
 }
 
 function accountModal() {

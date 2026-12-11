@@ -863,3 +863,79 @@ details.card summary { cursor: pointer; display: flex; justify-content: space-be
 .rs-break .sbar { grid-template-columns: 140px 1fr auto; row-gap: .1rem; }
 .rs-break .sbar b { white-space: nowrap; }
 .rs-break .rs-det { grid-column: 2 / -1; font-size: .74rem; }
+
+/* ---------- Navegação do cliente ---------- */
+.client-nav { display: none; }
+@media (min-width: 900px) {
+  .client-nav { display: flex; gap: .2rem; margin-left: 1.2rem; }
+  .client-nav a { color: rgba(247,245,241,.72); text-decoration: none; font-size: .88rem; padding: .4rem .8rem; border-radius: 999px; transition: background .2s var(--ease), color .2s var(--ease); }
+  .client-nav a:hover { color: var(--off); background: rgba(255,255,255,.08); }
+  .client-nav a.active { color: var(--off); background: rgba(255,255,255,.14); font-weight: 600; }
+}
+@media (max-width: 899px) { .client-tabbar { grid-template-columns: repeat(4, 1fr); } }
+
+/* Prévia do feed: números no estilo do Instagram */
+.feed-counts { gap: 1.1rem; }
+.feed-counts span { display: inline-flex; flex-direction: column; line-height: 1.2; color: var(--muted); font-size: .74rem; }
+.feed-counts span b { color: var(--ink); }
+
+/* ---------- Resultados no celular ---------- */
+@media (max-width: 640px) {
+  .rs-head { gap: .7rem; }
+  .rs-tools, .rs-tools .seg { width: 100%; }
+  .rs-tools .seg button { flex: 1; }
+  .ac-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+  .ac-card { padding: .75rem .8rem; gap: .2rem; }
+  .ac-card-t { font-size: .66rem; letter-spacing: .03em; line-height: 1.25; }
+  .ac-card b { font-size: 1.3rem; }
+  .ac-card .small { font-size: .72rem; line-height: 1.35; }
+  .rs .card { padding: 1rem; }
+  .rs .card h3 { flex-wrap: wrap; row-gap: .1rem; }
+  .rs .card h3 .small { font-weight: 400; }
+  .rs-sec { margin-top: 1.2rem; }
+  .rs .sbars { gap: .85rem; }
+  .rs-break .sbar { grid-template-columns: minmax(0, 1fr) auto; row-gap: .3rem; }
+  .rs-break .sbar-t { grid-column: 1 / -1; grid-row: 2; }
+  .rs-break .rs-det { grid-column: 1 / -1; }
+  .rs .rs-grid { grid-auto-flow: column; grid-auto-columns: 84%; grid-template-columns: none; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: .3rem; }
+  .rs .rs-grid::-webkit-scrollbar { display: none; }
+  .rs .rs-grid > * { scroll-snap-align: start; }
+}
+.two-col > .card + .card { margin-top: 0; }
+
+/* Abas (role=tablist) deslizam para o lado no celular em vez de alargar a página */
+.seg[role=tablist] { position: relative; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.seg[role=tablist]::-webkit-scrollbar { display: none; }
+.seg[role=tablist] button { flex: none; white-space: nowrap; }
+@media (max-width: 640px) {
+  .ac-dates { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: .4rem; }
+  .ac-dates input { width: 100%; min-width: 0; }
+  .ac-dates .btn { grid-column: 1 / -1; justify-content: center; }
+  /* indica que há mais abas para o lado */
+  .seg[role=tablist] { -webkit-mask-image: linear-gradient(90deg, #000 82%, transparent); mask-image: linear-gradient(90deg, #000 82%, transparent); }
+  .seg[role=tablist].at-end { -webkit-mask-image: none; mask-image: none; }
+}
+/* Títulos de cartão quebram linha em vez de empurrar botões para fora */
+.card h3 { flex-wrap: wrap; row-gap: .4rem; }
+.ai-grid { grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); }
+.ai-ideas { grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }
+.rs-grid { grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); }
+@media (max-width: 640px) {
+  .card { padding: 1rem; }
+  .card .card { padding: .9rem; }
+  .card h3 .btn { white-space: normal; text-align: left; }
+  .ai-box, .ai-idea { padding: .8rem .85rem; }
+  .ai-text { font-size: .9rem; }
+}
+/* Propostas: no celular cada linha vira um cartão */
+@media (max-width: 640px) {
+  .prop-table, .prop-table tbody { display: block; }
+  .prop-table thead { display: none; }
+  .prop-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .15rem .8rem; padding: .85rem 1rem; border-bottom: 1px solid var(--line); }
+  .prop-table tr:last-child { border-bottom: 0; }
+  .prop-table td { display: block; padding: 0; border: 0; }
+  .prop-table td:nth-child(1) { grid-column: 1; grid-row: 1; }
+  .prop-table td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; word-break: break-word; }
+  .prop-table td:nth-child(3) { grid-column: 2; grid-row: 1; text-align: right; font-weight: 600; }
+  .prop-table td:nth-child(4) { grid-column: 1 / -1; grid-row: 3; margin-top: .35rem; }
+}

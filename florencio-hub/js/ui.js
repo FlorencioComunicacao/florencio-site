@@ -46,6 +46,7 @@ export const href = (p = '') => `${BASE}/${p.replace(/^\//, '')}`;
 
 // ---------- Ícones (traço simples, 24px) ----------
 const ICONS = {
+  casa: 'M3 11l9-7 9 7M5 9.5V20h14V9.5M10 20v-6h4v6',
   hoje: 'M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4M12 8a4 4 0 100 8 4 4 0 000-8z',
   calendario: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
   grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
