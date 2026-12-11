@@ -58,3 +58,17 @@ function fallback(m, text) {
   return h('div.video-fallback', icon('file', 30), h('span', text),
     h('a.btn.btn-light.btn-sm', { href: mediaUrl(m.id, true), download: m.filename }, icon('download', 16), 'Baixar arquivo'));
 }
+
+// Vídeo guardado fora do Hub (iCloud, Google Drive, Dropbox…): capa + botão que abre o link numa nova aba.
+const SOURCES = [[/icloud\.com/i, 'iCloud'], [/drive\.google\.com|docs\.google\.com/i, 'Google Drive'], [/dropbox\.com/i, 'Dropbox'], [/wetransfer\.com|we\.tl/i, 'WeTransfer'], [/onedrive|sharepoint|1drv\.ms/i, 'OneDrive'], [/vimeo\.com/i, 'Vimeo'], [/youtu/i, 'YouTube']];
+export function videoLink(url, { cover } = {}) {
+  if (!/^https:\/\//i.test(url || '')) return null;
+  const src = (SOURCES.find(([re]) => re.test(url)) || [null, 'link externo'])[1];
+  return h('a.video-link', { href: url, target: '_blank', rel: 'noopener noreferrer' },
+    cover ? h('img', { src: mediaUrl(cover.id), alt: '' }) : null,
+    h('span.vl-in',
+      h('span.vl-play', icon('play', 30)),
+      h('b', 'Assistir o vídeo'),
+      h('small', `Abre no ${src} numa nova aba. Depois volte aqui para aprovar ou pedir ajuste.`)));
+}
+

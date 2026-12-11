@@ -77,7 +77,7 @@ export class Upload {
           method: 'POST',
           body: { ...this.meta, filename: this.file.name, size: this.file.size, mime: this.file.type },
         });
-        this.id = r.id; this.partSize = r.partSize; this.total = r.parts;
+        this.id = r.id; this.partSize = r.partSize; this.total = r.parts; this.parallel = r.parallel || 3;
       }
       const pending = [];
       for (let n = 1; n <= this.total; n++) if (!this.parts.has(n)) pending.push(n);
@@ -88,7 +88,7 @@ export class Upload {
           this.parts.set(n, etag);
         }
       };
-      await Promise.all([worker(), worker(), worker()]);
+      await Promise.all(Array.from({ length: Math.max(1, Math.min(3, this.parallel || 3)) }, worker));
       if (this.state !== 'enviando') return;
       const r = await api(`/uploads/${this.id}/complete`, {
         method: 'POST',

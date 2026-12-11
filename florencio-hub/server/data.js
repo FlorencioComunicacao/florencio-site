@@ -48,6 +48,7 @@ async function buildSnapshot(env, content) {
     title: content.title,
     format: content.format,
     caption: content.caption || '',
+    media_link: content.media_link || '',
     publish_at: content.publish_at || null,
     client_name: client?.name || '',
     profile: profile || null,
@@ -60,6 +61,8 @@ async function buildSnapshot(env, content) {
   const fp = await sha256(JSON.stringify({
     t: snapshot.title, f: snapshot.format, c: snapshot.caption, p: profile?.id || null, cv: cover?.id || null,
     m: snapshot.media.map((x) => [x.id, x.preview?.id || null]),
+    // só entra no cálculo quando existe, para não mudar a assinatura das versões antigas
+    ...(snapshot.media_link ? { ml: snapshot.media_link } : {}),
   }));
   const mediaIds = [...(cover ? [cover.id] : []), ...snapshot.media.flatMap((x) => [x.id, ...(x.preview ? [x.preview.id] : [])])];
   return { snapshot, fingerprint: fp, mediaIds, uploading: media.some((m) => m.status === 'enviando') };
@@ -527,6 +530,10 @@ export async function dataRoutes(ctx) {
       f.published_url = str(b.published_url, 500).trim();
       if (f.published_url && !/^https?:\/\//i.test(f.published_url)) fail(400, 'O link precisa começar com https://');
     }
+    if (b.media_link !== undefined) {
+      f.media_link = str(b.media_link, 1000).trim();
+      if (f.media_link && !/^https:\/\/[^\s]+$/i.test(f.media_link)) fail(400, 'Cole um link completo, começando com https://');
+    }
     if (b.profile_id !== undefined) {
       if (b.profile_id) {
         const p = await DB.prepare('SELECT id FROM profiles WHERE id = ? AND client_id = ?').bind(b.profile_id, c.client_id).first();
@@ -552,7 +559,7 @@ export async function dataRoutes(ctx) {
       }
       changes.push(`Etapa: ${STATUS_LABEL[c.status]} → ${STATUS_LABEL[b.status]}`);
     }
-    const labels = { title: 'título', format: 'formato', briefing: 'roteiro/briefing', caption: 'legenda', internal_notes: 'notas internas', assignee_id: 'responsável', due_production: 'prazo de produção', due_approval: 'prazo de aprovação', publish_at: 'data de publicação', profile_id: 'perfil', cover_media_id: 'capa', published_url: 'link da publicação' };
+    const labels = { title: 'título', format: 'formato', briefing: 'roteiro/briefing', caption: 'legenda', internal_notes: 'notas internas', assignee_id: 'responsável', due_production: 'prazo de produção', due_approval: 'prazo de aprovação', publish_at: 'data de publicação', profile_id: 'perfil', cover_media_id: 'capa', published_url: 'link da publicação', media_link: 'link do vídeo' };
     const changed = Object.keys(f).filter((k) => labels[k] && (f[k] ?? null) !== (c[k] ?? null));
     if (changed.length) changes.push('Editou ' + changed.map((k) => labels[k]).join(', '));
     if (!Object.keys(f).length) return json({ ok: true });
@@ -585,7 +592,7 @@ export async function dataRoutes(ctx) {
     const c = await contentForTeam(env, user, m[1]);
     const snap = await buildSnapshot(env, c);
     if (snap.uploading) fail(409, 'Aguarde terminar o envio dos arquivos.');
-    if (!snap.snapshot.media.length && !snap.snapshot.caption.trim()) fail(400, 'Adicione a mídia ou a legenda antes de enviar.');
+    if (!snap.snapshot.media.length && !snap.snapshot.media_link && !snap.snapshot.caption.trim()) fail(400, 'Adicione a mídia (ou o link do vídeo) ou a legenda antes de enviar.');
     const last = await lastVersion(env, c.id);
     let version = last;
     if (last && last.fingerprint === snap.fingerprint && last.status === 'pendente') {
@@ -691,7 +698,7 @@ export async function dataRoutes(ctx) {
         return {
           version_id: r.id, number: r.number, status: r.status, created_at: r.created_at, decided_at: r.decided_at,
           title: s.title, format: s.format, profile: s.profile, publish_at: s.publish_at, thumb_id: thumb?.id || null,
-          has_video: s.media.some((x) => x.kind === 'video'),
+          has_video: s.media.some((x) => x.kind === 'video') || !!s.media_link,
         };
       }),
     });

@@ -939,3 +939,18 @@ details.card summary { cursor: pointer; display: flex; justify-content: space-be
   .prop-table td:nth-child(3) { grid-column: 2; grid-row: 1; text-align: right; font-weight: 600; }
   .prop-table td:nth-child(4) { grid-column: 1 / -1; grid-row: 3; margin-top: .35rem; }
 }
+
+/* ---------- Vídeo por link (iCloud, Drive, Dropbox) ---------- */
+.media-link { margin-top: 1rem; padding: .9rem 1rem; border: 1px dashed var(--line-2); border-radius: var(--radius); background: #FBFAF8; }
+.ml-head { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; margin-bottom: .3rem; color: var(--petroleo); }
+.ml-head b { color: var(--ink); }
+.media-link p { margin: 0 0 .6rem; line-height: 1.45; }
+.media-link .linkbox { flex-wrap: wrap; }
+.media-link .linkbox input { flex: 1 1 220px; min-width: 0; }
+.video-link { position: relative; display: grid; place-items: center; min-height: 260px; border-radius: 18px; overflow: hidden; text-decoration: none; color: #fff; background: linear-gradient(160deg, var(--petroleo), var(--ink)); box-shadow: var(--shadow); }
+.video-link img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(.55); }
+.vl-in { position: relative; display: grid; justify-items: center; gap: .45rem; padding: 1.6rem 1.2rem; text-align: center; max-width: 360px; }
+.vl-play { width: 68px; height: 68px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.18); border: 2px solid rgba(255,255,255,.7); transition: transform .2s var(--ease), background .2s var(--ease); }
+.vl-in b { font-size: 1.15rem; }
+.vl-in small { font-size: .8rem; color: rgba(255,255,255,.85); line-height: 1.4; }
+.video-link:hover .vl-play { transform: scale(1.06); background: rgba(255,255,255,.28); }

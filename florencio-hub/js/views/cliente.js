@@ -2,7 +2,7 @@
 import { api, mediaUrl } from '../api.js';
 import { h, clear, icon, href, modal, toast, busy, flower, confirmDialog, FORMAT, NETWORK, fmtDateTime, fmtStamp, firstName } from '../ui.js';
 import { state, go, isTeam } from '../state.js';
-import { viewer } from './viewer.js';
+import { viewer, videoLink } from './viewer.js';
 import { clientPlansSection } from './planos.js';
 import { homeSection as agendaSection } from './agenda.js';
 
@@ -94,7 +94,8 @@ export async function approval(main, { id }) {
         profile ? h('span.ptag', { style: { color: 'var(--text)' } }, h('i', { style: { background: profile.color } }), `${profile.name}${profile.handle ? ' · ' + profile.handle : ''}${profile.network ? ' (' + (NETWORK[profile.network] || profile.network) + ')' : ''}`) : null,
         s.publish_at ? h('span', icon('clock', 15), ` Publicação prevista: ${fmtDateTime(s.publish_at)}`) : null)),
     banner(),
-    viewer(s.media, { cover: s.cover }),
+    s.media_link && !s.media.length ? videoLink(s.media_link, { cover: s.cover }) : viewer(s.media, { cover: s.cover }),
+    s.media_link && s.media.length ? h('div', { style: { marginTop: '1rem' } }, videoLink(s.media_link)) : null,
     s.cover && s.media.some((m) => m.kind === 'video') ? h('details.card', { style: { marginTop: '1rem' } }, h('summary', 'Ver capa', icon('down', 18)), h('img', { src: mediaUrl(s.cover.id), alt: 'Capa', style: { borderRadius: '10px', maxHeight: '60vh', margin: '0 auto' } })) : null,
     h('div.card', { style: { marginTop: '1rem' } }, h('h3', 'Legenda'), s.caption ? captionBox(s.caption) : h('p.muted', 'Sem legenda.')),
     h('div.card', h('h3', 'Comentários'), commentsBox, ta,

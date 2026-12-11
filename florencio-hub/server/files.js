@@ -10,8 +10,10 @@ export function uploadLimits(env) {
   let maxMb = Math.max(1, parseInt(env.MAX_UPLOAD_MB || '5120', 10));
   // Modo de teste (sem R2): arquivos ficam no banco, então o limite é menor.
   if (isTestStorage(env)) maxMb = Math.min(maxMb, Math.max(1, parseInt(env.TEST_MAX_UPLOAD_MB || '100', 10)));
-  const partMb = Math.min(95, Math.max(5, parseInt(env.UPLOAD_PART_MB || '10', 10)));
-  return { maxBytes: maxMb * MB, partSize: partMb * MB, maxMb, partMb, test: isTestStorage(env) };
+  let partMb = Math.min(95, Math.max(5, parseInt(env.UPLOAD_PART_MB || '10', 10)));
+  // No modo de teste cada parte vira linhas no banco: partes menores, uma de cada vez, para não estourar o limite do plano gratuito.
+  if (isTestStorage(env)) partMb = 5;
+  return { maxBytes: maxMb * MB, partSize: partMb * MB, maxMb, partMb, test: isTestStorage(env), parallel: isTestStorage(env) ? 1 : 3 };
 }
 
 function safeName(name) {
@@ -65,10 +67,16 @@ export async function fileRoutes(ctx) {
   if (path === '/uploads' && method === 'POST') {
     requireTeam(user);
     const b = await body(request);
-    const { maxBytes, partSize, maxMb } = uploadLimits(env);
+    const { maxBytes, partSize, maxMb, test, parallel } = uploadLimits(env);
     const size = Number(b.size);
     if (!Number.isFinite(size) || size <= 0) fail(400, 'Arquivo vazio.');
-    if (size > maxBytes) fail(413, `Arquivo maior que o limite de ${maxMb >= 1024 ? (maxMb / 1024).toLocaleString('pt-BR') + ' GB' : maxMb + ' MB'}.`);
+    if (size > maxBytes) fail(413, `Arquivo maior que o limite de ${maxMb >= 1024 ? (maxMb / 1024).toLocaleString('pt-BR') + ' GB' : maxMb + ' MB'}.${test ? ' Para vídeos grandes, use o campo "Link do vídeo" (iCloud, Google Drive ou Dropbox).' : ''}`);
+    if (test) {
+      // O banco gratuito tem 500 MB no total: guarda folga para os dados do Hub.
+      const used = await DB.prepare('SELECT COALESCE(SUM(LENGTH(data)), 0) AS b FROM file_chunks').first();
+      const budget = Math.max(50, parseInt(env.TEST_STORAGE_BUDGET_MB || '300', 10)) * MB;
+      if ((used?.b || 0) + size > budget) fail(413, 'O espaço de arquivos do Hub está cheio. Use o campo "Link do vídeo" (iCloud, Google Drive ou Dropbox) ou remova arquivos antigos.');
+    }
     const role = ['midia', 'capa', 'previa', 'arquivo'].includes(b.role) ? b.role : 'midia';
     let clientId, contentId = null, previewOf = null;
     if (role === 'arquivo') {
@@ -95,7 +103,7 @@ export async function fileRoutes(ctx) {
       `INSERT INTO media (id, client_id, content_id, role, preview_of, r2_key, filename, mime, size, status, upload_id, created_by, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'enviando', ?, ?, ?)`
     ).bind(id, clientId, contentId, role, previewOf, key, filename, mime, size, mpu.uploadId, user.id, nowIso()).run();
-    return json({ id, partSize, parts: Math.ceil(size / partSize) });
+    return json({ id, partSize, parts: Math.ceil(size / partSize), parallel });
   }
 
   // 2) Envia uma parte (pode ser repetida em caso de falha)

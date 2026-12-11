@@ -221,7 +221,8 @@ export default async function conteudo(main, { id }) {
     clear(S.media,
       h('h3', data.content.format === 'carrossel' ? 'Imagens do carrossel (em ordem)' : 'Mídias', h('span.muted.small', main.length ? `${main.length} arquivo(s)` : '')),
       h('div.media-list', main.map(row), ups.filter((u) => u.state !== 'pronto').map(uploadRow)),
-      h('div', { style: { marginTop: '.8rem' } }, drop));
+      h('div', { style: { marginTop: '.8rem' } }, drop),
+      linkBox());
 
     // Capa
     const cover = data.media.find((m) => m.id === data.content.cover_media_id);
@@ -237,6 +238,26 @@ export default async function conteudo(main, { id }) {
           h('button.icon-btn', { type: 'button', 'aria-label': 'Remover capa', onclick: () => remove(cover) }, icon('trash', 18))))
         : h('button.btn.btn-light', { type: 'button', onclick: () => cInput.click() }, icon('upload', 18), 'Enviar capa'),
       cUps.map(uploadRow), cInput);
+  };
+
+  // Link externo do vídeo (iCloud, Drive, Dropbox): para vídeos grandes, sem enviar o arquivo ao Hub.
+  const linkBox = () => {
+    const cur = data.content.media_link || '';
+    const input = h('input', { type: 'url', inputMode: 'url', value: cur, placeholder: 'https://www.icloud.com/iclouddrive/…', 'aria-label': 'Link do vídeo' });
+    const save = (value, btn) => busy(btn, async () => {
+      try {
+        await api(`/contents/${id}`, { method: 'PATCH', body: { media_link: value } });
+        toast(value ? 'Link do vídeo salvo. O cliente vê um botão para assistir.' : 'Link removido.');
+        await refresh();
+      } catch (x) { toast(x.message, 'erro'); }
+    });
+    return h('div.media-link',
+      h('div.ml-head', icon('link', 18), h('b', 'Vídeo grande? Use o link'), cur ? h('span.badge.st-aguardando', 'O cliente vê') : null),
+      h('p.small.muted', 'Cole o link do vídeo no iCloud, Google Drive ou Dropbox. Na aprovação, o cliente toca em "Assistir o vídeo" e aprova aqui no Hub. No iCloud: abra o vídeo na pasta compartilhada, toque em Compartilhar › Copiar link.'),
+      h('div.linkbox', input,
+        h('button.btn.btn-light.btn-sm', { type: 'button', onclick: (e) => save(input.value.trim(), e.currentTarget) }, 'Salvar'),
+        cur ? h('a.btn.btn-ghost.btn-sm', { href: cur, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir') : null,
+        cur ? h('button.btn.btn-ghost.btn-sm', { type: 'button', onclick: (e) => save('', e.currentTarget) }, 'Remover') : null));
   };
 
   const uploadRow = (u) => {
