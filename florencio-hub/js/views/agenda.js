@@ -128,7 +128,7 @@ export async function dayAgenda(getData, { readOnly = false } = {}) {
   const renderNav = () => {
     const today = todaySP();
     const step = strip.children[1] ? strip.children[1].offsetLeft - strip.children[0].offsetLeft : 0;
-    if (step) lead = addDays(first, Math.max(0, Math.round(strip.scrollLeft / step)));
+    if (step && width) lead = addDays(first, Math.max(0, Math.round(strip.scrollLeft / step)));
     month.textContent = `${monthName(Number(lead.slice(5, 7)))} ${lead.slice(0, 4)}`;
     back.style.visibility = sel !== today || lead !== today ? '' : 'hidden';
   };
@@ -155,10 +155,9 @@ export async function dayAgenda(getData, { readOnly = false } = {}) {
     growing = false;
     renderNav();
   };
-  let idle;
+  let idle, width = 0;
   strip.addEventListener('scroll', () => { renderNav(); clearTimeout(idle); idle = setTimeout(grow, 160); }, { passive: true });
   // Ao entrar na tela (ou girar o celular), encosta o primeiro dia visível na borda.
-  let width = 0;
   new ResizeObserver(() => { if (strip.clientWidth && strip.clientWidth !== width) { width = strip.clientWidth; align(lead); renderNav(); } }).observe(strip);
 
   // Passar o dedo sobre as tarefas troca de dia.

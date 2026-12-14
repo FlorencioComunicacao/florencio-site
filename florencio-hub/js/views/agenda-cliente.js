@@ -248,7 +248,7 @@ export default async function agendaCliente(main, { id }) {
     const done = data.tasks.filter((t) => t.status === 'feita').sort((a, b) => (b.done_at || '').localeCompare(a.done_at || ''));
     return [
       h('div.ac-tools.no-print',
-        h('button.btn.btn-primary.btn-sm', { type: 'button', onclick: async () => { await copyText(text); toast('Resumo copiado. Cole no WhatsApp ou e-mail.'); } }, icon('copy', 16), 'Copiar resumo'),
+        h('button.btn.btn-primary.btn-sm', { type: 'button', onclick: () => copyText(text, 'Resumo copiado. Cole no WhatsApp ou e-mail.') }, icon('copy', 16), 'Copiar resumo'),
         h('button.btn.btn-light.btn-sm', { type: 'button', onclick: csv }, icon('download', 16), 'Baixar planilha (CSV)'),
         h('button.btn.btn-light.btn-sm', { type: 'button', onclick: () => window.print() }, icon('file', 16), 'Imprimir ou salvar PDF')),
       h('div.card', h('h3', 'Resumo'), h('pre.ac-summary', text)),

@@ -245,7 +245,7 @@ export default async function calendario(main) {
     }
     const c = e.c;
     return h('a.item', { href: href(`conteudo/${c.id}`) },
-      h('span.thumb', { style: { background: c.profile_color || 'var(--mint-soft)', color: '#fff', fontSize: '.72rem', fontWeight: 600 } }, e.kind === 'publicacao' ? (e.time || '—') : icon(e.kind === 'producao' ? 'producao' : 'check', 18)),
+      h('span.thumb', { style: c.profile_color ? { background: c.profile_color, color: '#fff' } : null }, e.kind === 'publicacao' ? (e.time || '—') : icon(e.kind === 'producao' ? 'producao' : 'check', 18)),
       h('span', { style: { minWidth: 0 } },
         h('div.t', c.title),
         h('div.meta', h('span', c.client_name), profileTag(c.profile_name, c.profile_color), h('span', FORMAT[c.format])),

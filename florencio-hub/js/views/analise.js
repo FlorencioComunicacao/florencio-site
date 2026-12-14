@@ -34,7 +34,7 @@ function analysisView(clientId, a, reload) {
         h('div.ac-chips', { style: { marginTop: '.6rem' } },
           chip('Alcance', w.profile_reach, wp.profile_reach), chip('Views dos posts', w.views, wp.views), chip('Posts', w.posts, wp.posts),
           chip('Engajamento', w.engagement, wp.engagement, true), chip('Novos seguidores', w.new_followers, wp.new_followers), chip('Visitas ao perfil', w.profile_views, wp.profile_views))),
-      h('button.btn.btn-light.btn-sm', { type: 'button', onclick: async () => { await copyText(asText(a)); toast('Análise copiada.'); } }, icon('copy', 16), 'Copiar análise')),
+      h('button.btn.btn-light.btn-sm', { type: 'button', onclick: () => copyText(asText(a), 'Análise copiada.') }, icon('copy', 16), 'Copiar análise')),
     h('div.card', { style: { marginTop: '.9rem' } }, h('h3', 'Resumo da semana'), h('p.ai-text', r.resumo),
       r.posicionamento ? [h('h3', { style: { marginTop: '1rem' } }, 'Posicionamento do perfil'), h('p.ai-text', r.posicionamento)] : null),
     h('div.ai-grid',

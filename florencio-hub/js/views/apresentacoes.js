@@ -130,7 +130,7 @@ export async function detail(main, { id }) {
     const active = d.links.filter((l) => !l.revoked_at);
     const old = d.links.length - active.length;
     const create = async (e) => busy(e.currentTarget, async () => {
-      try { const r = await api(`/presentations/${id}/links`, { method: 'POST', body: {} }); await copyText(r.url).catch(() => {}); toast('Link criado e copiado.'); await reload(); } catch (x) { toast(x.message, 'erro'); }
+      try { const r = await api(`/presentations/${id}/links`, { method: 'POST', body: {} }); await reload(); await copyText(r.url, 'Link criado e copiado.'); } catch (x) { toast(x.message, 'erro'); }
     });
     return h('div.card',
       h('h3', 'Link privado', admin && !p.archived && active.length ? h('button.btn.btn-light.btn-sm', { type: 'button', onclick: create }, icon('plus', 16), 'Outro link') : null),
@@ -139,7 +139,7 @@ export async function detail(main, { id }) {
         admin ? h('button.btn.btn-primary', { type: 'button', onclick: create }, icon('link', 18), 'Criar link') : null] : null,
       active.map((l) => h('div.pres-link',
         h('div.linkbox', h('input', { type: 'text', readOnly: true, value: l.url, 'aria-label': 'Link da apresentação', onclick: (e) => e.target.select() }),
-          h('button.btn.btn-primary.btn-sm', { type: 'button', onclick: async () => { await copyText(l.url); toast('Link copiado.'); } }, icon('copy', 16), 'Copiar')),
+          h('button.btn.btn-primary.btn-sm', { type: 'button', onclick: () => copyText(l.url, 'Link copiado.') }, icon('copy', 16), 'Copiar')),
         h('p.small.muted', `${l.views ? `${l.views} ${l.views === 1 ? 'abertura' : 'aberturas'}, a última ${fmtStamp(l.last_viewed_at)}` : 'Ainda não aberto'} · criado ${fmtStamp(l.created_at)}`),
         h('div.tools',
           h('a.btn.btn-ghost.btn-sm', { href: l.url, target: '_blank', rel: 'noopener' }, 'Abrir como cliente'),

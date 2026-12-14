@@ -54,7 +54,8 @@ const ICONS = {
   clientes: 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 11a3 3 0 100-6M22 21c0-3-2-5-5-5.5',
   entregas: 'M4 20V10M10 20V4M16 20v-8M22 20H2',
   usuarios: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6',
-  mais: 'M5 12h.01M12 12h.01M19 12h.01',
+  mais: 'M4 12a1 1 0 102 0 1 1 0 10-2 0M11 12a1 1 0 102 0 1 1 0 10-2 0M18 12a1 1 0 102 0 1 1 0 10-2 0',
+  marketing: 'M12 3l1.9 5.6a2 2 0 001.3 1.3L21 12l-5.800 2.100a2 2 0 00-1.300 1.300L12 21l-1.900-5.600a2 2 0 00-1.300-1.300L3 12l5.800-2.100a2 2 0 001.300-1.300z',
   plus: 'M12 5v14M5 12h14',
   check: 'M5 12l5 5L20 7',
   x: 'M6 6l12 12M18 6L6 18',
@@ -187,24 +188,30 @@ export function toast(msg, kind = 'ok') {
   setTimeout(() => t.remove(), kind === 'erro' ? 6500 : 4000);
 }
 
+const touch = () => matchMedia('(pointer: coarse)').matches;
+// Fecha as janelas abertas (usado ao voltar de tela com o gesto do iPhone).
+export const closeModals = () => document.querySelectorAll('.overlay').forEach((w) => w.dispatchEvent(new Event('fecharjanela')));
+
 export function modal(title, content, { wide = false, size = '', sticky = false, onClose } = {}) {
   const prev = document.activeElement;
   const close = () => {
     wrap.remove();
     document.removeEventListener('keydown', onKey);
     if (!document.querySelector('.overlay')) document.body.classList.remove('has-modal');
-    prev?.focus?.();
+    if (!touch()) prev?.focus?.();
     onClose?.();
   };
   const onKey = (e) => { if (e.key === 'Escape' && !sticky && wrap === [...document.querySelectorAll('.overlay')].pop()) close(); };
-  const box = h(`div.modal${wide ? '.modal-wide' : ''}${size ? '.modal-' + size : ''}`, { role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+  const box = h(`div.modal${wide ? '.modal-wide' : ''}${size ? '.modal-' + size : ''}`, { role: 'dialog', 'aria-modal': 'true', 'aria-label': title, tabIndex: -1 },
     h('div.modal-head', h('h2', title), h('button.icon-btn', { type: 'button', 'aria-label': 'Fechar', onclick: close }, icon('x'))),
     h('div.modal-body', typeof content === 'function' ? content(close) : content));
-  const wrap = h('div.overlay', { onclick: (e) => { if (e.target === wrap && !sticky) close(); } }, box);
+  const wrap = h('div.overlay', { onfecharjanela: close, onclick: (e) => { if (e.target === wrap && !sticky) close(); } }, box);
   document.body.append(wrap);
   document.body.classList.add('has-modal');
   document.addEventListener('keydown', onKey);
-  setTimeout(() => box.querySelector('input,textarea,select,button.btn')?.focus(), 30);
+  // No toque, focar um campo sozinho faria o iPhone abrir o teclado por cima da janela.
+  if (touch()) box.focus({ preventScroll: true });
+  else setTimeout(() => box.querySelector('input,textarea,select,button.btn')?.focus(), 30);
   return close;
 }
 
@@ -248,14 +255,23 @@ export async function busy(btn, fn) {
   try { return await fn(); } finally { btn.disabled = false; btn.classList.remove('is-busy'); btn.innerHTML = label; }
 }
 
-export async function copyText(text) {
+// Copia um texto. O iPhone só deixa copiar logo depois do toque: se não der (ex.: após criar um link), mostra o texto para copiar.
+export async function copyText(text, msg = 'Copiado.') {
+  let ok = true;
   try {
     await navigator.clipboard.writeText(text);
   } catch {
-    const ta = h('textarea', { style: { position: 'fixed', opacity: 0 } }, text);
-    document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove();
+    const ta = h('textarea', { readOnly: true, style: { position: 'fixed', top: 0, opacity: 0 } }, text);
+    document.body.append(ta); ta.select();
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    ta.remove();
   }
-  toast('Copiado.');
+  if (ok) { toast(msg); return; }
+  modal('Copiar', (close) => h('div',
+    h('textarea', { readOnly: true, 'aria-label': 'Texto para copiar', onclick: (e) => e.target.select() }, text),
+    h('div.actions', h('button.btn.btn-primary', { type: 'button', onclick: async () => {
+      try { await navigator.clipboard.writeText(text); close(); toast(msg); } catch { toast('Toque e segure no texto para copiar.', 'erro'); }
+    } }, icon('copy', 18), 'Copiar'))));
 }
 
 export const empty = (text, action) => h('div.empty', flower(36), h('p', text), action || null);

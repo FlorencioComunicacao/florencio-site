@@ -37,14 +37,16 @@ function slideContent(m, cover) {
       img.addEventListener('error', () => img.replaceWith(fallback(m, 'Esta imagem está em HEIC e não abre neste navegador.')));
       return img;
     }
-    return h('img', { src: mediaUrl(m.id), alt: m.filename, loading: 'lazy' });
+    const img = h('img', { src: mediaUrl(m.id), alt: m.filename, loading: 'lazy' });
+    img.addEventListener('error', () => img.replaceWith(fallback(m, 'Não foi possível mostrar esta imagem.')));
+    return img;
   }
   if (m.kind === 'video') {
     const src = m.preview ? m.preview : m;
     const video = h('video', {
       controls: true, playsinline: true, preload: 'metadata',
       poster: cover ? mediaUrl(cover.id) : null,
-    }, h('source', { src: mediaUrl(src.id), type: src.mime === 'video/quicktime' ? 'video/mp4' : src.mime }));
+    }, h('source', { src: mediaUrl(src.id) + (cover ? '' : '#t=0.1'), type: src.mime === 'video/quicktime' ? 'video/mp4' : src.mime }));
     // Alguns navegadores (Android/Windows) não reproduzem HEVC/MOV: mostra alternativa.
     const fail = () => video.replaceWith(fallback(m, 'Este vídeo não pode ser reproduzido neste navegador.'));
     video.querySelector('source').addEventListener('error', fail);

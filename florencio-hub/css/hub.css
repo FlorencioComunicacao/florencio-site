@@ -1086,3 +1086,94 @@ button.imp-stat { cursor: pointer; }
 .pres-link p { margin: .5rem 0; }
 .pres-link .tools, .rowlist span.tools { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
 @media (max-width: 899px) { .pres-frame { height: 74dvh; } }
+
+/* ---------- iPhone e iPad ---------- */
+.item .thumb { font-size: .74rem; font-weight: 600; letter-spacing: -.01em; }
+.ac-card .badge { white-space: normal; }
+select { text-overflow: ellipsis; }
+.grid-3 { grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); }
+.side-user { flex-wrap: wrap; row-gap: .2rem; }
+.side-user .who { flex: 1 1 calc(100% - 44px); }
+.side-user .icon-btn:first-of-type { margin-left: 36px; }
+.brand small { font-size: .69rem; }
+body, .boot, .shell, .auth { min-height: 100dvh; }
+button, a, summary, label, select { touch-action: manipulation; }
+button, .tabbar, .seg, .ad-strip { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.modal { overscroll-behavior: contain; outline: none; }
+.overlay { padding-bottom: max(1rem, var(--kb, 0px)); }
+.modal { max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 2rem - var(--kb, 0px)); }
+.modal-full { height: calc(100dvh - 2rem - var(--kb, 0px)); }
+@media (max-width: 600px) {
+  .overlay { padding-bottom: var(--kb, 0px); }
+  .modal { max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 12px - var(--kb, 0px)); }
+}
+/* datas e horas: o iOS centraliza e encolhe o campo vazio */
+input[type=date], input[type=time], input[type=datetime-local], input[type=month] { min-width: 0; max-width: 100%; text-align: left; }
+input::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 1.4em; }
+
+/* aparelho deitado: nada atrás do recorte da câmera */
+@media (max-width: 899px) {
+  .main { padding-left: max(1rem, env(safe-area-inset-left)); padding-right: max(1rem, env(safe-area-inset-right)); }
+  .topbar, .client-top { padding-left: max(1rem, env(safe-area-inset-left)); padding-right: max(1rem, env(safe-area-inset-right)); }
+  .tabbar { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+  .fab { right: max(1rem, env(safe-area-inset-right)); }
+}
+.decision-bar { padding-left: max(1rem, env(safe-area-inset-left)); padding-right: max(1rem, env(safe-area-inset-right)); }
+.sidebar { padding-top: calc(1.4rem + env(safe-area-inset-top, 0px)); padding-bottom: calc(1.4rem + var(--safe-b)); overflow-y: auto; }
+@media (min-width: 900px) { .main { padding-top: calc(2rem + env(safe-area-inset-top, 0px)); } }
+
+/* iPad em pé (e metade da tela): aproveita a largura */
+@media (min-width: 600px) and (max-width: 899px) {
+  .main { padding-inline: 1.5rem; }
+  .grid-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .cf-sel { flex: 1 1 calc(50% - .5rem); }
+  .cf-agenda { margin-left: auto; }
+  .cf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .summary { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-inline: 0; padding-inline: 0; }
+  .tabbar { padding-inline: 12%; }
+  .tabbar a, .tabbar button { font-size: .76rem; }
+}
+@media (min-width: 740px) and (max-width: 899px) { .two-col { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+
+/* toque: alvos de pelo menos 40-44px e campos sem zoom, em qualquer tamanho de tela (inclui iPad deitado) */
+@media (pointer: coarse), (max-width: 899px) {
+  input:not([type=checkbox]):not([type=radio]):not(.title-input), select, textarea { font-size: 16px !important; }
+  .btn-sm, .seg button, .ftoggle, .numbtn, .status-tabs button { min-height: 40px; }
+  .filters select, .filters input, .cf-sel select, .imp-map select, .imp-row select { min-height: 44px; }
+  .icon-btn, .imp-row .icon-btn { width: 42px; height: 42px; }
+  .chip-check span { padding: .6rem .95rem; }
+  .fchip { min-height: 36px; }
+  .link-btn { min-height: 40px; }
+  .back { min-height: 40px; margin: -.5rem 0 .2rem; padding-right: .8rem; }
+  .topbar .brand, .client-top .brand { min-height: 42px; }
+  .nav a { min-height: 44px; }
+  .rowlist a.r-main, .rowlist .r-main:only-child { padding-block: .3rem; }
+  details > summary { min-height: 40px; align-content: center; }
+  details.card > summary, details.card summary { align-items: center; }
+  .mac-chip { min-height: 40px; align-items: center; }
+  .card a.small, .table-wrap td a, a.small { display: inline-block; padding-block: .6rem; }
+  .mac-add { min-width: 40px; min-height: 40px; opacity: .8; }
+  .week .col .add, .day .add { opacity: .8; }
+  .prop-table td a { display: inline-block; padding-block: .45rem; }
+  .taskcheck, .ag-check { position: relative; }
+  .taskcheck::after { content: ''; position: absolute; inset: -10px; }
+  .ag-check::after { content: ''; position: absolute; inset: -6px; }
+}
+/* no toque, o efeito de "passar o mouse" ficaria preso no botão */
+@media (hover: none) {
+  .btn:not(:disabled):hover { transform: none; }
+  .btn:not(:disabled):active { transform: translateY(1px) scale(.98); }
+  .feed-cell:hover img, .video-link:hover .vl-play { transform: none; }
+  .taskcheck:hover { border-color: var(--line-2); color: transparent; }
+}
+
+/* iPhone: cabeçalhos mais enxutos */
+@media (max-width: 599px) {
+  .decision-bar .in { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+  .decision-bar .btn { font-size: .94rem; padding-inline: .4rem; gap: .35rem; }
+  .cal-toolbar .period { min-width: 0; flex: 1 1 auto; white-space: nowrap; }
+  .cal-toolbar .seg, .ac-period .seg { width: 100%; }
+  .cal-toolbar .seg button, .ac-period .seg button { flex: 1 1 auto; padding-inline: .5rem; white-space: nowrap; }
+  .page-head .tools .btn { flex: 1 1 auto; padding-inline: .8rem; font-size: .88rem; }
+  .item .side { margin-top: .2rem; }
+}

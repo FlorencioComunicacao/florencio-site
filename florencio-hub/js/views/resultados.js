@@ -175,8 +175,7 @@ async function connectBox(clientId, onDone, reconnect = false) {
     try {
       const r = await api(`/clients/${clientId}/instagram/connect`, { method: 'POST' });
       if (open) { location.href = r.url; return; }
-      await copyText(r.url);
-      toast(`Link copiado. Vale por ${r.expires_days} dias: mande para o cliente autorizar.`);
+      await copyText(r.url, `Link copiado. Vale por ${r.expires_days} dias: mande para o cliente autorizar.`);
     } catch (x) { toast(x.message, 'erro'); }
   });
   return h('div.card.rs-setup',

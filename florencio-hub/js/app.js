@@ -1,6 +1,6 @@
 // Florêncio Hub — rotas, estrutura da tela e telas de acesso.
 import { api, setUnauthorizedHandler } from './api.js';
-import { h, clear, icon, flower, href, BASE, field, toast, formData, busy, modal, loading, firstName, todaySP } from './ui.js';
+import { h, clear, icon, flower, href, BASE, field, toast, formData, busy, modal, loading, firstName, todaySP, closeModals } from './ui.js';
 import { state, setNavigate, go, isAdmin } from './state.js';
 
 const views = {
@@ -58,12 +58,29 @@ function relPath() {
 
 export function navigate(url, { replace = false } = {}) {
   if (url === location.pathname + location.search) return render();
+  if (!replace) history.replaceState({ y: scrollY }, '');
   history[replace ? 'replaceState' : 'pushState'](null, '', url);
   render();
 }
 setNavigate(navigate);
 
-window.addEventListener('popstate', render);
+// Voltar (botão ou gesto): fecha janelas abertas e devolve a pessoa ao ponto em que estava na lista.
+history.scrollRestoration = 'manual';
+window.addEventListener('popstate', async (e) => {
+  closeModals();
+  const y = e.state?.y || 0;
+  await render();
+  if (y) requestAnimationFrame(() => window.scrollTo(0, y));
+});
+// Teclado aberto no iPhone/iPad: as janelas sobem e cabem no espaço que sobrou.
+if (window.visualViewport) {
+  const fit = () => {
+    const kb = Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop);
+    document.documentElement.style.setProperty('--kb', `${visualViewport.scale > 1.01 || kb < 80 ? 0 : Math.round(kb)}px`);
+  };
+  visualViewport.addEventListener('resize', fit);
+  visualViewport.addEventListener('scroll', fit);
+}
 document.addEventListener('click', (e) => {
   const a = e.target.closest('a[href]');
   if (e.defaultPrevented || !a || a.target || a.hasAttribute('download') || a.getAttribute('href').startsWith('#') || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;

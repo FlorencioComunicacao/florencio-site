@@ -39,7 +39,22 @@ export const mediaUrl = (id, download = false) => `${BASE}/api/media/${id}/${dow
 const uploads = new Set();
 const listeners = new Set();
 export const onUploadsChange = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
-const notify = () => { for (const fn of listeners) fn([...uploads]); renderDock(); };
+const notify = () => { for (const fn of listeners) fn([...uploads]); renderDock(); keepAwake(); };
+
+// Enquanto envia, a tela não apaga; e o que o iPhone cortar em segundo plano continua sozinho quando a pessoa volta.
+let lock = null;
+async function keepAwake() {
+  const sending = [...uploads].some((u) => u.state === 'enviando');
+  if (!sending) { if (lock && lock !== 'pedindo') { lock.release().catch(() => {}); lock = null; } return; }
+  if (lock || document.hidden || !navigator.wakeLock) return;
+  lock = 'pedindo';
+  try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } catch { lock = null; }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  keepAwake();
+  for (const u of uploads) if (u.state === 'erro' && !u.fatal && u.cut) u.retry();
+});
 
 window.addEventListener('beforeunload', (e) => {
   if ([...uploads].some((u) => u.state === 'enviando')) { e.preventDefault(); e.returnValue = ''; }
@@ -104,6 +119,7 @@ export class Upload {
       if (this.state === 'cancelado') return;
       this.state = 'erro';
       this.error = e.message || 'Falha no envio.';
+      this.cut = !e.status; // caiu a conexão (não foi recusa do servidor)
       if (e.status === 413 || e.status === 400 || e.status === 403) { this.fatal = true; }
       notify();
     }
