@@ -1624,9 +1624,10 @@ svg.servico-card__art {
 }
 
 /* ==========================================
-   WHATSAPP
+   WHATSAPP E INSTAGRAM (botões flutuantes)
 ========================================== */
-.whatsapp-float {
+.whatsapp-float,
+.instagram-float {
     position: fixed;
     right: 1.5rem;
     bottom: 1.5rem;
@@ -1642,17 +1643,26 @@ svg.servico-card__art {
     transition: transform .4s var(--ease), opacity .4s var(--ease), visibility .4s;
 }
 
-.whatsapp-float.is-hidden {
+/* Fica logo acima do WhatsApp: 56px do botão + .8rem de respiro */
+.instagram-float {
+    bottom: calc(1.5rem + 56px + .8rem);
+    background: radial-gradient(circle at 30% 107%, #FDF497 0%, #FDF497 5%, #FD5949 45%, #D6249F 60%, #285AEB 90%);
+}
+
+.whatsapp-float.is-hidden,
+.instagram-float.is-hidden {
     opacity: 0;
     visibility: hidden;
     transform: scale(.6);
 }
 
-.whatsapp-float svg {
+.whatsapp-float svg,
+.instagram-float svg {
     width: 28px;
 }
 
-.whatsapp-float:hover {
+.whatsapp-float:hover,
+.instagram-float:hover {
     transform: scale(1.08);
 }
 

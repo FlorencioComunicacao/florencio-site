@@ -445,11 +445,11 @@
         });
         atualizar(false);
 
-        // Esconde o botão flutuante do WhatsApp enquanto a prévia está na tela
-        const flutuante = $('.whatsapp-float');
+        // Esconde os botões flutuantes enquanto a prévia do WhatsApp está na tela
+        const flutuantes = document.querySelectorAll('.whatsapp-float, .instagram-float');
         const phone = $('.phone');
-        if (flutuante && phone) {
-            new IntersectionObserver(([e]) => flutuante.classList.toggle('is-hidden', e.isIntersecting))
+        if (flutuantes.length && phone) {
+            new IntersectionObserver(([e]) => flutuantes.forEach(b => b.classList.toggle('is-hidden', e.isIntersecting)))
                 .observe(phone);
         }
     }
