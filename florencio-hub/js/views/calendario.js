@@ -1,6 +1,6 @@
 // Calendário: mês, semana e agenda em lista (celular).
 import { api } from '../api.js';
-import { h, clear, icon, href, select, todaySP, addDays, weekdayOf, monthName, WD_LONG, isMobile, statusBadge, profileTag, FORMAT, STATUS } from '../ui.js';
+import { h, clear, icon, href, select, todaySP, addDays, weekdayOf, monthName, WD_LONG, isMobile, onNewDay, statusBadge, profileTag, FORMAT, STATUS } from '../ui.js';
 import { state, loadBoot, remember } from '../state.js';
 import { qs, newButton, fab, openNewContent } from './common.js';
 import { taskEditor, sideLabel } from './tarefas.js';
@@ -25,21 +25,33 @@ export default async function calendario(main) {
   const kinds = { data: true, publicacao: true, producao: true, aprovacao: true, tarefa: true, tarefa_cliente: true, ...saved.k };
   let mode = saved.mode && !isMobile() ? saved.mode : (isMobile() ? 'lista' : 'mes');
   let anchor = todaySP();
+  let past = false; // dias passados: ocultos sempre que o calendário abre; aparecem em "Mais filtros"
 
   const toolbar = h('div.cal-toolbar');
   const filtersBox = h('div.cal-filters');
   let panelOpen = false;
   const body = h('div');
 
+  // Com o passado oculto, o período atual começa hoje e segue para a frente.
+  const current = () => !past && (mode === 'semana' ? anchor <= todaySP() : anchor.slice(0, 7) <= todaySP().slice(0, 7));
+  const later = (a, b) => (a > b ? a : b);
+
   const range = () => {
+    const today = todaySP();
+    if (mode === 'semana' && !past) { const start = later(anchor, today); return { from: start, to: addDays(start, 6) }; }
     if (mode === 'semana') {
       const start = addDays(anchor, -weekdayOf(anchor));
       return { from: start, to: addDays(start, 6) };
     }
+    if (current()) anchor = today;
     const first = anchor.slice(0, 8) + '01';
     const [y, m] = anchor.split('-').map(Number);
     const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
-    if (mode === 'lista') return { from: first, to: last };
+    if (mode === 'lista') return current() ? { from: today, to: later(last, addDays(today, 13)) } : { from: first, to: last };
+    if (current()) { // da semana atual em diante; no fim do mês, avança para o seguinte
+      const start = addDays(today, -weekdayOf(today));
+      return { from: start, to: later(addDays(last, 6 - weekdayOf(last)), addDays(start, 27)) };
+    }
     return { from: addDays(first, -weekdayOf(first)), to: addDays(last, 6 - weekdayOf(last)) };
   };
 
@@ -48,7 +60,8 @@ export default async function calendario(main) {
   const load = async () => {
     save();
     renderToolbar();
-    const { from, to } = range();
+    const { from: start, to } = range();
+    const from = past ? start : later(start, todaySP()); // o que passou nem é buscado
     const [data, tdata] = await Promise.all([
       api('/contents' + qs({ ...values, de: from, ate: to })),
       kinds.tarefa || kinds.tarefa_cliente ? api('/tasks' + qs({ cliente: values.cliente, responsavel: values.responsavel, de: from, ate: to })) : { tasks: [] },
@@ -68,7 +81,7 @@ export default async function calendario(main) {
     events.sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || (a.time || '99').localeCompare(b.time || '99'));
     const byDay = {};
     for (const e of events) (byDay[e.date] ||= []).push(e);
-    if (mode === 'mes') renderMonth(from, to, byDay);
+    if (mode === 'mes') renderMonth(start, to, byDay);
     else if (mode === 'semana') renderWeek(from, byDay);
     else renderList(from, to, byDay);
   };
@@ -76,17 +89,19 @@ export default async function calendario(main) {
   const renderToolbar = () => {
     const [y, m] = anchor.split('-').map(Number);
     const { from, to } = range();
-    const label = mode === 'semana'
-      ? `${Number(from.slice(8))}/${from.slice(5, 7)} – ${Number(to.slice(8))}/${to.slice(5, 7)}`
-      : `${monthName(m)} ${y}`;
+    const dm = (d) => `${Number(d.slice(8))}/${d.slice(5, 7)}`;
+    const now = current();
+    const label = mode === 'semana' ? `${dm(from)} – ${dm(to)}`
+      : mode === 'lista' && now ? `Hoje – ${dm(to)}`
+        : `${monthName(m)} ${y}`;
     const step = (dir) => {
-      if (mode === 'semana') anchor = addDays(anchor, 7 * dir);
+      if (mode === 'semana') anchor = addDays(past ? anchor : from, 7 * dir);
       else { const d = new Date(Date.UTC(y, m - 1 + dir, 1)); anchor = d.toISOString().slice(0, 10); }
       load();
     };
     const segBtn = (id, text) => h(`button${mode === id ? '.on' : ''}`, { type: 'button', 'aria-pressed': String(mode === id), onclick: () => { mode = id; load(); } }, text);
     clear(toolbar,
-      h('button.icon-btn', { type: 'button', 'aria-label': 'Anterior', onclick: () => step(-1) }, icon('left')),
+      h('button.icon-btn', { type: 'button', 'aria-label': 'Anterior', disabled: now, title: now ? 'Para ver dias passados, use Mais filtros' : null, onclick: () => step(-1) }, icon('left')),
       h('button.icon-btn', { type: 'button', 'aria-label': 'Próximo', onclick: () => step(1) }, icon('right')),
       h('span.period', label),
       h('button.btn.btn-ghost.btn-sm', { type: 'button', onclick: () => { anchor = todaySP(); load(); } }, 'Hoje'),
@@ -113,11 +128,13 @@ export default async function calendario(main) {
     return el;
   };
   const optLabel = (k) => optsFor[k]().find((o) => o.value === values[k])?.label || '';
-  const extraCount = () => ['perfil', 'formato', 'status'].filter((k) => values[k]).length + Object.values(kinds).filter((v) => !v).length;
+  const extraCount = () => ['perfil', 'formato', 'status'].filter((k) => values[k]).length + Object.values(kinds).filter((v) => !v).length + (past ? 1 : 0);
+  const setPast = (on) => { past = on; anchor = todaySP(); load(); };
 
   const renderFilters = () => {
     const n = extraCount();
     const chips = [
+      past ? h('button.fchip', { type: 'button', title: 'Ocultar de novo', onclick: () => setPast(false) }, 'Com dias passados', h('span', { 'aria-hidden': 'true' }, '×')) : null,
       ...['perfil', 'formato', 'status'].filter((k) => values[k]).map((k) => h('button.fchip', { type: 'button', onclick: () => setF(k, '') }, `${LBL[k]}: ${optLabel(k)}`, h('span', { 'aria-hidden': 'true' }, '×'))),
       ...Object.entries(KINDS).filter(([k]) => !kinds[k]).map(([k, v]) => h('button.fchip', { type: 'button', title: 'Mostrar de novo', onclick: () => { kinds[k] = true; load(); } }, `Sem ${v.label.toLowerCase()}`, h('span', { 'aria-hidden': 'true' }, '×'))),
     ];
@@ -131,17 +148,19 @@ export default async function calendario(main) {
         h(`button.btn.btn-light.btn-sm.cf-more${panelOpen ? '.open' : ''}`, { type: 'button', 'aria-expanded': String(panelOpen), onclick: () => { panelOpen = !panelOpen; renderFilters(); } },
           icon('filter', 16), 'Mais filtros', n ? h('span.cf-count', String(n)) : null),
         anyActive ? h('button.link-btn.small', { type: 'button', onclick: () => {
-          Object.keys(values).forEach((k) => { values[k] = ''; }); Object.keys(kinds).forEach((k) => { kinds[k] = true; }); load();
+          Object.keys(values).forEach((k) => { values[k] = ''; }); Object.keys(kinds).forEach((k) => { kinds[k] = true; }); setPast(false);
         } }, 'Limpar') : null,
         values.cliente ? h('a.btn.btn-ghost.btn-sm.cf-agenda', { href: href(`clientes/${values.cliente}/agenda`) }, 'Agenda e relatório do cliente') : null),
       panelOpen ? h('div.cf-panel',
+        h('div.cf-group', h('span.cf-title', 'Dias passados'),
+          h('div.cf-toggles', h(`button.ftoggle${past ? '.on' : ''}`, { type: 'button', 'aria-pressed': String(past), onclick: () => setPast(!past) }, icon(past ? 'check' : 'clock', 14), 'Mostrar dias passados'))),
         h('div.cf-group', h('span.cf-title', 'Mostrar no calendário'),
           h('div.cf-toggles', toggle('data', 'Datas comemorativas'), toggle('publicacao', 'Publicações'), toggle('producao', 'Prazos de produção'), toggle('aprovacao', 'Prazos de aprovação'), toggle('tarefa', 'Tarefas da Florêncio'), toggle('tarefa_cliente', 'Tarefas do cliente'))),
         h('div.cf-group.cf-grid',
           h('label.field', h('span.field-label', 'Perfil'), sel('perfil')),
           h('label.field', h('span.field-label', 'Formato'), sel('formato')),
           h('label.field', h('span.field-label', 'Etapa'), sel('status')))) : null,
-      !panelOpen && chips.length ? h('div.cf-chips', chips) : null);
+      !panelOpen && chips.some(Boolean) ? h('div.cf-chips', chips) : null);
   };
 
   const taskEv = (e, { long = false } = {}) => {
@@ -171,11 +190,14 @@ export default async function calendario(main) {
   const renderMonth = (from, to, byDay) => {
     const today = todaySP();
     const month = anchor.slice(0, 7);
+    const now = current();
     const cells = [];
     for (let d = from; d <= to; d = addDays(d, 1)) {
       const list = byDay[d] || [];
-      cells.push(h(`div.day${d.slice(0, 7) !== month ? '.out' : ''}${d === today ? '.is-today' : ''}`,
-        h('div.n', h('span', Number(d.slice(8))), addBtn(d)),
+      const gone = !past && d < today;
+      const num = d.slice(8) === '01' && d.slice(0, 7) !== month ? `1/${d.slice(5, 7)}` : Number(d.slice(8));
+      cells.push(h(`div.day${gone || (d.slice(0, 7) !== month && !now) ? '.out' : ''}${d === today ? '.is-today' : ''}`,
+        h('div.n', h('span', num), gone ? null : addBtn(d)),
         list.slice(0, 4).map((e) => ev(e)),
         list.length > 4 ? h('button.link-btn.small', { type: 'button', onclick: () => { anchor = d; mode = 'semana'; load(); } }, `+${list.length - 4} mais`) : null));
     }
@@ -188,7 +210,7 @@ export default async function calendario(main) {
     for (let i = 0; i < 7; i++) {
       const d = addDays(from, i);
       cols.push(h(`div.col${d === today ? '.is-today' : ''}`,
-        h('h4', h('span', `${DOW[i]} ${Number(d.slice(8))}`), ' ', addBtn(d)),
+        h('h4', h('span', `${d === today ? 'hoje, ' : ''}${DOW[weekdayOf(d)]} ${Number(d.slice(8))}`), ' ', addBtn(d)),
         (byDay[d] || []).map((e) => ev(e, { long: true }))));
     }
     clear(body, h('div.week', cols));
@@ -206,7 +228,7 @@ export default async function calendario(main) {
       out.push(head, h('div.items', list.length ? list.map((e) => listRow(e)) : h('div.empty-line', 'Nada neste dia.')));
     }
     clear(body, out.length ? h('div.agenda', out) : h('div.empty', 'Nada neste mês com os filtros escolhidos.'));
-    if (todayEl && mode === 'lista') setTimeout(() => todayEl.scrollIntoView({ block: 'start' }), 50);
+    if (todayEl && past && mode === 'lista') setTimeout(() => todayEl.scrollIntoView({ block: 'start' }), 50);
   };
 
   const listRow = (e) => {
@@ -242,5 +264,6 @@ export default async function calendario(main) {
     filtersBox,
     body,
     fab(() => ({ client_id: values.cliente })));
+  onNewDay(body, () => { anchor = todaySP(); load(); });
   await load();
 }

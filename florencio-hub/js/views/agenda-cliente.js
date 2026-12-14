@@ -1,7 +1,7 @@
 // Agenda do cliente para a equipe: visão geral editável (posts, tarefas da Florêncio e do cliente),
 // "como o cliente vê" e relatório com estatísticas do período.
 import { api } from '../api.js';
-import { h, clear, icon, href, toast, todaySP, addDays, weekdayOf, FORMAT, STATUS, PILLAR, FUNNEL, statusBadge, copyText } from '../ui.js';
+import { h, clear, icon, href, toast, todaySP, addDays, weekdayOf, onNewDay, FORMAT, STATUS, PILLAR, FUNNEL, statusBadge, copyText } from '../ui.js';
 import { teamFeed } from './feed.js';
 import { resultsPanel } from './resultados.js';
 import { aiPanel } from './analise.js';
@@ -16,13 +16,15 @@ const monday = (d) => addDays(d, -((weekdayOf(d) + 6) % 7));
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 const DONE_POST = ['publicado', 'programado'];
 
+// O período guarda a semana (ou o mês) inteira, para o relatório e as atrasadas, e vai sempre além de hoje.
 function periodFor(preset, base) {
-  if (preset === 'semana') { const s = monday(base); return [s, addDays(s, 6)]; }
+  if (preset === 'semana') return [monday(base), addDays(base, 6)];
   if (preset === 'mes') {
     const [y, m] = base.split('-').map(Number);
-    return [`${base.slice(0, 7)}-01`, new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)];
+    const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10), ahead = addDays(base, 13);
+    return [`${base.slice(0, 7)}-01`, last > ahead ? last : ahead];
   }
-  const s = monday(base); return [s, addDays(s, 13)];
+  return [monday(base), addDays(base, 13)];
 }
 
 function computeStats(tasks, posts, today) {
@@ -49,11 +51,13 @@ function computeStats(tasks, posts, today) {
 export default async function agendaCliente(main, { id }) {
   await loadBoot();
   const { client, routines } = await api(`/clients/${id}`);
-  const today = todaySP();
+  let today = todaySP();
   let preset = '2semanas';
   let [from, to] = periodFor(preset, today);
   let tab = 'geral';
   let hideEmpty = false;
+  let past = false; // dias passados ficam ocultos, a não ser que a pessoa peça ou escolha um período antigo
+  const firstDay = () => (past || to < today || from > today ? from : today);
   let data = { tasks: [], posts: [] };
 
   const statsBox = h('div.ac-stats');
@@ -81,11 +85,14 @@ export default async function agendaCliente(main, { id }) {
   };
 
   const shift = (dir) => {
-    const len = (Date.parse(to) - Date.parse(from)) / 86400e3 + 1;
+    const len = preset === 'semana' ? 7 : preset === '2semanas' ? 14 : (Date.parse(to) - Date.parse(from)) / 86400e3 + 1;
     if (preset === 'mes') {
       const [y, m] = from.split('-').map(Number);
       [from, to] = periodFor('mes', new Date(Date.UTC(y, m - 1 + dir, 1)).toISOString().slice(0, 10));
-    } else { from = addDays(from, len * dir); to = addDays(to, len * dir); }
+    } else {
+      [from, to] = dir > 0 ? [addDays(to, 1), addDays(to, len)] : [addDays(from, -len), addDays(from, -1)];
+      if (preset !== 'custom' && from <= today && to >= today) [from, to] = periodFor(preset, today);
+    }
     load();
   };
 
@@ -96,7 +103,7 @@ export default async function agendaCliente(main, { id }) {
     const apply = () => {
       if (!fromIn.value || !toIn.value || toIn.value < fromIn.value) return toast('Período inválido.', 'erro');
       if ((Date.parse(toIn.value) - Date.parse(fromIn.value)) / 86400e3 > 62) return toast('Escolha até 62 dias.', 'erro');
-      preset = 'custom'; from = fromIn.value; to = toIn.value; load();
+      preset = 'custom'; from = fromIn.value; to = toIn.value; past = from < today; load();
     };
     clear(periodBox,
       h('button.icon-btn', { type: 'button', 'aria-label': 'Período anterior', onclick: () => shift(-1) }, icon('left')),
@@ -151,7 +158,7 @@ export default async function agendaCliente(main, { id }) {
 
   const renderOverview = () => {
     const rows = [];
-    for (let d = from; d <= to; d = addDays(d, 1)) {
+    for (let d = firstDay(); d <= to; d = addDays(d, 1)) {
       const posts = data.posts.filter((p) => p.date === d);
       const flo = data.tasks.filter((t) => t.date === d && t.side !== 'cliente');
       const cli = data.tasks.filter((t) => t.date === d && t.side === 'cliente');
@@ -165,6 +172,7 @@ export default async function agendaCliente(main, { id }) {
     const active = routines.filter((r) => r.active && (!r.end_date || r.end_date >= from));
     return [
       h('div.ac-tools.no-print',
+        from < today && to >= today ? h('label.check', h('input', { type: 'checkbox', checked: past, onchange: (e) => { past = e.target.checked; render(); } }), 'Mostrar dias passados') : null,
         h('label.check', h('input', { type: 'checkbox', checked: hideEmpty, onchange: (e) => { hideEmpty = e.target.checked; render(); } }), 'Ocultar dias vazios'),
         h('span.small.muted', 'Clique num item para editar, concluir ou mudar a data. O + cria um item naquele dia.')),
       h('div.mac',
@@ -186,7 +194,7 @@ export default async function agendaCliente(main, { id }) {
     };
     return h('div.ac-preview',
       h('p.small.muted', 'É assim que o cliente vê a agenda dele no celular. Tarefas internas da Florêncio não aparecem. Aqui é só visualização.'),
-      h('div.phone', h('div.phone-in', daysView(from, to, shaped, null, { skipEmpty: true }))));
+      h('div.phone', h('div.phone-in', daysView(firstDay(), to, shaped, null, { skipEmpty: true }))));
   };
 
   // ----- Relatório -----
@@ -301,5 +309,6 @@ export default async function agendaCliente(main, { id }) {
       h('div.tools.no-print',
         h('a.btn.btn-ghost', { href: href('calendario'), onclick: () => { try { const st = JSON.parse(localStorage.getItem('fh:calendario') || '{}'); st.f = { ...(st.f || {}), cliente: id, perfil: '' }; localStorage.setItem('fh:calendario', JSON.stringify(st)); } catch { /* */ } } }, icon('calendario', 18), 'Calendário'))),
     periodBox, statsBox, tabsBox, body);
+  onNewDay(body, () => { today = todaySP(); if (preset !== 'custom') [from, to] = periodFor(preset, today); load(); });
   await load();
 }

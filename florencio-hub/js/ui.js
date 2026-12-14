@@ -121,6 +121,16 @@ const WD = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 export const WD_LONG = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 export const monthName = (m) => MONTHS[m - 1];
+// Se a tela ficou aberta de um dia para o outro, recarrega ao voltar: os calendários partem sempre de hoje.
+export function onNewDay(el, fn) {
+  let day = todaySP();
+  const check = () => {
+    if (!el.isConnected) { document.removeEventListener('visibilitychange', check); return; }
+    if (document.hidden || todaySP() === day) return;
+    day = todaySP(); fn();
+  };
+  document.addEventListener('visibilitychange', check);
+}
 
 export function fmtDay(d, opts = {}) {
   if (!d) return '';

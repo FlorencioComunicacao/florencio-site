@@ -1,7 +1,7 @@
 // Agenda do cliente: por dia, os posts programados, as tarefas dele (que ele marca como feitas)
 // e o que a Florêncio está fazendo.
 import { api } from '../api.js';
-import { h, clear, icon, href, toast, todaySP, addDays, weekdayOf, WD_LONG, FORMAT } from '../ui.js';
+import { h, clear, icon, href, toast, todaySP, addDays, weekdayOf, onNewDay, WD_LONG, FORMAT } from '../ui.js';
 
 // Como o cliente vê a situação de um post (igual ao servidor).
 export const CLIENT_POST = {
@@ -100,20 +100,25 @@ export async function homeSection() {
   return wrap;
 }
 
-// Página completa, semana a semana.
+// Página completa: sempre de hoje em diante, 7 dias por vez. Os dias passados aparecem só quando a pessoa pede.
 export default async function agenda(main) {
-  const today = todaySP();
-  const monday = (d) => addDays(d, -((weekdayOf(d) + 6) % 7));
-  let start = monday(today);
+  let start = todaySP();
+  let past = false;
   const nav = h('div.ag-nav');
+  const menu = h('div.ag-menu');
   const body = h('div');
   const render = async () => {
+    const today = todaySP();
+    if (!past && start < today) start = today;
+    const atToday = !past && start === today;
     const end = addDays(start, 6);
     clear(nav,
-      h('button.icon-btn', { type: 'button', 'aria-label': 'Semana anterior', onclick: () => { start = addDays(start, -7); render(); } }, icon('left')),
+      h('button.icon-btn', { type: 'button', 'aria-label': '7 dias anteriores', disabled: atToday, onclick: () => { start = addDays(start, -7); render(); } }, icon('left')),
       h('span.period', `${Number(start.slice(8))}/${start.slice(5, 7)} a ${Number(end.slice(8))}/${end.slice(5, 7)}`),
-      h('button.icon-btn', { type: 'button', 'aria-label': 'Próxima semana', onclick: () => { start = addDays(start, 7); render(); } }, icon('right')),
-      start !== monday(today) ? h('button.btn.btn-ghost.btn-sm', { type: 'button', onclick: () => { start = monday(today); render(); } }, 'Hoje') : null);
+      h('button.icon-btn', { type: 'button', 'aria-label': 'Próximos 7 dias', onclick: () => { start = addDays(start, 7); render(); } }, icon('right')),
+      start !== today ? h('button.btn.btn-ghost.btn-sm', { type: 'button', onclick: () => { start = todaySP(); render(); } }, 'Hoje') : null);
+    clear(menu, h(`button.ftoggle${past ? '.on' : ''}`, { type: 'button', 'aria-pressed': String(past), onclick: () => { past = !past; start = past ? addDays(todaySP(), -7) : todaySP(); render(); } },
+      icon(past ? 'check' : 'clock', 14), 'Mostrar dias passados'));
     let data;
     try { data = await load(start, end); } catch (x) { clear(body, h('p.muted', x.message)); return; }
     clear(body, daysView(start, end, data, render));
@@ -121,6 +126,7 @@ export default async function agenda(main) {
   clear(main,
     h('a.back', { href: href('') }, icon('left', 16), 'Início'),
     h('div.appr-head', h('h1', 'Agenda'), h('p.muted', 'Posts programados, suas tarefas e o que a Florêncio está fazendo, dia a dia.')),
-    nav, body);
+    nav, menu, body);
+  onNewDay(body, () => { start = todaySP(); render(); });
   await render();
 }

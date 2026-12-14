@@ -561,6 +561,7 @@ button.item { width: 100%; text-align: left; font: inherit; color: inherit; back
 .ag-tag.warn { background: #FFF1D6; color: #8A5A0B; }
 .ag-nav { display: flex; align-items: center; gap: .4rem; margin: .4rem 0 .2rem; }
 .ag-nav .period { font-weight: 600; flex: 1; text-align: center; text-transform: capitalize; }
+.ag-menu { display: flex; justify-content: center; margin: .3rem 0 .2rem; }
 
 /* ---------- Agenda do cliente (equipe) ---------- */
 .ac-period { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .4rem 0 1rem; }
