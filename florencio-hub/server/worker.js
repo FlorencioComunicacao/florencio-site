@@ -27,6 +27,8 @@ export default {
   async fetch(request, env, exec) {
     const url = new URL(request.url);
     const p = url.pathname;
+    // No ar, só HTTPS (login, propostas e links privados). Endereço local continua em http.
+    if (url.protocol === 'http:' && !/^(localhost$|[\d.]+$|\[)/.test(url.hostname)) { url.protocol = 'https:'; return Response.redirect(url.href, 308); }
 
     if (p === BASE) return Response.redirect(`${url.origin}${BASE}/${url.search}`, 301);
     if (p.startsWith(API + '/')) return handleApi(request, env, url, exec);
