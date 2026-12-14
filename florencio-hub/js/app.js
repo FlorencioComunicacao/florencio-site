@@ -15,6 +15,7 @@ const views = {
   propostas: () => import('./views/propostas.js'),
   cliente: () => import('./views/cliente.js'),
   planos: () => import('./views/planos.js'),
+  apresentacoes: () => import('./views/apresentacoes.js'),
   agenda: () => import('./views/agenda.js'),
   agendacliente: () => import('./views/agenda-cliente.js'),
   feed: () => import('./views/feed.js'),
@@ -42,6 +43,7 @@ const ROUTES = [
   { re: /^conectores$/, team: 'conectores' },
   { re: /^clientes\/([\w-]+)\/agenda$/, team: 'agendacliente', keys: ['id'] },
   { re: /^planos\/([\w-]+)$/, team: 'planos:detail', client: 'planos:detail', keys: ['id'] },
+  { re: /^apresentacoes\/([\w-]+)$/, team: 'apresentacoes:detail', keys: ['id'] },
   { re: /^aprovar\/([\w-]+)$/, team: 'cliente:approval', client: 'cliente:approval', keys: ['id'] },
 ];
 const PUBLIC = { entrar: loginView, 'recuperar-senha': forgotView, 'redefinir-senha': tokenView, convite: tokenView, configurar: setupView };
@@ -122,7 +124,7 @@ async function render() {
     if (isClient) clear(app, h('div.client-shell', clientTop(target), main, target === 'cliente:approval' ? null : clientTabs(target)));
     else clear(app, shell(main, 'hoje'));
   } else {
-    clear(app, shell(main, /^(planos|agendacliente)/.test(target) ? 'clientes' : target === 'edicao' ? 'video' : target.split(':')[0]));
+    clear(app, shell(main, /^(planos|apresentacoes|agendacliente)/.test(target) ? 'clientes' : target === 'edicao' ? 'video' : target.split(':')[0]));
   }
   main.append(loading());
   document.title = 'Florêncio Hub';

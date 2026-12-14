@@ -140,7 +140,7 @@ export default async function agendaCliente(main, { id }) {
   h('span.mk', t.status === 'feita' ? '✓' : '○'),
   h('span.tx', `${t.time ? t.time + ' · ' : ''}${t.title}`),
   t.routine ? h('span.tag', 'rotina') : null,
-  t.side !== 'cliente' && !t.visible_client ? h('span.tag', 'interna') : null);
+  t.shared ? h('span.tag', 'com o cliente') : t.side !== 'cliente' && !t.visible_client ? h('span.tag', 'interna') : null);
 
   const postChip = (p) => h(`a.mac-chip.post${p.date < today && !DONE_POST.includes(p.status) ? '.late' : ''}`, { href: href(`conteudo/${p.id}`), title: 'Abrir post' },
     h('span.mk', icon(p.format === 'reel' || p.format === 'video' ? 'play' : 'file', 13)),
@@ -181,7 +181,7 @@ export default async function agendaCliente(main, { id }) {
   // ----- Como o cliente vê -----
   const renderClientView = () => {
     const shaped = {
-      tasks: data.tasks.filter((t) => t.visible_client || t.side === 'cliente').map((t) => ({ ...t, can_check: t.side === 'cliente' })),
+      tasks: data.tasks.filter((t) => t.visible_client || t.side === 'cliente').map((t) => ({ ...t, can_check: t.side === 'cliente' || t.shared })),
       posts: data.posts.map((p) => ({ ...p, label: CLIENT_POST[p.status] || p.status, approve_version_id: null, profile: p.profile_name ? { name: p.profile_name, color: p.profile_color } : null })),
     };
     return h('div.ac-preview',

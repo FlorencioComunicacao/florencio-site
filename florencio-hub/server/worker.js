@@ -13,6 +13,8 @@ import { handleMcp, tokenRoutes } from './mcp.js';
 import { instagramRoutes, syncDue } from './instagram.js';
 import { analysisRoutes, weeklyAnalyses } from './analysis.js';
 import { editRoutes } from './edicao.js';
+import { importRoutes } from './importar.js';
+import { presentationRoutes, servePresentation } from './apresentacoes.js';
 
 const SECURITY_HEADERS = {
   'x-frame-options': 'DENY',
@@ -33,6 +35,9 @@ export default {
       try { return await handleMcp(request, env, url); } catch (e) { console.error('MCP', e && e.stack); return json({ jsonrpc: '2.0', id: null, error: { code: -32603, message: 'Erro no servidor.' } }, 500); }
     }
     if (p.startsWith(BASE + '/')) return handleApp(request, env, url);
+    // Apresentações de clientes, por link privado (ex.: /apresentacoes/catanho/planejamento-2027/?t=…).
+    const presentation = await servePresentation(request, env, url);
+    if (presentation) return presentation;
     // Propostas publicadas pelo Hub (ex.: /catanho/). Só chega aqui o que não é arquivo estático do site.
     const proposal = await servePublicPage(request, env, url);
     if (proposal) return proposal;
@@ -58,7 +63,7 @@ async function handleApi(request, env, url, exec) {
     }
     const user = await loadUser(request, env);
     const ctx = { request, env, url, path, method, user, exec };
-    for (const routes of [publicRoutes, authRoutes, proposalRoutes, planRoutes, agendaRoutes, tokenRoutes, editRoutes, analysisRoutes, instagramRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes]) {
+    for (const routes of [publicRoutes, authRoutes, proposalRoutes, planRoutes, agendaRoutes, tokenRoutes, editRoutes, importRoutes, presentationRoutes, analysisRoutes, instagramRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes]) {
       const res = await routes(ctx);
       if (res) return res;
     }

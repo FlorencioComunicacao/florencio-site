@@ -27,6 +27,14 @@ function postRow(p) {
   return p.approve_version_id ? h('a.ag-row', { href: href(`aprovar/${p.approve_version_id}`) }, inner) : h('div.ag-row', inner);
 }
 
+const when = (t) => (t.time ? h('span', t.time_end ? `${t.time} às ${t.time_end}` : `às ${t.time}`) : null);
+// Orientações longas (roteiros, mensagens) ficam recolhidas para a agenda continuar fácil de ler.
+const notes = (t) => {
+  if (!t.notes) return null;
+  if (t.notes.length <= 90 && !t.notes.includes('\n')) return h('p.ag-notes', t.notes);
+  return h('details.ag-notes', h('summary', 'Ver orientações'), h('p', t.notes));
+};
+
 function taskRow(t, refresh) {
   if (t.can_check) {
     const done = t.status === 'feita';
@@ -44,7 +52,7 @@ function taskRow(t, refresh) {
       btn,
       h('span', { style: { minWidth: 0 } },
         h('div.t', t.title),
-        h('div.meta', h('span', 'Sua tarefa'), t.time ? h('span', `às ${t.time}`) : null, t.notes ? h('span', t.notes) : null)),
+        h('div.meta', h('span', t.shared ? 'Você e a Florêncio' : 'Sua tarefa'), when(t)), notes(t)),
       done ? h('span.ag-tag', 'Feito') : h('span'));
   }
   const done = t.status === 'feita';
@@ -52,7 +60,7 @@ function taskRow(t, refresh) {
     h('span.ic', done ? icon('check', 16) : 'F'),
     h('span', { style: { minWidth: 0 } },
       h('div.t', t.title),
-      h('div.meta', h('span', 'Florêncio'), t.time ? h('span', `às ${t.time}`) : null, t.notes ? h('span', t.notes) : null)),
+      h('div.meta', h('span', 'Florêncio'), when(t)), notes(t)),
     h('span.ag-tag', done ? 'Feito' : 'Florêncio'));
 }
 

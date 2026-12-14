@@ -14,7 +14,7 @@ function range(url) {
 }
 
 const taskOut = (t) => ({
-  id: t.id, title: t.title, date: t.due_date, time: t.due_time || '', status: t.status, side: t.side,
+  id: t.id, title: t.title, date: t.due_date, time: t.due_time || '', time_end: t.due_time_end || '', status: t.status, side: t.side, shared: !!t.shared, kind: t.kind || '',
   visible_client: !!t.visible_client, notes: t.notes || '', routine: !!t.routine_id,
   client_id: t.client_id, client_name: t.client_name || '', assignee_id: t.assignee_id, assignee_name: t.assignee_name || '',
   done_by_name: t.done_by_name || '', done_at: t.done_at,
@@ -87,7 +87,7 @@ export async function agendaRoutes(ctx) {
       tasks: tasks.map((t) => {
         const o = taskOut(t);
         delete o.client_id; delete o.client_name; delete o.assignee_id;
-        return { ...o, can_check: t.side === 'cliente' };
+        return { ...o, can_check: t.side === 'cliente' || !!t.shared };
       }),
       posts: posts.map((c) => ({
         id: c.id, title: c.title, format: c.format, date: c.publish_at.slice(0, 10), time: c.publish_at.slice(11, 16),
@@ -103,7 +103,7 @@ export async function agendaRoutes(ctx) {
     if (user.role !== 'cliente') forbidden();
     const t = await DB.prepare('SELECT * FROM tasks WHERE id = ?').bind(m[1]).first();
     if (!t || t.client_id !== user.client_id || !t.visible_client) notFound();
-    if (t.side !== 'cliente') forbidden();
+    if (t.side !== 'cliente' && !t.shared) forbidden(); // as compartilhadas podem ser marcadas pelos dois
     const b = await body(request);
     if (!['feita', 'aberta'].includes(b.status)) fail(400, 'Situação inválida.');
     const done = b.status === 'feita';

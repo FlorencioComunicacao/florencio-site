@@ -269,3 +269,23 @@ Aba **Resultados** na Agenda do cliente (equipe) e página `resultados` no porta
 - Atualização: cron de hora em hora (`triggers.crons`), uma conta por rodada, cada conta no máximo a cada 3 horas; ou "Atualizar agora".
 - Posts do Hub são ligados ao post do Instagram pelo link publicado ou, se houver só um post aprovado/programado no dia, pela data.
 - Desenvolvimento: `IG_MOCK=1` no `.dev.vars` usa dados simulados.
+
+## Importar planejamento (CSV)
+
+Calendário › **Importar planejamento**. Colunas: Data; Início; Fim; Cliente; Responsável; Título no Hub; Título proposto; Descrição (UTF-8, `;`, datas dd/mm/aaaa). "Baixar modelo" na própria janela.
+
+- Com "Título no Hub" preenchido, a linha **atualiza** a atividade daquele dia; vazio, **inclui**. Em tarefa recorrente, só a ocorrência do dia muda.
+- A prévia (`POST /plan-imports/preview`) não grava nada. A confirmação analisa de novo e grava tudo em uma transação; se o calendário mudou no meio, responde 409 e pede nova prévia.
+- Dúvida vira conflito, e a pessoa decide. A mesma linha não entra duas vezes (índice único em `plan_import_items`).
+- Desfazer (admin ou quem importou) volta campo a campo só o que ninguém mudou depois. Tabelas `plan_imports` e `plan_import_items`, migração 0014.
+
+## Apresentações
+
+Ficha do cliente › **Apresentações**. Um HTML para o cliente, outro completo (opcional) para a agência e uma imagem de compartilhamento.
+
+- Endereço: `/apresentacoes/<cliente>/<apresentacao>/?t=<token>`. Sem o token não abre. O link pode ser desativado a qualquer momento, e arquivar a apresentação fecha todos.
+- O HTML roda isolado (CSP `sandbox` sem `allow-same-origin`, `connect-src 'none'`): não alcança cookies, sessão nem a API do Hub.
+- Fora dos buscadores (`noindex, nofollow`). Título, descrição e imagem do WhatsApp vêm do cadastro.
+- Nunca coloque o HTML ou os CSVs no repositório: tudo na raiz é público. Os arquivos ficam no armazenamento privado.
+
+Testar as duas áreas: com `npm run dev` ligado, `node florencio-hub/tests/planejamento.mjs`.

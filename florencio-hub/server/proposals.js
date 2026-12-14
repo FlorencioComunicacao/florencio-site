@@ -11,7 +11,7 @@ const ACCESS_DAYS_AFTER_SIGN = 90;      // prazo para o cliente baixar a cópia 
 const RETENTION_YEARS = 5;              // guarda mínima das evidências (veja o aviso de privacidade)
 const CODE_MINUTES = 10;
 const MAX_HTML_MB = 15;
-const RESERVED = new Set(['florencio-hub', 'css', 'js', 'img', 'api', 'assets', 'static', 'admin', 'login', 'index', 'favicon', 'robots', 'sitemap', 'wp-admin']);
+const RESERVED = new Set(['florencio-hub', 'apresentacoes', 'css', 'js', 'img', 'api', 'assets', 'static', 'admin', 'login', 'index', 'favicon', 'robots', 'sitemap', 'wp-admin']);
 const WHATSAPP_TEXT = 'Olá! Acabei de assinar e aprovar a proposta. Quais são os próximos passos?';
 const SIGN_SCRIPT = `${BASE}/assinatura/assinar.js?v=2`;
 const SIGN_STYLE = `${BASE}/assinatura/assinar.css?v=2`;

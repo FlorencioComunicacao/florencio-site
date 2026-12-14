@@ -4,21 +4,22 @@ import { api } from '../api.js';
 import { h, field, select, formData, busy, modal, toast, todaySP, fmtDay } from '../ui.js';
 import { state, loadBoot } from '../state.js';
 
-export const SIDE = { equipe: 'Florêncio', cliente: 'Cliente' };
+export const SIDE = { equipe: 'Florêncio', cliente: 'Cliente', ambos: 'Ambos' };
+export const sideLabel = (t) => SIDE[t.shared ? 'ambos' : t.side];
 
 export async function taskEditor(task, preset = {}, onDone) {
   await loadBoot();
   const boot = state.boot;
   modal(task ? 'Tarefa' : 'Nova tarefa', (close) => {
     const err = h('div.form-error', { hidden: true });
-    const sideSel = select('side', [{ value: 'equipe', label: 'Florêncio (equipe)' }, { value: 'cliente', label: 'Cliente' }], task?.side || preset.side || 'equipe');
+    const sideSel = select('side', [{ value: 'equipe', label: 'Florêncio (equipe)' }, { value: 'cliente', label: 'Cliente' }, { value: 'ambos', label: 'Florêncio e cliente' }], (task?.shared ? 'ambos' : task?.side) || preset.side || 'equipe');
     const clientSel = select('client_id', [{ value: '', label: 'Sem cliente' }, ...boot.clients.filter((c) => c.active || c.id === task?.client_id).map((c) => ({ value: c.id, label: c.name }))], task?.client_id || preset.client_id || '');
     const visible = h('input', { type: 'checkbox', name: 'visible_client', checked: task ? task.visible_client : true });
     const visibleRow = h('label.check', visible, 'Mostrar na agenda do cliente');
     const assigneeRow = field('Responsável na Florêncio', select('assignee_id', [{ value: '', label: 'Sem responsável' }, ...boot.team.map((u) => ({ value: u.id, label: u.name }))], task ? task.assignee_id || '' : (preset.side === 'cliente' ? '' : state.user.id)));
     const sync = () => {
       const isClient = sideSel.value === 'cliente';
-      visibleRow.hidden = isClient || !clientSel.value;
+      visibleRow.hidden = sideSel.value !== 'equipe' || !clientSel.value;
       assigneeRow.hidden = isClient;
     };
     if (task) clientSel.disabled = true;
@@ -35,11 +36,12 @@ export async function taskEditor(task, preset = {}, onDone) {
       field('Tarefa', h('input', { type: 'text', name: 'title', required: true, maxLength: 200, value: task?.title || '', placeholder: 'Ex.: Publicar projeto 3D' })),
       h('div.grid-2', field('Cliente', clientSel), field('Quem faz', sideSel)),
       visibleRow,
+      field('Data', h('input', { type: 'date', name: 'due_date', required: true, value: task?.date || preset.date || todaySP() })),
       h('div.grid-2',
-        field('Data', h('input', { type: 'date', name: 'due_date', required: true, value: task?.date || preset.date || todaySP() })),
-        field('Horário', h('input', { type: 'time', name: 'due_time', value: task?.time || '' }))),
+        field('Início', h('input', { type: 'time', name: 'due_time', value: task?.time || '' })),
+        field('Fim', h('input', { type: 'time', name: 'due_time_end', value: task?.time_end || '' }))),
       assigneeRow,
-      field('Observação', h('textarea', { name: 'notes', rows: 2, maxLength: 2000, placeholder: 'Detalhes, links, combinados…' }, task?.notes || '')),
+      field('Observação', h('textarea', { name: 'notes', rows: task?.notes?.length > 160 ? 8 : 2, maxLength: 2000, placeholder: 'Detalhes, links, combinados…' }, task?.notes || '')),
       task?.routine ? h('p.small.muted', 'Esta tarefa vem de uma rotina. Mudanças aqui valem só para este dia.') : null,
       h('div.actions',
         task && task.status === 'aberta' ? h('button.btn.btn-ghost', { type: 'button', onclick: setStatus('feita', 'Tarefa concluída.') }, 'Concluir') : null,
@@ -57,8 +59,8 @@ export async function taskEditor(task, preset = {}, onDone) {
         try {
           const d = formData(form);
           const bodyData = {
-            title: d.title, due_date: d.due_date, due_time: d.due_time || '', side: d.side, notes: d.notes || '',
-            visible_client: !!d.visible_client, assignee_id: d.side === 'cliente' ? '' : (d.assignee_id || ''),
+            title: d.title, due_date: d.due_date, due_time: d.due_time || '', due_time_end: d.due_time ? d.due_time_end || '' : '', side: d.side === 'cliente' ? 'cliente' : 'equipe', shared: d.side === 'ambos', notes: d.notes || '',
+            visible_client: !!d.visible_client || d.side === 'ambos', assignee_id: d.side === 'cliente' ? '' : (d.assignee_id || ''),
           };
           if (task) await api(`/tasks/${task.id}`, { method: 'PATCH', body: bodyData });
           else await api('/tasks', { method: 'POST', body: { ...bodyData, client_id: d.client_id || '' } });

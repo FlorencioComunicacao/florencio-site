@@ -12,7 +12,7 @@
     // Publica a pasta do site (index.html, css, js, img). Sem etapa de build.
     "directory": ".",
     "binding": "ASSETS",
-    "run_worker_first": ["/florencio-hub", "/florencio-hub/*"]
+    "run_worker_first": ["/florencio-hub", "/florencio-hub/*", "/apresentacoes", "/apresentacoes/*"]
   },
 
   // Banco de dados do Hub (Cloudflare D1).

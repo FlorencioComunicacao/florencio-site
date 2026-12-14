@@ -106,7 +106,7 @@ function range(args, days = 7) {
 const STATUS = { ideia: 'Ideia', producao: 'Em produção', revisao: 'Revisão interna', aguardando: 'Aguardando aprovação', ajustes: 'Ajustes solicitados', aprovado: 'Aprovado', programado: 'Programado', publicado: 'Publicado' };
 const edit = (e) => ({ id: e.id, titulo: e.title, situacao: e.status_label, cliente: e.client_name || null, conteudo: e.content_title || null, origem_no_icloud: e.source, instrucoes: e.instructions, velocidade: e.speed + 'x', legendas: e.subtitles, arquivo_final: e.result_file || null, relatorio: e.report || null, pedido_por: e.created_by_name, pedido_em: e.created_at });
 const post = (c) => ({ id: c.id, titulo: c.title, cliente: c.client_name, formato: c.format, etapa: STATUS[c.status] || c.status, publicacao: c.publish_at || null, responsavel: c.assignee_name || null, pilar: c.pillar || null, funil: c.funnel || null, link: null });
-const task = (t) => ({ id: t.id, titulo: t.title, cliente: t.client_name || null, data: t.date, horario: t.time || null, quem_faz: t.side === 'cliente' ? 'cliente' : 'Florêncio', responsavel: t.assignee_name || null, situacao: t.status, rotina: !!t.routine, concluida_por: t.done_by_name || null });
+const task = (t) => ({ id: t.id, titulo: t.title, cliente: t.client_name || null, data: t.date, horario: t.time || null, quem_faz: t.shared ? 'Florêncio e cliente' : t.side === 'cliente' ? 'cliente' : 'Florêncio', responsavel: t.assignee_name || null, situacao: t.status, rotina: !!t.routine, concluida_por: t.done_by_name || null });
 
 // ---------- Ferramentas ----------
 const TOOLS = [

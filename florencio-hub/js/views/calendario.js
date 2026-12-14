@@ -3,8 +3,9 @@ import { api } from '../api.js';
 import { h, clear, icon, href, select, todaySP, addDays, weekdayOf, monthName, WD_LONG, isMobile, statusBadge, profileTag, FORMAT, STATUS } from '../ui.js';
 import { state, loadBoot, remember } from '../state.js';
 import { qs, newButton, fab, openNewContent } from './common.js';
-import { taskEditor, SIDE } from './tarefas.js';
+import { taskEditor, sideLabel } from './tarefas.js';
 import { datesBetween } from '../datas.js';
+import { openImport } from './importar.js';
 
 const KINDS = {
   data: { label: 'Datas comemorativas', short: '' },
@@ -145,11 +146,11 @@ export default async function calendario(main) {
 
   const taskEv = (e, { long = false } = {}) => {
     const t = e.t;
-    const tip = `Tarefa (${SIDE[t.side]}): ${t.title}${t.client_name ? ' · ' + t.client_name : ''}${t.status === 'feita' ? ' · concluída' : ''}`;
+    const tip = `Tarefa (${sideLabel(t)}): ${t.title}${t.time ? ` · ${t.time}${t.time_end ? ' às ' + t.time_end : ''}` : ''}${t.client_name ? ' · ' + t.client_name : ''}${t.status === 'feita' ? ' · concluída' : ''}`;
     return h(`button.ev.k-tarefa.side-${t.side}${t.status === 'feita' ? '.done' : ''}`, { type: 'button', title: tip, onclick: () => taskEditor(t, {}, load) },
       h('span.k', `${t.status === 'feita' ? '✓' : '○'}${t.time ? ' ' + t.time : ''}`),
       t.title,
-      long ? h('div.small.muted', { style: { marginTop: '2px' } }, [values.cliente ? '' : t.client_name, t.side === 'cliente' ? 'Cliente' : (t.assignee_name || 'Florêncio')].filter(Boolean).join(' · ')) : null);
+      long ? h('div.small.muted', { style: { marginTop: '2px' } }, [values.cliente ? '' : t.client_name, t.shared ? 'Florêncio e cliente' : t.side === 'cliente' ? 'Cliente' : (t.assignee_name || 'Florêncio')].filter(Boolean).join(' · ')) : null);
   };
 
   const ev = (e, opts = {}) => {
@@ -157,7 +158,7 @@ export default async function calendario(main) {
     if (e.d) return h('div.ev.k-data', { title: `Data comemorativa: ${e.d.name}` }, '✦ ', e.d.name);
     const { long = false } = opts;
     const c = e.c;
-    const tip = `${KINDS[e.kind].label}: ${c.title} · ${c.client_name}${c.profile_name ? ' · ' + c.profile_name : ''} · ${STATUS[c.status]}`;
+    const tip = `${KINDS[e.kind].label}: ${c.title} · ${c.client_name}${c.profile_name ? ' · ' + c.profile_name : ''} · ${STATUS[c.status]}${e.kind === 'publicacao' && c.publish_end > e.time ? ` · ${e.time} às ${c.publish_end}` : ''}`;
     return h(`a.ev.k-${e.kind}`, { href: href(`conteudo/${c.id}`), title: tip, style: { '--c': c.profile_color || '#0F3D3E' } },
       e.kind !== 'publicacao' ? h('span.k', KINDS[e.kind].short + ':') : (e.time ? h('span.k', e.time) : null),
       c.title,
@@ -216,9 +217,9 @@ export default async function calendario(main) {
         h('span.thumb', t.status === 'feita' ? icon('check', 18) : (t.time || icon('clock', 18))),
         h('span', { style: { minWidth: 0 } },
           h('div.t', t.title),
-          h('div.meta', t.client_name ? h('span', t.client_name) : null, h('span', t.side === 'cliente' ? 'Tarefa do cliente' : (t.assignee_name || 'Florêncio')), t.routine ? h('span.badge', 'Rotina') : null),
-          h('div.reason', t.status === 'feita' ? `Concluída${t.done_by_name ? ' por ' + t.done_by_name : ''}` : (t.time ? `Às ${t.time}` : 'Tarefa do dia'))),
-        h('span.side', h(`span.badge${t.side === 'cliente' ? '.st-aguardando' : ''}`, SIDE[t.side])));
+          h('div.meta', t.client_name ? h('span', t.client_name) : null, h('span', t.shared ? `Com o cliente${t.assignee_name ? ' · ' + t.assignee_name : ''}` : t.side === 'cliente' ? 'Tarefa do cliente' : (t.assignee_name || 'Florêncio')), t.routine ? h('span.badge', 'Rotina') : null),
+          h('div.reason', t.status === 'feita' ? `Concluída${t.done_by_name ? ' por ' + t.done_by_name : ''}` : (t.time ? (t.time_end ? `${t.time} às ${t.time_end}` : `Às ${t.time}`) : 'Tarefa do dia'))),
+        h('span.side', h(`span.badge${t.side === 'cliente' ? '.st-aguardando' : ''}`, sideLabel(t))));
     }
     const c = e.c;
     return h('a.item', { href: href(`conteudo/${c.id}`) },
@@ -234,6 +235,7 @@ export default async function calendario(main) {
     h('div.page-head',
       h('div', h('div.eyebrow', 'Planejamento'), h('h1.page-title', 'Calendário')),
       h('div.tools',
+        h('button.btn.btn-ghost', { type: 'button', onclick: () => openImport({ clientId: values.cliente, onDone: load }) }, icon('upload', 18), 'Importar planejamento'),
         h('button.btn.btn-ghost', { type: 'button', onclick: () => taskEditor(null, { client_id: values.cliente }, load) }, icon('check', 18), 'Tarefa'),
         h('span.hide-mobile', newButton(() => ({ client_id: values.cliente }))))),
     toolbar,

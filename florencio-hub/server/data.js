@@ -105,7 +105,7 @@ function listItem(r) {
     assignee_id: r.assignee_id, assignee_name: r.assignee_name, due_production: r.due_production,
     due_approval: r.due_approval, publish_at: r.publish_at, published_url: r.published_url, thumb_id: r.thumb_id,
     last_version_status: r.last_version_status, last_version_number: r.last_version_number, is_demo: !!r.is_demo,
-    pillar: r.pillar || '', funnel: r.funnel || '',
+    pillar: r.pillar || '', funnel: r.funnel || '', publish_end: r.publish_end || '',
   };
 }
 
@@ -154,8 +154,9 @@ export async function generateRoutineTasks(env) {
 
 async function resetFutureOccurrences(env, routineId) {
   // Apaga ocorrências futuras ainda abertas e não reagendadas (serão recriadas com a nova regra).
+  // As que receberam texto próprio pela importação de planejamento ficam como estão.
   await env.DB.prepare(
-    "DELETE FROM tasks WHERE routine_id = ? AND status = 'aberta' AND due_date = occurrence_date AND occurrence_date >= ?"
+    "DELETE FROM tasks WHERE routine_id = ? AND status = 'aberta' AND due_date = occurrence_date AND import_id IS NULL AND occurrence_date >= ?"
   ).bind(routineId, todayLocal(env)).run();
 }
 
@@ -203,7 +204,7 @@ async function today(env, user, url) {
   const { results: tasks } = await env.DB.prepare(
     `SELECT t.*, cl.name AS client_name, u.name AS assignee_name FROM tasks t
      LEFT JOIN clients cl ON cl.id = t.client_id LEFT JOIN users u ON u.id = t.assignee_id
-     WHERE t.status = 'aberta' AND t.side = 'equipe' AND t.due_date <= ? AND (t.client_id IS NULL OR ${twhere})
+     WHERE t.status = 'aberta' AND (t.side = 'equipe' OR t.shared = 1) AND t.due_date <= ? AND (t.client_id IS NULL OR ${twhere})
      ORDER BY t.due_date, t.due_time`
   ).bind(t, ...tbinds).all();
 
@@ -402,10 +403,12 @@ export async function dataRoutes(ctx) {
     if (b.client_id && !canSeeClient(user, b.client_id)) forbidden();
     const side = b.side === 'cliente' ? 'cliente' : 'equipe';
     if (side === 'cliente' && !b.client_id) fail(400, 'Escolha o cliente da tarefa.');
-    const visible = side === 'cliente' || (b.client_id && b.visible_client) ? 1 : 0;
+    const shared = side === 'equipe' && b.client_id && b.shared ? 1 : 0;
+    const visible = side === 'cliente' || shared || (b.client_id && b.visible_client) ? 1 : 0;
+    const endTime = isTime(b.due_time_end) && isTime(b.due_time) && b.due_time_end > b.due_time ? b.due_time_end : '';
     const id = uid();
-    await DB.prepare('INSERT INTO tasks (id, client_id, title, due_date, due_time, assignee_id, side, visible_client, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(id, b.client_id || null, title, b.due_date, isTime(b.due_time) ? b.due_time : '', side === 'cliente' ? null : (b.assignee_id || null), side, visible, str(b.notes, 2000) || '', nowIso()).run();
+    await DB.prepare('INSERT INTO tasks (id, client_id, title, due_date, due_time, due_time_end, assignee_id, side, visible_client, shared, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, b.client_id || null, title, b.due_date, isTime(b.due_time) ? b.due_time : '', endTime, side === 'cliente' ? null : (b.assignee_id || null), side, visible, shared, str(b.notes, 2000) || '', nowIso()).run();
     return json({ id });
   }
   if ((m = path.match(/^\/tasks\/([\w-]+)$/)) && method === 'PATCH') {
@@ -422,15 +425,21 @@ export async function dataRoutes(ctx) {
     }
     if (b.due_date !== undefined) { if (!isDate(b.due_date)) fail(400, 'Data inválida.'); f.due_date = b.due_date; }
     if (b.due_time !== undefined) { if (b.due_time && !isTime(b.due_time)) fail(400, 'Horário inválido.'); f.due_time = b.due_time || ''; }
+    if (b.due_time_end !== undefined) {
+      const start = f.due_time ?? t.due_time;
+      if (b.due_time_end && (!isTime(b.due_time_end) || !start || b.due_time_end <= start)) fail(400, 'O horário de fim precisa vir depois do início.');
+      f.due_time_end = b.due_time_end || '';
+    }
     if (b.assignee_id !== undefined) f.assignee_id = b.assignee_id || null;
     if (b.title !== undefined) f.title = str(b.title, 200).trim() || t.title;
     if (b.notes !== undefined) f.notes = str(b.notes, 2000) || '';
     if (b.side !== undefined) {
       f.side = b.side === 'cliente' ? 'cliente' : 'equipe';
       if (f.side === 'cliente' && !t.client_id) fail(400, 'Tarefa sem cliente não pode ser do cliente.');
-      if (f.side === 'cliente') { f.visible_client = 1; f.assignee_id = null; }
+      if (f.side === 'cliente') { f.visible_client = 1; f.assignee_id = null; f.shared = 0; }
     }
-    if (b.visible_client !== undefined && (f.side || t.side) !== 'cliente') f.visible_client = b.visible_client && t.client_id ? 1 : 0;
+    if (b.shared !== undefined) f.shared = b.shared && t.client_id && (f.side || t.side) !== 'cliente' ? 1 : 0;
+    if (b.visible_client !== undefined && (f.side || t.side) !== 'cliente') f.visible_client = (b.visible_client || f.shared) && t.client_id ? 1 : 0;
     await updateRow(DB, 'tasks', t.id, f);
     return json({ ok: true });
   }

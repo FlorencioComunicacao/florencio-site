@@ -177,20 +177,20 @@ export function toast(msg, kind = 'ok') {
   setTimeout(() => t.remove(), kind === 'erro' ? 6500 : 4000);
 }
 
-export function modal(title, content, { wide = false, onClose } = {}) {
+export function modal(title, content, { wide = false, size = '', sticky = false, onClose } = {}) {
   const prev = document.activeElement;
   const close = () => {
     wrap.remove();
     document.removeEventListener('keydown', onKey);
-    document.body.classList.remove('has-modal');
+    if (!document.querySelector('.overlay')) document.body.classList.remove('has-modal');
     prev?.focus?.();
     onClose?.();
   };
-  const onKey = (e) => { if (e.key === 'Escape') close(); };
-  const box = h(`div.modal${wide ? '.modal-wide' : ''}`, { role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+  const onKey = (e) => { if (e.key === 'Escape' && !sticky && wrap === [...document.querySelectorAll('.overlay')].pop()) close(); };
+  const box = h(`div.modal${wide ? '.modal-wide' : ''}${size ? '.modal-' + size : ''}`, { role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
     h('div.modal-head', h('h2', title), h('button.icon-btn', { type: 'button', 'aria-label': 'Fechar', onclick: close }, icon('x'))),
     h('div.modal-body', typeof content === 'function' ? content(close) : content));
-  const wrap = h('div.overlay', { onclick: (e) => { if (e.target === wrap) close(); } }, box);
+  const wrap = h('div.overlay', { onclick: (e) => { if (e.target === wrap && !sticky) close(); } }, box);
   document.body.append(wrap);
   document.body.classList.add('has-modal');
   document.addEventListener('keydown', onKey);
