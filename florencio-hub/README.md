@@ -233,7 +233,8 @@ Testar: com `npm run dev` ligado, `node florencio-hub/tests/planos.mjs` (opciona
 - **Quem faz:** toda tarefa ou rotina pode ser da Florêncio ou do cliente. As da Florêncio podem aparecer ou não na agenda do cliente ("Mostrar na agenda do cliente"). As do cliente sempre aparecem para ele, e só ele as marca como feitas.
 - **Rotinas com período:** na ficha do cliente, as rotinas têm "Começa em" e "Termina em" (ex.: prospecção diária só durante uma campanha).
 - **Agenda do cliente:** a tela inicial do cliente mostra "Sua agenda" (hoje e os próximos 6 dias) e o link para a agenda completa, semana a semana. Cada dia lista os posts programados (com a situação: em produção, para aprovar, aprovado, programado, publicado), as tarefas dele e o que a Florêncio está fazendo.
-- A tela **Hoje** da equipe continua mostrando só as tarefas da equipe.
+- **Telas da equipe** (`js/views/equipe.js`): mesma organização do cliente, com Início, Agenda, Feed e Resultados, e **Mais** com as outras ferramentas. A agenda usa o mesmo componente do cliente (`dayAgenda` com `team`): marca como feita, abre para editar e cria tarefa ou post no dia aberto. Com mais de um cliente ativo, aparece o seletor (lembrado no aparelho).
+- A antiga tela Hoje é a **Pendências** (`/pendencias`), com a lista completa e os filtros.
 
 Testar: com `npm run dev` ligado, `node florencio-hub/tests/agenda.mjs`.
 
@@ -292,7 +293,7 @@ Testar as duas áreas: com `npm run dev` ligado, `node florencio-hub/tests/plane
 
 ## Prazos automáticos e avisos no celular
 
-- **Prazos** (`js/prazos.js`): com data de publicação e o prazo em branco, o Hub calcula em dias úteis. Reel e vídeo: produção 5 dias antes, aprovação 2. Post e carrossel: 4 e 2. Stories: 2 e 1. O cálculo não é gravado; preencher o campo no cartão substitui o automático. Conteúdo com prazo vencido e publicação próxima aparece em Hoje como "Em risco".
+- **Prazos** (`js/prazos.js`): com data de publicação e o prazo em branco, o Hub calcula em dias úteis. Reel e vídeo: produção 5 dias antes, aprovação 2. Post e carrossel: 4 e 2. Stories: 2 e 1. O cálculo não é gravado; preencher o campo no cartão substitui o automático. Conteúdo com prazo vencido e publicação próxima aparece no Início e em Pendências como "Em risco".
 - **Avisos** (`server/avisos.js`, `sw.js`, `js/avisos.js`): notificações push do próprio navegador, sem serviço contratado. No iPhone e no iPad, só com o Hub na Tela de Início (iOS 16.4+). Cada pessoa liga em Minha conta ou no cartão da tela inicial.
 - O resumo do dia sai pelo cron `*/10 * * * *`, na hora que a pessoa escolheu (padrão 8h), uma vez por dia e só se houver algo. Envio para aprovação, decisão e comentário avisam na hora.
 - As chaves são geradas no primeiro uso e ficam na tabela `app_keys`. A parte privada nunca sai do servidor. Apagar essa linha obriga todos a ativar de novo.

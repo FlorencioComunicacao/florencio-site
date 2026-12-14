@@ -121,7 +121,7 @@ export async function detail(main, { id }) {
       d.routines.length ? h('div.rowlist', d.routines.map((r) => h('div',
         h('span.r-main', h('b', r.title), h('small', `${r.side === 'cliente' ? 'Cliente · ' : ''}${r.weekdays.split(',').map((x) => WD_LONG[x].slice(0, 3)).join(', ')}${r.time ? ' · ' + r.time : ''}${r.assignee_name ? ' · ' + r.assignee_name : ''}${r.profile_name ? ' · ' + r.profile_name : ''}${r.end_date ? ` · até ${r.end_date.slice(8)}/${r.end_date.slice(5, 7)}` : ''}${r.side !== 'cliente' && r.visible_client ? ' · visível ao cliente' : ''}${r.active ? '' : ' · pausada'}`)),
         admin ? h('button.btn.btn-ghost.btn-sm', { type: 'button', onclick: () => routineModal(r) }, 'Editar') : null)))
-        : h('p.small.muted', 'Ex.: reunião de segunda às 19h, stories de segunda a sábado. As tarefas da Florêncio aparecem na tela Hoje e no calendário; as do cliente, na agenda dele.'));
+        : h('p.small.muted', 'Ex.: reunião de segunda às 19h, stories de segunda a sábado. As tarefas da Florêncio aparecem no Início, na Agenda e no calendário; as do cliente, na agenda dele.'));
   };
 
   const routineModal = (r) => modal(r ? 'Editar rotina' : 'Nova rotina', (close) => {

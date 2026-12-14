@@ -1,7 +1,7 @@
 // Agenda do cliente: um dia por vez, com as tarefas dele primeiro (que ele marca como feitas),
 // depois os posts programados e o que a Florêncio está fazendo.
 import { api } from '../api.js';
-import { h, clear, icon, href, toast, todaySP, addDays, weekdayOf, monthName, onNewDay, WD_LONG, FORMAT } from '../ui.js';
+import { h, clear, icon, href, toast, todaySP, addDays, weekdayOf, monthName, onNewDay, firstName, WD_LONG, FORMAT, STATUS } from '../ui.js';
 
 // Como o cliente vê a situação de um post (igual ao servidor).
 export const CLIENT_POST = {
@@ -35,6 +35,37 @@ const notes = (t) => {
   return h('details.ag-notes', h('summary', 'Ver orientações'), h('p', t.notes));
 };
 
+// ----- Linhas da equipe: mesmo desenho do cliente, mas tocar no título abre para editar -----
+function teamPostRow(p, team) {
+  const warn = ['ajustes', 'aguardando'].includes(p.status) || (p.date < todaySP() && p.status !== 'publicado');
+  return h('a.ag-row', { href: href(`conteudo/${p.id}`) },
+    h('span.ic', p.time && ['aprovado', 'programado', 'publicado'].includes(p.status) ? p.time : icon(p.format === 'reel' || p.format === 'video' ? 'play' : 'file', 16)),
+    h('span', { style: { minWidth: 0 } },
+      h('div.t', p.title),
+      h('div.meta', h('span', `Post · ${FORMAT[p.format] || p.format}`), team.showClient ? h('span', p.client_name) : p.profile_name ? h('span', p.profile_name) : null)),
+    h(`span.ag-tag${warn ? '.warn' : ''}`, STATUS[p.status] || p.status));
+}
+
+export function teamTaskRow(t, team, refresh) {
+  const done = t.status === 'feita';
+  const theirs = t.side === 'cliente';
+  const who = theirs ? (team.clientLabel?.(t.client_id) || 'Cliente') : t.shared ? `${t.assignee_name ? firstName(t.assignee_name) : 'Florêncio'} e cliente` : t.assignee_name ? firstName(t.assignee_name) : 'Sem responsável';
+  const check = theirs ? h('span.ic', done ? icon('check', 16) : icon('usuarios', 16)) : h(`button.ag-check${done ? '.on' : ''}`, {
+    type: 'button', 'aria-pressed': String(done), 'aria-label': `${done ? 'Desmarcar' : 'Marcar como feita'}: ${t.title}`,
+    onclick: async () => {
+      check.disabled = true;
+      try { await api(`/tasks/${t.id}`, { method: 'PATCH', body: { status: done ? 'aberta' : 'feita' } }); if (!done) toast('Boa! Tarefa concluída.'); refresh(); }
+      catch (x) { toast(x.message, 'erro'); check.disabled = false; }
+    },
+  }, icon('check', 16));
+  return h(`div.ag-row${theirs ? '' : '.mine'}${done ? '.done' : ''}`,
+    check,
+    h('span', { style: { minWidth: 0 } },
+      h('button.ag-open.t', { type: 'button', onclick: () => team.edit(t) }, t.title),
+      h('div.meta', h('span', who), team.showClient && t.client_name ? h('span', t.client_name) : null, when(t), t.late ? h('span.ag-late', t.late) : null), notes(t)),
+    done ? h('span.ag-tag', 'Feito') : theirs && t.date < todaySP() ? h('span.ag-tag.warn', 'Não feito') : h('span'));
+}
+
 function taskRow(t, refresh) {
   if (t.can_check) {
     const done = t.status === 'feita';
@@ -66,8 +97,10 @@ function taskRow(t, refresh) {
 
 // Agenda de um dia só. Abre em hoje; os outros dias ficam numa barra que rola com o dedo, para a frente e para trás.
 // getData(de, ate) devolve { tasks, posts }. Com readOnly, as tarefas aparecem mas não podem ser marcadas.
+// Com team ({ edit, addTask, addPost, showClient, clientLabel, onChange }), é a agenda da equipe: as tarefas dela
+// vêm primeiro, tudo abre para editar e dá para criar tarefa ou post no dia aberto.
 const BACK = 14, AHEAD = 47, MORE = 28, LIMIT = 370; // dias carregados ao abrir, a cada ponta da barra e no máximo
-export async function dayAgenda(getData, { readOnly = false } = {}) {
+export async function dayAgenda(getData, { readOnly = false, team = null } = {}) {
   let first = addDays(todaySP(), -BACK); // trecho já carregado
   let end = addDays(todaySP(), AHEAD);
   let sel = todaySP(); // dia aberto
@@ -98,6 +131,11 @@ export async function dayAgenda(getData, { readOnly = false } = {}) {
     data = { tasks: [...data.tasks.filter(out), ...got.tasks], posts: [...data.posts.filter(out), ...got.posts] };
   };
   const refresh = async () => { try { await fetchDays(sel, sel); } catch (x) { toast(x.message, 'erro'); } render(); };
+  // Depois de criar ou editar (a data pode ter mudado), busca de novo tudo o que está carregado.
+  const reload = async () => {
+    try { for (let a = first; a <= end; a = addDays(a, 56)) await fetchDays(a, addDays(a, 55) < end ? addDays(a, 55) : end); } catch (x) { toast(x.message, 'erro'); }
+    render();
+  };
   const pick = (d) => { sel = d; render(); reveal(d); };
   const toToday = () => { sel = todaySP(); render(); align(sel, true); };
 
@@ -188,16 +226,19 @@ export async function dayAgenda(getData, { readOnly = false } = {}) {
         h('div', h('h2', name || date), name ? h('p.small.muted', date) : null),
         x.total ? h('span.ad-count', { class: x.open ? '' : 'ok' }, x.open ? `${made} de ${x.total} ${x.total === 1 ? 'feita' : 'feitas'}` : 'Tudo feito') : null),
       x.total ? h('div.ac-bar', h('i', { style: { width: `${Math.round((made / x.total) * 100)}%` } })) : null,
-      section('Para você fazer', [...x.approve.map(postRow), ...x.mine.map((t) => taskRow(t, readOnly ? null : refresh))]),
+      section('Para você fazer', [...x.approve.map(postRow), ...x.mine.map((t) => (team ? teamTaskRow(t, team, async () => { await refresh(); team.onChange?.(); }) : taskRow(t, readOnly ? null : refresh)))]),
       !x.total ? h('div.ad-empty', h('p', sel < today ? 'Você não tinha tarefas neste dia.' : `Nada para você fazer ${name ? name.toLowerCase() : 'neste dia'}.`),
         next ? h('button.btn.btn-light.btn-sm', { type: 'button', onclick: () => pick(next) }, `Ver ${next === today ? 'hoje' : next === addDays(today, 1) ? 'amanhã' : `${WD_LONG[weekdayOf(next)]}, ${Number(next.slice(8))}/${next.slice(5, 7)}`}`) : null) : null,
-      section('Posts do dia', x.posts.map(postRow)),
-      section('A Florêncio está cuidando de', x.ours.map((t) => taskRow(t, null))));
+      section('Posts do dia', x.posts.map((p) => (team ? teamPostRow(p, team) : postRow(p)))),
+      section(team ? 'O cliente vai fazer' : 'A Florêncio está cuidando de', x.ours.map((t) => (team ? teamTaskRow(t, team) : taskRow(t, null)))),
+      team ? h('div.ad-add',
+        h('button.btn.btn-light', { type: 'button', onclick: () => team.addTask(sel) }, icon('plus', 18), 'Tarefa'),
+        h('button.btn.btn-light', { type: 'button', onclick: () => team.addPost(sel) }, icon('plus', 18), 'Post')) : null);
   };
 
   onNewDay(el, toToday);
   try { await fetchDays(first, end); render(); } catch (x) { render(); clear(day, h('p.muted', x.message)); }
-  return { el, empty: ![...data.tasks, ...data.posts].some((x) => x.date >= todaySP()) };
+  return { el, refresh: reload, empty: ![...data.tasks, ...data.posts].some((x) => x.date >= todaySP()) };
 }
 
 // Seção da tela inicial: o que o cliente tem para hoje, com os outros dias no seletor.

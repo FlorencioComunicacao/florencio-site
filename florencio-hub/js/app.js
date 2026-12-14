@@ -5,6 +5,7 @@ import { state, setNavigate, go, isAdmin } from './state.js';
 import { noticePanel, disableNotices, refreshNotices, startNotices } from './avisos.js';
 
 const views = {
+  equipe: () => import('./views/equipe.js'),
   hoje: () => import('./views/hoje.js'),
   calendario: () => import('./views/calendario.js'),
   producao: () => import('./views/producao.js'),
@@ -26,7 +27,9 @@ const views = {
 };
 
 const ROUTES = [
-  { re: /^$/, team: 'hoje', client: 'cliente:home' },
+  { re: /^$/, team: 'equipe:home', client: 'cliente:home' },
+  { re: /^mais$/, team: 'equipe:mais' },
+  { re: /^pendencias$/, team: 'hoje' },
   { re: /^calendario$/, team: 'calendario' },
   { re: /^producao$/, team: 'producao' },
   { re: /^conteudo\/([\w-]+)$/, team: 'conteudo', keys: ['id'] },
@@ -38,9 +41,9 @@ const ROUTES = [
   { re: /^ia(?:\/([\w-]+))?$/, team: 'marketing', admin: true, keys: ['id'] },
   { re: /^propostas$/, team: 'propostas', admin: true },
   { re: /^propostas\/([\w-]+)$/, team: 'propostas:detail', admin: true, keys: ['id'] },
-  { re: /^agenda$/, client: 'agenda' },
-  { re: /^feed$/, client: 'feed' },
-  { re: /^resultados$/, client: 'resultados' },
+  { re: /^agenda$/, team: 'equipe:agenda', client: 'agenda' },
+  { re: /^feed$/, team: 'equipe:feed', client: 'feed' },
+  { re: /^resultados$/, team: 'equipe:resultados', client: 'resultados' },
   { re: /^conectores$/, team: 'conectores' },
   { re: /^clientes\/([\w-]+)\/agenda$/, team: 'agendacliente', keys: ['id'] },
   { re: /^planos\/([\w-]+)$/, team: 'planos:detail', client: 'planos:detail', keys: ['id'] },
@@ -142,9 +145,11 @@ async function render() {
   const main = h('main.main', { id: 'main' });
   if (isClient || target.startsWith('cliente:')) {
     if (isClient) clear(app, h('div.client-shell', clientTop(target), main, target === 'cliente:approval' ? null : clientTabs(target)));
-    else clear(app, shell(main, 'hoje'));
+    else clear(app, shell(main, 'agenda'));
   } else {
-    clear(app, shell(main, /^(planos|apresentacoes|agendacliente)/.test(target) ? 'clientes' : target === 'edicao' ? 'video' : target.split(':')[0]));
+    const [mod, fn] = target.split(':');
+    if (mod === 'equipe' && fn !== 'mais') main.classList.add('simple');
+    clear(app, shell(main, mod === 'equipe' ? fn : mod === 'conteudo' ? 'agenda' : 'mais'));
   }
   main.append(loading());
   document.title = 'Florêncio Hub';
@@ -173,23 +178,17 @@ function safeBack(v) {
 }
 
 // ---------- Estrutura (equipe) ----------
+// Mesma organização da tela do cliente: Início, Agenda, Feed e Resultados. O resto fica em "Mais".
+const TEAM_LINKS = [['', 'home', 'casa', 'Início'], ['agenda', 'agenda', 'calendario', 'Agenda'], ['feed', 'feed', 'grid', 'Feed'], ['resultados', 'resultados', 'entregas', 'Resultados'], ['mais', 'mais', 'mais', 'Mais']];
+
 function shell(main, active) {
-  const links = [
-    ['', 'hoje', 'Hoje'],
-    ['calendario', 'calendario', 'Calendário'],
-    ['producao', 'producao', 'Produção'],
-    ['clientes', 'clientes', 'Clientes'],
-    ['entregas', 'entregas', 'Entregas'],
-    ['edicao', 'video', 'Edição de vídeo'],
-    ...(isAdmin() ? [['propostas', 'propostas', 'Propostas e contratos'], ['ia', 'marketing', 'IA Florêncio'], ['usuarios', 'usuarios', 'Usuários']] : []),
-  ];
-  const navLink = ([p, ic, label]) => h(`a${ic === active ? '.active' : ''}`, { href: href(p), 'aria-current': ic === active ? 'page' : null }, icon(ic), label);
+  const navLink = (size) => ([p, key, ic, label]) => h(`a${key === active ? '.active' : ''}`, { href: href(p), 'aria-current': key === active ? 'page' : null }, icon(ic, size), label);
   const u = state.user;
   const initials = u.name.split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase();
   return h('div.shell',
     h('aside.sidebar',
       h('a.brand', { href: href('') }, flower(30), h('span', h('b', 'Florêncio'), h('small', 'Hub'))),
-      h('nav.nav', { 'aria-label': 'Principal' }, links.map(navLink)),
+      h('nav.nav', { 'aria-label': 'Principal' }, TEAM_LINKS.map(navLink(20))),
       h('div.side-foot',
         h('div.side-user', h('span.avatar', initials),
           h('span.who', h('b', u.name), h('small', u.role === 'admin' ? 'Administradora' : 'Equipe')),
@@ -200,22 +199,7 @@ function shell(main, active) {
       h('span.spacer'),
       h('button.icon-btn', { type: 'button', 'aria-label': 'Minha conta', onclick: accountModal }, h('span.avatar', initials))),
     main,
-    h('nav.tabbar', { 'aria-label': 'Principal' },
-      links.slice(0, 4).map(([p, ic, label]) => h(`a${ic === active ? '.active' : ''}`, { href: href(p) }, icon(ic, 22), label)),
-      h(`button${['entregas', 'video', 'usuarios', 'propostas', 'marketing'].includes(active) ? '.active' : ''}`, { type: 'button', onclick: moreMenu }, icon('mais', 22), 'Mais')),
-  );
-}
-
-function moreMenu() {
-  modal('Mais', (close) => h('div.rowlist',
-    h('div', h('a.r-main', { href: href('entregas'), onclick: close }, h('b', 'Entregas do mês'))),
-    h('div', h('a.r-main', { href: href('edicao'), onclick: close }, h('b', 'Edição de vídeo'))),
-    isAdmin() ? h('div', h('a.r-main', { href: href('propostas'), onclick: close }, h('b', 'Propostas e contratos'))) : null,
-    isAdmin() ? h('div', h('a.r-main', { href: href('usuarios'), onclick: close }, h('b', 'Usuários e acessos'))) : null,
-    isAdmin() ? h('div', h('a.r-main', { href: href('ia'), onclick: close }, h('b', 'IA Florêncio'))) : null,
-    h('div', h('button.link-btn', { type: 'button', onclick: () => { close(); accountModal(); } }, 'Minha conta')),
-    h('div', h('button.link-btn', { type: 'button', onclick: logout }, 'Sair')),
-  ));
+    h('nav.tabbar', { 'aria-label': 'Principal' }, TEAM_LINKS.map(navLink(22))));
 }
 
 const CLIENT_LINKS = [['', 'cliente', 'casa', 'Início'], ['agenda', 'agenda', 'calendario', 'Agenda'], ['feed', 'feed', 'grid', 'Feed'], ['resultados', 'resultados', 'entregas', 'Resultados']];
@@ -238,7 +222,7 @@ function clientTabs(target) {
     CLIENT_LINKS.map(([p, key, ic, label]) => h(`a${key === active ? '.active' : ''}`, { href: href(p), 'aria-current': key === active ? 'page' : null }, icon(ic, 22), label)));
 }
 
-function accountModal() {
+export function accountModal() {
   const u = state.user;
   modal('Minha conta', (close) => {
     const err = h('div.form-error', { hidden: true });
@@ -268,7 +252,7 @@ function accountModal() {
   });
 }
 
-async function logout() {
+export async function logout() {
   await disableNotices();
   try { await api('/auth/logout', { method: 'POST' }); } catch { /* */ }
   state.user = null; state.client = null; state.boot = null;

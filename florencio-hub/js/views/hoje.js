@@ -1,9 +1,8 @@
-// Tela "Hoje": o que precisa ser feito, por quem e até quando.
+// Tela "Pendências": a lista completa do que precisa ser feito, por quem e até quando.
 import { api } from '../api.js';
-import { h, clear, icon, href, field, select, formData, busy, modal, toast, empty, todaySP, addDays, WD_LONG, weekdayOf, monthName, fmtDay, firstName } from '../ui.js';
+import { h, clear, icon, href, field, select, formData, busy, modal, toast, empty, todaySP, addDays, WD_LONG, weekdayOf, monthName, fmtDay } from '../ui.js';
 import { state, loadBoot, remember } from '../state.js';
 import { contentRow, filterBar, qs, newButton, fab } from './common.js';
-import { noticeCard } from '../avisos.js';
 
 const BUCKETS = [
   { key: 'atrasadas', label: 'Atrasadas ou em risco', hot: true, emptyText: 'Nada atrasado.' },
@@ -30,13 +29,11 @@ export default async function hoje(main) {
   const render = ({ today, buckets }) => {
     const d = today;
     const [y, m, day] = d.split('-').map(Number);
-    const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hour12: false }).format(new Date()));
-    const greet = hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite';
     const n = (k) => buckets[k].length;
     clear(head,
       h('div',
         h('div.eyebrow', `${WD_LONG[weekdayOf(d)]}, ${day} de ${monthName(m)}${y !== new Date().getFullYear() ? ' de ' + y : ''}`),
-        h('h1.page-title', `${greet}, ${firstName(state.user.name)}`),
+        h('h1.page-title', 'Pendências'),
         h('p.sub', summaryText(buckets))),
       h('div.tools.hide-mobile',
         h('button.btn.btn-ghost', { type: 'button', onclick: () => taskModal(null, load) }, icon('plus', 18), 'Tarefa'),
@@ -60,7 +57,7 @@ export default async function hoje(main) {
         : null);
   };
 
-  clear(main, head, noticeCard(state.user.role), filterBar({ keys: ['cliente', 'responsavel'], values, store: 'hoje', onChange: load }), body,
+  clear(main, head, filterBar({ keys: ['cliente', 'responsavel'], values, store: 'hoje', onChange: load }), body,
     h('div.only-mobile', { style: { marginTop: '1rem' } }, h('button.btn.btn-ghost.btn-block', { type: 'button', onclick: () => taskModal(null, load) }, icon('plus', 18), 'Nova tarefa')),
     fab(() => ({ client_id: values.cliente })));
   await load();
