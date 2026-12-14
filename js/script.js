@@ -347,8 +347,9 @@
         };
         follow();
         $$('a, button, input, textarea').forEach(el => {
-            el.addEventListener('mouseenter', () => cursor.classList.add('is-hover'));
-            el.addEventListener('mouseleave', () => cursor.classList.remove('is-hover'));
+            const classe = el.matches('.whatsapp-float, .instagram-float') ? 'is-off' : 'is-hover';
+            el.addEventListener('mouseenter', () => cursor.classList.add(classe));
+            el.addEventListener('mouseleave', () => cursor.classList.remove(classe));
         });
 
         // Magnetic buttons
