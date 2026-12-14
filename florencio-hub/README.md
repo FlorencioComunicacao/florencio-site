@@ -247,6 +247,10 @@ Na ficha do cliente, o botão **Agenda do cliente** (ou "Agenda e relatório do 
 - **Como o cliente vê:** a agenda exatamente como aparece no celular do cliente (só visualização).
 - **Relatório:** resumo pronto para copiar (WhatsApp/e-mail), tabela dia a dia, atrasadas e concluídas, planilha CSV e impressão/PDF.
 
+## Abertura com a flor
+
+Ao abrir o Hub, as pétalas formam a flor e ela gira enquanto carrega; o dedo gira junto (`js/abertura.js`, desenho no `index.html`, estilo no `hub.css`). Dura pelo menos 1,3 s, sai quando a primeira tela está pronta e nunca passa de 8 s.
+
 ## Cache dos arquivos (velocidade)
 
 Em produção, o Worker reescreve o `index.html` para carregar o CSS e o JS por um endereço com a versão publicada (`/florencio-hub/v/<versão>/js/app.js`), usando o binding `CF_VERSION` (`version_metadata` em `wrangler.jsonc`). Esses arquivos são guardados no navegador por até 1 ano (`immutable`); a cada deploy a versão muda e o navegador baixa só o que é novo. Não precisa mais de Ctrl+F5 depois de uma atualização. Em `localhost`/`127.0.0.1` a reescrita fica desligada, para o desenvolvimento sempre ver o arquivo novo.

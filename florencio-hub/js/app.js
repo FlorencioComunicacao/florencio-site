@@ -108,11 +108,12 @@ async function boot() {
     state.client = me.client;
   } catch {
     clear(app, h('div.auth', h('div.auth-box', h('p', 'Não foi possível conectar ao Florêncio Hub. Verifique a internet e recarregue a página.'))));
+    window.fhAberturaFim?.();
     return;
   }
   startNotices(go);
   if (state.user) refreshNotices();
-  render();
+  try { await render(); } finally { window.fhAberturaFim?.(); }
 }
 
 async function render() {
