@@ -75,8 +75,9 @@ export default async function calendario(main) {
     for (const c of data.contents) {
       const push = (kind, date, time) => { if (kinds[kind] && date && date >= from && date <= to) events.push({ kind, date, time, c }); };
       push('publicacao', c.publish_at?.slice(0, 10), c.publish_at?.slice(11, 16));
-      push('producao', c.due_production, '');
-      push('aprovacao', c.due_approval, '');
+      // Só os prazos definidos à mão: os automáticos aparecem em Hoje e na Produção, para não lotar o calendário.
+      if (!c.due_auto?.production) push('producao', c.due_production, '');
+      if (!c.due_auto?.approval) push('aprovacao', c.due_approval, '');
     }
     events.sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || (a.time || '99').localeCompare(b.time || '99'));
     const byDay = {};

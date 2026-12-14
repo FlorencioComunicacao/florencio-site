@@ -59,6 +59,7 @@ const ICONS = {
   plus: 'M12 5v14M5 12h14',
   check: 'M5 12l5 5L20 7',
   x: 'M6 6l12 12M18 6L6 18',
+  sino: 'M6 16V11a6 6 0 0112 0v5l2 2H4zM10 21h4',
   left: 'M15 18l-6-6 6-6',
   right: 'M9 18l6-6-6-6',
   up: 'M18 15l-6-6-6 6',

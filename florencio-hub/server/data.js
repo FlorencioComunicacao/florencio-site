@@ -6,6 +6,8 @@ import {
 } from './lib.js';
 import { requireTeam, requireAdmin, requireUser, canSeeClient, teamClientFilter, isTeam, appOrigin } from './auth.js';
 import { mediaOut } from './files.js';
+import { deadlines } from '../js/prazos.js';
+import { notifyClient, notifyTeam } from './avisos.js';
 
 // ---------- Auxiliares ----------
 export async function logHistory(env, contentId, userId, action, detail = '') {
@@ -99,11 +101,12 @@ const CONTENT_LIST_SQL = `
   WHERE c.deleted_at IS NULL`;
 
 function listItem(r) {
+  const due = deadlines(r);
   return {
     id: r.id, title: r.title, format: r.format, status: r.status, client_id: r.client_id, client_name: r.client_name,
     profile_id: r.profile_id, profile_name: r.profile_name, profile_network: r.profile_network, profile_color: r.profile_color,
-    assignee_id: r.assignee_id, assignee_name: r.assignee_name, due_production: r.due_production,
-    due_approval: r.due_approval, publish_at: r.publish_at, published_url: r.published_url, thumb_id: r.thumb_id,
+    assignee_id: r.assignee_id, assignee_name: r.assignee_name, due_production: due.production,
+    due_approval: due.approval, due_auto: due.auto, publish_at: r.publish_at, published_url: r.published_url, thumb_id: r.thumb_id,
     last_version_status: r.last_version_status, last_version_number: r.last_version_number, is_demo: !!r.is_demo,
     pillar: r.pillar || '', funnel: r.funnel || '', publish_end: r.publish_end || '',
   };
@@ -189,7 +192,7 @@ function parseRoutine(b, partial = false) {
 }
 
 // ---------- Painel "Hoje" ----------
-async function today(env, user, url) {
+export async function today(env, user, url) {
   requireTeam(user);
   await generateRoutineTasks(env);
   const t = todayLocal(env);
@@ -234,8 +237,11 @@ async function today(env, user, url) {
   const pubDate = (c) => (c.publish_at || '').slice(0, 10);
   // Ordem de prioridade: atrasadas > hoje > ajustes > aguardando > próximas
   for (const c of items) {
-    if (production.includes(c.status) && c.due_production && c.due_production < t) put('atrasadas', { ...c, reason: `Produção atrasada (prazo ${fmtDateBr(c.due_production)})`, date: c.due_production });
-    else if (c.status === 'aguardando' && c.due_approval && c.due_approval < t) put('atrasadas', { ...c, reason: `Aprovação atrasada (prazo ${fmtDateBr(c.due_approval)})`, date: c.due_approval });
+    // Em risco: a publicação está perto e o conteúdo ainda não foi produzido ou aprovado.
+    const risk = pubDate(c) >= t && (pubDate(c) <= soon || c.due_auto.production) ? `Em risco: publica ${pubDate(c) === t ? 'hoje' : fmtDateBr(c.publish_at)} e ` : '';
+    const lateProduction = production.includes(c.status) && c.due_production && c.due_production < t && !(c.status === 'ajustes' && c.due_auto.production) && !(c.due_auto.production && pubDate(c) < t);
+    if (lateProduction) put('atrasadas', { ...c, risk: !!risk, reason: risk ? `${risk}ainda está em ${STATUS_LABEL[c.status]}` : `Produção atrasada (prazo ${fmtDateBr(c.due_production)})`, date: c.due_production });
+    else if (c.status === 'aguardando' && c.due_approval && c.due_approval < t) put('atrasadas', { ...c, risk: !!risk, reason: risk ? `${risk}o cliente ainda não aprovou` : `Aprovação atrasada (prazo ${fmtDateBr(c.due_approval)})`, date: c.due_approval });
     else if (c.status === 'aprovado' && c.publish_at && pubDate(c) < t) put('atrasadas', { ...c, reason: 'Publicação atrasada: ainda não programado', date: pubDate(c) });
     else if (c.status === 'programado' && c.publish_at && c.publish_at < `${now.date}T${now.time}`) put('atrasadas', { ...c, reason: 'Confirmar publicação', date: pubDate(c) });
     else if (production.includes(c.status) && c.publish_at && pubDate(c) < t) put('atrasadas', { ...c, reason: 'Data de publicação passou', date: pubDate(c) });
@@ -509,7 +515,7 @@ export async function dataRoutes(ctx) {
     const { fingerprint } = await buildSnapshot(env, c);
     const last = versions.results[0];
     return json({
-      content: { ...c, client_name: cl?.name, profile: prof, assignee_name: assignee?.name || null },
+      content: { ...c, deadlines: deadlines(c), client_name: cl?.name, profile: prof, assignee_name: assignee?.name || null },
       client: cl,
       media: media.map(mediaOut),
       versions: versions.results.map(({ fingerprint: f, ...v }) => ({ ...v, matches_current: f === fingerprint, link: approvalLink(env, url, v.id) })),
@@ -625,6 +631,7 @@ export async function dataRoutes(ctx) {
         throw e;
       }
       await logHistory(env, c.id, user.id, `Enviado para aprovação (versão ${number})`);
+      await notifyClient(ctx, c.client_id, { title: 'Conteúdo novo para aprovar', body: c.title, url: `aprovar/${id}`, tag: `aprovar-${c.id}` });
       version = { id, number };
     }
     const client = await DB.prepare('SELECT contact_name, contact_phone FROM clients WHERE id = ?').bind(c.client_id).first();
@@ -686,6 +693,7 @@ export async function dataRoutes(ctx) {
     const last = await lastVersion(env, c.id);
     await DB.prepare('INSERT INTO comments (id, content_id, version_id, user_id, kind, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .bind(uid(), c.id, last?.id || null, user.id, 'comentario', text, nowIso()).run();
+    if (last) await notifyClient(ctx, c.client_id, { title: `Comentário da Florêncio: ${c.title}`, body: text, url: `aprovar/${last.id}`, tag: `comentario-${c.id}` });
     return json({ ok: true });
   }
 
@@ -756,6 +764,7 @@ export async function dataRoutes(ctx) {
         .bind(uid(), c.id, v.id, user.id, decision === 'aprovado' ? 'aprovacao' : 'ajuste', note || 'Conteúdo aprovado.', nowIso()),
     ]);
     await logHistory(env, c.id, user.id, decision === 'aprovado' ? `Cliente aprovou a versão ${v.number}` : `Cliente pediu ajustes na versão ${v.number}`, note);
+    await notifyTeam(ctx, c.client_id, { title: decision === 'aprovado' ? `Aprovado: ${c.title}` : `Ajuste pedido: ${c.title}`, body: note || `${user.name} aprovou a versão ${v.number}.`, url: `conteudo/${c.id}`, tag: `decisao-${c.id}` });
     return json({ ok: true, status: decision });
   }
 
@@ -766,6 +775,8 @@ export async function dataRoutes(ctx) {
     if (!text) fail(400, 'Escreva o comentário.');
     await DB.prepare('INSERT INTO comments (id, content_id, version_id, user_id, kind, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .bind(uid(), c.id, v.id, user.id, 'comentario', text, nowIso()).run();
+    if (user.role === 'cliente') await notifyTeam(ctx, c.client_id, { title: `Comentário de ${user.name}: ${c.title}`, body: text, url: `conteudo/${c.id}`, tag: `comentario-${c.id}` });
+    else await notifyClient(ctx, c.client_id, { title: `Comentário da Florêncio: ${c.title}`, body: text, url: `aprovar/${v.id}`, tag: `comentario-${c.id}` });
     return json({ ok: true });
   }
 

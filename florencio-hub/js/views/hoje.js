@@ -3,9 +3,10 @@ import { api } from '../api.js';
 import { h, clear, icon, href, field, select, formData, busy, modal, toast, empty, todaySP, addDays, WD_LONG, weekdayOf, monthName, fmtDay, firstName } from '../ui.js';
 import { state, loadBoot, remember } from '../state.js';
 import { contentRow, filterBar, qs, newButton, fab } from './common.js';
+import { noticeCard } from '../avisos.js';
 
 const BUCKETS = [
-  { key: 'atrasadas', label: 'Atrasadas', hot: true, emptyText: 'Nada atrasado.' },
+  { key: 'atrasadas', label: 'Atrasadas ou em risco', hot: true, emptyText: 'Nada atrasado.' },
   { key: 'hoje', label: 'Para hoje', emptyText: 'Nada marcado para hoje.' },
   { key: 'ajustes', label: 'Ajustes pedidos pelos clientes', emptyText: 'Nenhum ajuste pendente.' },
   { key: 'aguardando', label: 'Aguardando aprovação', emptyText: 'Nada aguardando o cliente.' },
@@ -59,7 +60,7 @@ export default async function hoje(main) {
         : null);
   };
 
-  clear(main, head, filterBar({ keys: ['cliente', 'responsavel'], values, store: 'hoje', onChange: load }), body,
+  clear(main, head, noticeCard(state.user.role), filterBar({ keys: ['cliente', 'responsavel'], values, store: 'hoje', onChange: load }), body,
     h('div.only-mobile', { style: { marginTop: '1rem' } }, h('button.btn.btn-ghost.btn-block', { type: 'button', onclick: () => taskModal(null, load) }, icon('plus', 18), 'Nova tarefa')),
     fab(() => ({ client_id: values.cliente })));
   await load();
@@ -74,7 +75,7 @@ export default async function hoje(main) {
 
 function summaryText(b) {
   const parts = [];
-  if (b.atrasadas.length) parts.push(`${b.atrasadas.length} atrasada${b.atrasadas.length > 1 ? 's' : ''}`);
+  if (b.atrasadas.length) parts.push(`${b.atrasadas.length} em atraso ou risco`);
   if (b.hoje.length) parts.push(`${b.hoje.length} para hoje`);
   if (b.ajustes.length) parts.push(`${b.ajustes.length} com ajustes`);
   if (b.aguardando.length) parts.push(`${b.aguardando.length} aguardando aprovação`);

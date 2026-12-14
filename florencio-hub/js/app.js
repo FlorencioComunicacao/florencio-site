@@ -2,6 +2,7 @@
 import { api, setUnauthorizedHandler } from './api.js';
 import { h, clear, icon, flower, href, BASE, field, toast, formData, busy, modal, loading, firstName, todaySP, closeModals } from './ui.js';
 import { state, setNavigate, go, isAdmin } from './state.js';
+import { noticePanel, disableNotices, refreshNotices, startNotices } from './avisos.js';
 
 const views = {
   hoje: () => import('./views/hoje.js'),
@@ -106,6 +107,8 @@ async function boot() {
     clear(app, h('div.auth', h('div.auth-box', h('p', 'Não foi possível conectar ao Florêncio Hub. Verifique a internet e recarregue a página.'))));
     return;
   }
+  startNotices(go);
+  if (state.user) refreshNotices();
   render();
 }
 
@@ -242,7 +245,9 @@ function accountModal() {
     const form = h('form',
       h('p.muted.small', `${u.name} · ${u.email}`),
       u.role !== 'cliente' ? h('a.btn.btn-light.btn-sm', { href: href('conectores'), onclick: () => close(), style: { marginTop: '.6rem' } }, icon('link', 16), 'Conectar assistente de IA (Muse)') : null,
-      h('h3', { style: { margin: '1rem 0 .6rem', fontSize: '.95rem' } }, 'Trocar senha'),
+      h('h3', { style: { margin: '1rem 0 .6rem', fontSize: '.95rem' } }, 'Avisos no celular'),
+      noticePanel(u.role),
+      h('h3', { style: { margin: '1.2rem 0 .6rem', fontSize: '.95rem' } }, 'Trocar senha'),
       err,
       field('Senha atual', h('input', { type: 'password', name: 'current', autocomplete: 'current-password', required: true })),
       field('Nova senha', h('input', { type: 'password', name: 'password', autocomplete: 'new-password', minLength: 8, required: true }), 'Mínimo de 8 caracteres.'),
@@ -264,6 +269,7 @@ function accountModal() {
 }
 
 async function logout() {
+  await disableNotices();
   try { await api('/auth/logout', { method: 'POST' }); } catch { /* */ }
   state.user = null; state.client = null; state.boot = null;
   document.querySelectorAll('.overlay').forEach((o) => o.remove());

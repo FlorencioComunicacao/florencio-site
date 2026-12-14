@@ -289,3 +289,11 @@ Ficha do cliente › **Apresentações**. Um HTML para o cliente, outro completo
 - Nunca coloque o HTML ou os CSVs no repositório: tudo na raiz é público. Os arquivos ficam no armazenamento privado.
 
 Testar as duas áreas: com `npm run dev` ligado, `node florencio-hub/tests/planejamento.mjs`.
+
+## Prazos automáticos e avisos no celular
+
+- **Prazos** (`js/prazos.js`): com data de publicação e o prazo em branco, o Hub calcula em dias úteis. Reel e vídeo: produção 5 dias antes, aprovação 2. Post e carrossel: 4 e 2. Stories: 2 e 1. O cálculo não é gravado; preencher o campo no cartão substitui o automático. Conteúdo com prazo vencido e publicação próxima aparece em Hoje como "Em risco".
+- **Avisos** (`server/avisos.js`, `sw.js`, `js/avisos.js`): notificações push do próprio navegador, sem serviço contratado. No iPhone e no iPad, só com o Hub na Tela de Início (iOS 16.4+). Cada pessoa liga em Minha conta ou no cartão da tela inicial.
+- O resumo do dia sai pelo cron `*/10 * * * *`, na hora que a pessoa escolheu (padrão 8h), uma vez por dia e só se houver algo. Envio para aprovação, decisão e comentário avisam na hora.
+- As chaves são geradas no primeiro uso e ficam na tabela `app_keys`. A parte privada nunca sai do servidor. Apagar essa linha obriga todos a ativar de novo.
+- Teste: `PUSH_TEST=1` em `.dev.vars` e `node florencio-hub/tests/avisos.mjs`. Nunca use `PUSH_TEST` em produção.

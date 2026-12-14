@@ -14,6 +14,7 @@ import { instagramRoutes, syncDue } from './instagram.js';
 import { analysisRoutes, weeklyAnalyses } from './analysis.js';
 import { editRoutes } from './edicao.js';
 import { importRoutes } from './importar.js';
+import { noticeRoutes, dailyNotices } from './avisos.js';
 import { presentationRoutes, servePresentation } from './apresentacoes.js';
 
 const SECURITY_HEADERS = {
@@ -46,8 +47,9 @@ export default {
     return env.ASSETS.fetch(request);
   },
 
-  // De hora em hora: atualiza os números do Instagram (uma conta por rodada) e, às segundas, gera a análise semanal da IA.
+  // A cada 10 minutos: resumo do dia no celular. De hora em hora: números do Instagram (uma conta por rodada) e, às segundas, a análise da IA.
   async scheduled(event, env, ctx) {
+    if (event.cron !== '17 * * * *') return ctx.waitUntil(dailyNotices(env, new Date(event.scheduledTime || Date.now())).catch((e) => console.error('Avisos', e && e.stack)));
     ctx.waitUntil(syncDue(env).then(() => weeklyAnalyses(env)));
   },
 };
@@ -65,7 +67,7 @@ async function handleApi(request, env, url, exec) {
     }
     const user = await loadUser(request, env);
     const ctx = { request, env, url, path, method, user, exec };
-    for (const routes of [publicRoutes, authRoutes, proposalRoutes, planRoutes, agendaRoutes, tokenRoutes, editRoutes, importRoutes, presentationRoutes, analysisRoutes, instagramRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes]) {
+    for (const routes of [publicRoutes, authRoutes, noticeRoutes, proposalRoutes, planRoutes, agendaRoutes, tokenRoutes, editRoutes, importRoutes, presentationRoutes, analysisRoutes, instagramRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes]) {
       const res = await routes(ctx);
       if (res) return res;
     }
@@ -108,6 +110,7 @@ async function handleApp(request, env, url) {
   }
   let out = new Response(res.body, res);
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v);
+  if (url.pathname === BASE + '/sw.js') out.headers.set('cache-control', 'no-cache');
   if ((out.headers.get('content-type') || '').includes('text/html')) {
     out.headers.set('cache-control', 'no-cache');
     const ver = assetVersion(env, url);

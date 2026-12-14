@@ -23,7 +23,8 @@ export default async function producao(main) {
         h('span', FORMAT[c.format]),
         c.assignee_name ? h('span', c.assignee_name) : null,
         c.publish_at ? h('span', { style: c.publish_at.slice(0, 10) < todaySP() && c.status !== 'publicado' ? { color: 'var(--danger)' } : null }, '▶ ' + fmtDateTime(c.publish_at)) : null,
-        c.due_production && ['ideia', 'producao', 'revisao', 'ajustes'].includes(c.status) ? h('span', 'Prazo ' + fmtDay(c.due_production)) : null,
+        c.due_production && ['ideia', 'producao', 'revisao', 'ajustes'].includes(c.status) ? h('span', { style: c.due_production < todaySP() ? { color: 'var(--danger)', fontWeight: 600 } : null }, (c.due_production < todaySP() ? 'Em risco · prazo ' : 'Prazo ') + fmtDay(c.due_production))
+          : c.due_approval && c.status === 'aguardando' ? h('span', { style: c.due_approval < todaySP() ? { color: 'var(--danger)', fontWeight: 600 } : null }, 'Aprovar até ' + fmtDay(c.due_approval)) : null,
         c.is_demo ? h('span.badge.demo-tag', 'Exemplo') : null));
 
     if (isMobile()) {

@@ -5,6 +5,7 @@ import { state, go, isTeam } from '../state.js';
 import { viewer, videoLink } from './viewer.js';
 import { clientPlansSection } from './planos.js';
 import { homeSection as agendaSection } from './agenda.js';
+import { noticeCard } from '../avisos.js';
 
 const LABEL = { pendente: 'Para aprovar', aprovado: 'Aprovado', ajustes: 'Ajuste pedido', substituida: 'Substituído' };
 
@@ -26,6 +27,7 @@ export async function home(main) {
       h('div.eyebrow', state.client?.name || ''),
       h('h1', `Olá, ${firstName(state.user.name)}`),
       h('p.muted', { style: { marginTop: '.3rem' } }, pending.length ? `Você tem ${pending.length} conteúdo${pending.length > 1 ? 's' : ''} para aprovar.` : 'Nada aguardando sua aprovação agora.')),
+    noticeCard('cliente'),
     agendaBox,
     plans,
     pending.length ? h('section',

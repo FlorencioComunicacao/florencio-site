@@ -176,7 +176,7 @@ const TOOLS = [
       const c = d.content;
       return {
         ...post({ ...c, client_name: d.client?.name || c.client_name }), briefing: c.briefing, legenda: c.caption,
-        prazo_producao: c.due_production, prazo_aprovacao: c.due_approval, link_publicado: c.published_url || null,
+        prazo_producao: c.deadlines?.production || c.due_production, prazo_aprovacao: c.deadlines?.approval || c.due_approval, link_publicado: c.published_url || null,
         versoes: (d.versions || []).map((v) => ({ numero: v.number, situacao: v.status, enviada: v.created_at, decidida: v.decided_at })),
         comentarios: (d.comments || []).slice(-30).map((x) => ({ de: x.user_name, tipo: x.kind, texto: x.body, em: x.created_at })),
       };

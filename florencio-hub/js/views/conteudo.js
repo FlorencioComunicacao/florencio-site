@@ -2,10 +2,11 @@
 import { api, mediaUrl, Upload, uploadsFor, onUploadsChange, getUploadConfig } from '../api.js';
 import {
   h, clear, icon, href, field, select, formData, busy, modal, toast, confirmDialog, copyText,
-  FORMAT, STATUS, VERSION_STATUS, PILLAR, FUNNEL, statusBadge, fmtStamp, fmtDateTime, fmtSize, todaySP,
+  FORMAT, STATUS, VERSION_STATUS, PILLAR, FUNNEL, statusBadge, fmtDay, fmtStamp, fmtDateTime, fmtSize, todaySP,
 } from '../ui.js';
 import { state, loadBoot, go, profilesOf } from '../state.js';
 import { viewer, videoLink } from './viewer.js';
+import { deadlines } from '../prazos.js';
 
 const EDITABLE = ['title', 'profile_id', 'format', 'pillar', 'funnel', 'assignee_id', 'due_production', 'due_approval', 'publish_at', 'briefing', 'caption', 'internal_notes'];
 const CAPTION_LIMIT = 2200;
@@ -40,6 +41,7 @@ export default async function conteudo(main, { id }) {
   };
   form.addEventListener('input', markDirty);
   form.addEventListener('change', markDirty);
+  form.addEventListener('input', () => showDeadlines());
 
   const currentFields = () => {
     const d = formData(form);
@@ -52,6 +54,15 @@ export default async function conteudo(main, { id }) {
   const titleInput = h('input.title-input', { type: 'text', name: 'title', 'aria-label': 'Título', maxLength: 200, value: data.content.title });
   titleInput.addEventListener('input', markDirty);
 
+  // Prazo em branco = automático, calculado pela data de publicação. Mostra a data que está valendo.
+  const showDeadlines = () => {
+    const v = (n) => form.querySelector(`[name=${n}]`)?.value || '';
+    const d = deadlines({ publish_at: v('publish_at'), format: v('format'), due_production: v('due_production'), due_approval: v('due_approval') });
+    for (const [name, k] of [['due_production', 'production'], ['due_approval', 'approval']]) {
+      const hint = form.querySelector(`[name=${name}]`)?.parentElement.querySelector('.hint');
+      if (hint) hint.textContent = d.auto[k] ? `Automático: ${fmtDay(d[k])}. Preencha para mudar.` : d[k] ? 'Definido pela equipe. Apague para voltar ao automático.' : 'Calculado quando houver data de publicação.';
+    }
+  };
   const renderForm = () => {
     const c = data.content;
     const profiles = profilesOf(c.client_id);
@@ -70,9 +81,9 @@ export default async function conteudo(main, { id }) {
           field('Etapa do funil', select('funnel', [{ value: '', label: 'Sem etapa' }, ...Object.entries(FUNNEL).map(([value, label]) => ({ value, label }))], c.funnel || ''), 'Para que serve: atrair, nutrir ou vender.')),
         field('Responsável', select('assignee_id', [{ value: '', label: 'Sem responsável' }, ...state.boot.team.map((t) => ({ value: t.id, label: t.name }))], c.assignee_id || '')),
         h('div.grid-3',
-          field('Prazo interno de produção', h('input', { type: 'date', name: 'due_production', value: c.due_production || '' })),
-          field('Prazo de aprovação', h('input', { type: 'date', name: 'due_approval', value: c.due_approval || '' })),
-          field('Publicação prevista', h('input', { type: 'datetime-local', name: 'publish_at', value: c.publish_at || '' })))),
+          field('Publicação prevista', h('input', { type: 'datetime-local', name: 'publish_at', value: c.publish_at || '' })),
+          field('Prazo interno de produção', h('input', { type: 'date', name: 'due_production', value: c.due_production || '' }), ' '),
+          field('Prazo de aprovação', h('input', { type: 'date', name: 'due_approval', value: c.due_approval || '' }), ' '))),
       h('div.card',
         h('h3', 'Roteiro ou briefing'),
         h('textarea.tall', { name: 'briefing', placeholder: 'Roteiro, ideia, referências…', 'aria-label': 'Roteiro ou briefing' }, c.briefing || '')),
@@ -83,6 +94,7 @@ export default async function conteudo(main, { id }) {
         h('h3', 'Notas internas', h('span.badge', 'Só a equipe vê')),
         h('textarea', { name: 'internal_notes', placeholder: 'Combinados, observações da produção…', 'aria-label': 'Notas internas' }, c.internal_notes || '')),
       h('button', { type: 'submit', hidden: true }));
+    showDeadlines();
   };
 
   const applyDraft = () => {

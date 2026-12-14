@@ -50,8 +50,8 @@
   // IA Florêncio: Workers AI da Cloudflare, sem chave e com cota gratuita diária.
   "ai": { "binding": "AI" },
 
-  // De hora em hora: atualiza os números do Instagram dos clientes conectados.
-  "triggers": { "crons": ["17 * * * *"] },
+  // De hora em hora (minuto 17): números do Instagram. A cada 10 minutos: resumo do dia no celular, na hora que cada pessoa escolheu.
+  "triggers": { "crons": ["17 * * * *", "*/10 * * * *"] },
 
   // Identificador da versão publicada: usado para guardar JS/CSS no navegador até o próximo deploy.
   "version_metadata": { "binding": "CF_VERSION" },
