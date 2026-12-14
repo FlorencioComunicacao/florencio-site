@@ -26,16 +26,20 @@ const savedLabel = (p) => p.state_updated_at
 export function plansCard(clientId) {
   const card = h('div.card');
   const admin = isAdmin();
+  let showOld = false;
   const load = async () => {
     let plans = [];
     try { ({ plans } = await api(`/plans?client=${clientId}&todos=1`)); } catch (x) { clear(card, h('h3', 'Planos e programação'), h('p.small.muted', x.message)); return; }
+    const old = plans.filter((p) => p.archived).length;
+    if (!showOld) plans = plans.filter((p) => !p.archived);
     clear(card,
       h('h3', 'Planos e programação', admin ? h('button.btn.btn-light.btn-sm', { type: 'button', onclick: () => newPlanModal(clientId, load) }, icon('upload', 16), 'Enviar plano') : null),
       plans.length ? h('div.rowlist', plans.map((p) => h('div',
         h('a.r-main', { href: href(`planos/${p.id}`) }, h('b', p.title),
           h('small', [p.period, p.visible_client ? 'visível para o cliente' : 'só para a equipe', p.archived ? 'arquivado' : null].filter(Boolean).join(' · '))),
         h('a.btn.btn-ghost.btn-sm', { href: href(`planos/${p.id}`) }, 'Abrir'))))
-        : h('p.small.muted', 'Envie o HTML de um plano de ação ou cronograma. A equipe e o cliente abrem aqui no Hub, e as marcações ficam salvas para todos.'));
+        : h('p.small.muted', 'Envie o HTML de um plano de ação ou cronograma. A equipe e o cliente abrem aqui no Hub, e as marcações ficam salvas para todos.'),
+      old ? h('button.link-btn.small', { type: 'button', style: { marginTop: '.5rem' }, onclick: () => { showOld = !showOld; load(); } }, showOld ? 'Ocultar arquivados' : `Ver arquivados (${old})`) : null);
   };
   load();
   return card;

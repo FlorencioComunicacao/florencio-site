@@ -556,10 +556,14 @@ button.item { width: 100%; text-align: left; font: inherit; color: inherit; back
 .ag-tag { font-size: .7rem; font-weight: 600; padding: .1rem .45rem; border-radius: 99px; background: var(--mint-soft); color: var(--petroleo); white-space: nowrap; }
 .ag-tag.warn { background: #FFF1D6; color: #8A5A0B; }
 .ad { max-width: 720px; }
-.ad-nav { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 40px; }
-.ad-nav .link-btn { white-space: nowrap; display: inline-flex; align-items: center; gap: .2rem; min-height: 40px; text-decoration: none; }
-.ad-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .35rem; transition: opacity .2s; }
-.ad-strip.loading { opacity: .5; }
+.ad-nav { display: flex; align-items: center; gap: .6rem; min-height: 40px; margin-bottom: .3rem; }
+.ad-month { font-weight: 600; flex: 1; }
+.ad-month::first-letter { text-transform: uppercase; }
+.ad-arrows { display: none; }
+@media (hover: hover) and (pointer: fine) { .ad-arrows { display: inline-flex; } } /* no celular, basta deslizar */
+.ad-strip { position: relative; display: flex; gap: .35rem; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.ad-strip::-webkit-scrollbar { display: none; }
+.ad-strip .ad-day { flex: 0 0 calc((100% - 6 * .35rem) / 7); scroll-snap-align: start; }
 .ad-day { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: .45rem 0 .5rem; min-height: 64px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); color: var(--ink); font: inherit; cursor: pointer; }
 .ad-day small { font-size: .7rem; color: var(--muted); }
 .ad-day b { font-size: 1.1rem; font-weight: 600; line-height: 1.25; }
@@ -571,7 +575,7 @@ button.item { width: 100%; text-align: left; font: inherit; color: inherit; back
 .ad-day.past:not(.on) { background: transparent; }
 .ad-day.on { background: var(--petroleo); border-color: var(--petroleo); color: var(--off); }
 .ad-day.on small { color: inherit; opacity: .85; }
-.ad-day:focus-visible { outline: 2px solid var(--petroleo-light); outline-offset: 2px; }
+.ad-day:focus-visible { outline: 2px solid var(--petroleo-light); outline-offset: -3px; }
 .ad-head { display: flex; align-items: flex-end; justify-content: space-between; gap: .8rem; margin: 1.2rem 0 .5rem; }
 .ad-head h2 { font-size: 1.4rem; line-height: 1.2; margin: 0; }
 .ad-head h2::first-letter, .ad-head p::first-letter { text-transform: uppercase; }

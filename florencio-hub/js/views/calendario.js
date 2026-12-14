@@ -47,7 +47,7 @@ export default async function calendario(main) {
     const first = anchor.slice(0, 8) + '01';
     const [y, m] = anchor.split('-').map(Number);
     const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
-    if (mode === 'lista') return current() ? { from: today, to: later(last, addDays(today, 13)) } : { from: first, to: last };
+    if (mode === 'lista') return current() ? { from: today, to: new Date(Date.UTC(y, m + 1, 0)).toISOString().slice(0, 10) } : { from: first, to: last }; // de hoje ao fim do mês seguinte
     if (current()) { // da semana atual em diante; no fim do mês, avança para o seguinte
       const start = addDays(today, -weekdayOf(today));
       return { from: start, to: later(addDays(last, 6 - weekdayOf(last)), addDays(start, 27)) };
@@ -96,7 +96,7 @@ export default async function calendario(main) {
         : `${monthName(m)} ${y}`;
     const step = (dir) => {
       if (mode === 'semana') anchor = addDays(past ? anchor : from, 7 * dir);
-      else { const d = new Date(Date.UTC(y, m - 1 + dir, 1)); anchor = d.toISOString().slice(0, 10); }
+      else { const d = new Date(Date.UTC(y, m - 1 + dir * (mode === 'lista' && now ? 2 : 1), 1)); anchor = d.toISOString().slice(0, 10); }
       load();
     };
     const segBtn = (id, text) => h(`button${mode === id ? '.on' : ''}`, { type: 'button', 'aria-pressed': String(mode === id), onclick: () => { mode = id; load(); } }, text);

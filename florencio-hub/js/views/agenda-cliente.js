@@ -24,6 +24,7 @@ function periodFor(preset, base) {
     const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10), ahead = addDays(base, 13);
     return [`${base.slice(0, 7)}-01`, last > ahead ? last : ahead];
   }
+  if (preset === '2meses') return [monday(base), addDays(base, 55)];
   return [monday(base), addDays(base, 13)];
 }
 
@@ -87,7 +88,7 @@ export default async function agendaCliente(main, { id }) {
   };
 
   const shift = (dir) => {
-    const len = preset === 'semana' ? 7 : preset === '2semanas' ? 14 : (Date.parse(to) - Date.parse(from)) / 86400e3 + 1;
+    const len = preset === 'semana' ? 7 : preset === '2semanas' ? 14 : preset === '2meses' ? 56 : (Date.parse(to) - Date.parse(from)) / 86400e3 + 1;
     if (preset === 'mes') {
       const [y, m] = from.split('-').map(Number);
       [from, to] = periodFor('mes', new Date(Date.UTC(y, m - 1 + dir, 1)).toISOString().slice(0, 10));
@@ -110,7 +111,7 @@ export default async function agendaCliente(main, { id }) {
     clear(periodBox,
       h('button.icon-btn', { type: 'button', 'aria-label': 'Período anterior', onclick: () => shift(-1) }, icon('left')),
       h('button.icon-btn', { type: 'button', 'aria-label': 'Próximo período', onclick: () => shift(1) }, icon('right')),
-      h('div.seg', presetBtn('semana', 'Semana'), presetBtn('2semanas', '2 semanas'), presetBtn('mes', 'Mês')),
+      h('div.seg', presetBtn('semana', 'Semana'), presetBtn('2semanas', '2 semanas'), presetBtn('mes', 'Mês'), presetBtn('2meses', '2 meses')),
       h('span.ac-dates', fromIn, h('span', 'até'), toIn, h('button.btn.btn-light.btn-sm', { type: 'button', onclick: apply }, 'Ver')));
   };
 
