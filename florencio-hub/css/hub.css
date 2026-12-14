@@ -544,9 +544,6 @@ button.ev { width: 100%; text-align: left; font: inherit; font-size: .74rem; col
 .ev.k-tarefa.done, .task-row.done .t, .ag-row.done .t { text-decoration: line-through; opacity: .6; }
 button.item { width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px solid var(--line); cursor: pointer; }
 .task-row.side-cliente .thumb { background: #FFF1D6; color: #8A5A0B; }
-.ag-week { display: flex; flex-direction: column; gap: .2rem; }
-.ag-day { font-weight: 600; font-size: .85rem; color: var(--muted); text-transform: capitalize; margin: 1rem 0 .4rem; }
-.ag-day.is-today { color: var(--petroleo); }
 .ag-list { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .ag-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: .7rem; align-items: center; padding: .7rem .8rem; border-bottom: 1px solid var(--line); text-decoration: none; color: inherit; }
 .ag-row:last-child { border-bottom: 0; }
@@ -556,12 +553,34 @@ button.item { width: 100%; text-align: left; font: inherit; color: inherit; back
 .ag-row.mine .ic { background: #FFF1D6; color: #8A5A0B; }
 .ag-check { width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid #C9932E; background: #fff; display: grid; place-items: center; cursor: pointer; color: transparent; padding: 0; }
 .ag-check.on { background: #C9932E; color: #fff; }
-.ag-empty { padding: .7rem .8rem; font-size: .85rem; color: var(--muted); }
 .ag-tag { font-size: .7rem; font-weight: 600; padding: .1rem .45rem; border-radius: 99px; background: var(--mint-soft); color: var(--petroleo); white-space: nowrap; }
 .ag-tag.warn { background: #FFF1D6; color: #8A5A0B; }
-.ag-nav { display: flex; align-items: center; gap: .4rem; margin: .4rem 0 .2rem; }
-.ag-nav .period { font-weight: 600; flex: 1; text-align: center; text-transform: capitalize; }
-.ag-menu { display: flex; justify-content: center; margin: .3rem 0 .2rem; }
+.ad { max-width: 720px; }
+.ad-nav { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 40px; }
+.ad-nav .link-btn { white-space: nowrap; display: inline-flex; align-items: center; gap: .2rem; min-height: 40px; text-decoration: none; }
+.ad-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .35rem; transition: opacity .2s; }
+.ad-strip.loading { opacity: .5; }
+.ad-day { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: .45rem 0 .5rem; min-height: 64px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); color: var(--ink); font: inherit; cursor: pointer; }
+.ad-day small { font-size: .7rem; color: var(--muted); }
+.ad-day b { font-size: 1.1rem; font-weight: 600; line-height: 1.25; }
+.ad-day i { width: 6px; height: 6px; border-radius: 50%; margin-top: 2px; }
+.ad-day i.todo { background: #C9932E; }
+.ad-day i.ok { background: var(--petroleo-light); }
+.ad-day i.info { background: var(--line-2); }
+.ad-day.is-today { border-color: var(--petroleo); }
+.ad-day.past:not(.on) { background: transparent; }
+.ad-day.on { background: var(--petroleo); border-color: var(--petroleo); color: var(--off); }
+.ad-day.on small { color: inherit; opacity: .85; }
+.ad-day:focus-visible { outline: 2px solid var(--petroleo-light); outline-offset: 2px; }
+.ad-head { display: flex; align-items: flex-end; justify-content: space-between; gap: .8rem; margin: 1.2rem 0 .5rem; }
+.ad-head h2 { font-size: 1.4rem; line-height: 1.2; margin: 0; }
+.ad-head h2::first-letter, .ad-head p::first-letter { text-transform: uppercase; }
+.ad-head p { margin: 0; }
+.ad-count { font-size: .85rem; font-weight: 600; color: #8A5A0B; white-space: nowrap; }
+.ad-count.ok { color: var(--petroleo); }
+.ad-sec h3 { font-size: .9rem; font-weight: 600; margin: 1.2rem 0 .45rem; }
+.ad-empty { margin-top: .6rem; padding: 1.1rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .7rem; }
+.ad-empty p { margin: 0; }
 
 /* ---------- Agenda do cliente (equipe) ---------- */
 .ac-period { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .4rem 0 1rem; }

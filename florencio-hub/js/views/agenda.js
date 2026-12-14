@@ -1,7 +1,7 @@
-// Agenda do cliente: por dia, os posts programados, as tarefas dele (que ele marca como feitas)
-// e o que a Florêncio está fazendo.
+// Agenda do cliente: um dia por vez, com as tarefas dele primeiro (que ele marca como feitas),
+// depois os posts programados e o que a Florêncio está fazendo.
 import { api } from '../api.js';
-import { h, clear, icon, href, toast, todaySP, addDays, weekdayOf, onNewDay, WD_LONG, FORMAT } from '../ui.js';
+import { h, clear, icon, href, toast, todaySP, addDays, weekdayOf, monthName, onNewDay, WD_LONG, FORMAT } from '../ui.js';
 
 // Como o cliente vê a situação de um post (igual ao servidor).
 export const CLIENT_POST = {
@@ -64,69 +64,96 @@ function taskRow(t, refresh) {
     h('span.ag-tag', done ? 'Feito' : 'Florêncio'));
 }
 
-export function daysView(from, to, data, refresh, { skipEmpty = false } = {}) {
-  const today = todaySP();
-  const out = [];
-  for (let d = from; d <= to; d = addDays(d, 1)) {
+// Agenda de um dia só. Abre em hoje; os outros dias ficam no seletor (7 por vez, para a frente ou para trás).
+// getData(de, ate) devolve { tasks, posts }. Com readOnly, as tarefas aparecem mas não podem ser marcadas.
+export async function dayAgenda(getData, { readOnly = false } = {}) {
+  let start = todaySP(); // primeiro dia do seletor
+  let sel = start; // dia aberto
+  let data = { tasks: [], posts: [] };
+  let last = 0;
+  const strip = h('div.ad-strip', { role: 'group', 'aria-label': 'Escolher o dia' });
+  const nav = h('div.ad-nav');
+  const day = h('div.ad-body', { 'aria-live': 'polite' });
+  const el = h('div.ad', nav, strip, day);
+
+  const of = (d) => {
+    const tasks = data.tasks.filter((t) => t.date === d);
     const posts = data.posts.filter((p) => p.date === d);
-    const mine = data.tasks.filter((t) => t.date === d && t.can_check);
-    const ours = data.tasks.filter((t) => t.date === d && !t.can_check);
-    if (skipEmpty && !posts.length && !mine.length && !ours.length && d !== today) continue;
-    out.push(h(`div.ag-day${d === today ? '.is-today' : ''}`, dayLabel(d, today)),
-      h('div.ag-list', posts.length || mine.length || ours.length
-        ? [...posts.map(postRow), ...mine.map((t) => taskRow(t, refresh)), ...ours.map((t) => taskRow(t, refresh))]
-        : h('div.ag-empty', 'Nada programado.')));
-  }
-  return out;
-}
-
-// Seção da tela inicial: hoje e os próximos 6 dias.
-export async function homeSection() {
-  const wrap = h('section');
-  const today = todaySP();
-  const to = addDays(today, 6);
-  const render = async () => {
-    let data;
-    try { data = await load(today, to); } catch { clear(wrap); return; }
-    if (!data.posts.length && !data.tasks.length) { clear(wrap); return; }
-    const pendingMine = data.tasks.filter((t) => t.can_check && t.status === 'aberta' && t.date === today).length;
-    clear(wrap,
-      h('h2.section-title', { style: { margin: '1rem 0 .2rem' } }, 'Sua agenda'),
-      h('p.small.muted', pendingMine ? `Hoje você tem ${pendingMine} tarefa${pendingMine > 1 ? 's' : ''} para marcar.` : 'Posts programados, suas tarefas e o que a Florêncio está fazendo.'),
-      h('div.ag-week', daysView(today, to, data, render, { skipEmpty: true })),
-      h('p', { style: { marginTop: '.7rem' } }, h('a.btn.btn-light.btn-sm', { href: href('agenda') }, icon('calendario', 16), 'Ver agenda completa')));
+    const mine = tasks.filter((t) => t.can_check);
+    const approve = posts.filter((p) => p.approve_version_id);
+    return {
+      mine, approve, posts: posts.filter((p) => !p.approve_version_id), ours: tasks.filter((t) => !t.can_check),
+      total: mine.length + approve.length, open: mine.filter((t) => t.status === 'aberta').length + approve.length, any: tasks.length + posts.length,
+    };
   };
-  await render();
-  return wrap;
-}
 
-// Página completa: sempre de hoje em diante, 7 dias por vez. Os dias passados aparecem só quando a pessoa pede.
-export default async function agenda(main) {
-  let start = todaySP();
-  let past = false;
-  const nav = h('div.ag-nav');
-  const menu = h('div.ag-menu');
-  const body = h('div');
-  const render = async () => {
+  const show = async (from, d) => {
+    const turn = ++last;
+    start = from; sel = d;
+    strip.classList.add('loading');
+    try {
+      const got = await getData(from, addDays(from, 6));
+      if (turn !== last) return;
+      data = got; render();
+    } catch (x) { if (turn === last) { data = { tasks: [], posts: [] }; render(); clear(day, h('p.muted', x.message)); } }
+    strip.classList.remove('loading');
+  };
+  const refresh = () => show(start, sel);
+  const pick = (d) => { sel = d; render(); };
+  const toToday = () => show(todaySP(), todaySP());
+
+  const chip = (d, today) => {
+    const x = of(d);
+    const state = x.open ? 'todo' : x.total ? 'ok' : x.any ? 'info' : 'none';
+    const said = x.open ? `${x.open} para fazer` : x.total ? 'tudo feito' : x.any ? 'sem tarefas suas' : 'nada programado';
+    return h(`button.ad-day${d === sel ? '.on' : ''}${d === today ? '.is-today' : ''}${d < today ? '.past' : ''}`, {
+      type: 'button', 'aria-pressed': String(d === sel), 'aria-label': `${dayLabel(d, today)}: ${said}`, onclick: () => pick(d),
+    }, h('small', d === today ? 'hoje' : WD_LONG[weekdayOf(d)].slice(0, 3)), h('b', String(Number(d.slice(8)))), h(`i.${state}`));
+  };
+
+  const section = (title, rows) => (rows.length ? h('section.ad-sec', h('h3', title), h('div.ag-list', rows)) : null);
+
+  const render = () => {
     const today = todaySP();
-    if (!past && start < today) start = today;
-    const atToday = !past && start === today;
-    const end = addDays(start, 6);
+    const x = of(sel);
     clear(nav,
-      h('button.icon-btn', { type: 'button', 'aria-label': '7 dias anteriores', disabled: atToday, onclick: () => { start = addDays(start, -7); render(); } }, icon('left')),
-      h('span.period', `${Number(start.slice(8))}/${start.slice(5, 7)} a ${Number(end.slice(8))}/${end.slice(5, 7)}`),
-      h('button.icon-btn', { type: 'button', 'aria-label': 'Próximos 7 dias', onclick: () => { start = addDays(start, 7); render(); } }, icon('right')),
-      start !== today ? h('button.btn.btn-ghost.btn-sm', { type: 'button', onclick: () => { start = todaySP(); render(); } }, 'Hoje') : null);
-    clear(menu, h(`button.ftoggle${past ? '.on' : ''}`, { type: 'button', 'aria-pressed': String(past), onclick: () => { past = !past; start = past ? addDays(todaySP(), -7) : todaySP(); render(); } },
-      icon(past ? 'check' : 'clock', 14), 'Mostrar dias passados'));
-    let data;
-    try { data = await load(start, end); } catch (x) { clear(body, h('p.muted', x.message)); return; }
-    clear(body, daysView(start, end, data, render));
+      h('button.link-btn.small', { type: 'button', onclick: () => show(addDays(start, -7), addDays(start, -1)) }, icon('left', 14), 'Dias anteriores'),
+      sel !== today || start !== today ? h('button.btn.btn-light.btn-sm', { type: 'button', 'aria-label': 'Voltar para hoje', onclick: toToday }, 'Hoje') : null,
+      h('button.link-btn.small', { type: 'button', onclick: () => show(addDays(start, 7), addDays(start, 7)) }, 'Próximos dias', icon('right', 14)));
+    clear(strip, [0, 1, 2, 3, 4, 5, 6].map((n) => chip(addDays(start, n), today)));
+
+    const name = sel === today ? 'Hoje' : sel === addDays(today, 1) ? 'Amanhã' : sel === addDays(today, -1) ? 'Ontem' : '';
+    const date = `${WD_LONG[weekdayOf(sel)]}, ${Number(sel.slice(8))} de ${monthName(Number(sel.slice(5, 7)))}`;
+    const made = x.total - x.open;
+    const next = [1, 2, 3, 4, 5, 6].map((n) => addDays(sel, n)).find((d) => d <= addDays(start, 6) && of(d).total);
+    clear(day,
+      h('div.ad-head',
+        h('div', h('h2', name || date), name ? h('p.small.muted', date) : null),
+        x.total ? h('span.ad-count', { class: x.open ? '' : 'ok' }, x.open ? `${made} de ${x.total} ${x.total === 1 ? 'feita' : 'feitas'}` : 'Tudo feito') : null),
+      x.total ? h('div.ac-bar', h('i', { style: { width: `${Math.round((made / x.total) * 100)}%` } })) : null,
+      section('Para você fazer', [...x.approve.map(postRow), ...x.mine.map((t) => taskRow(t, readOnly ? null : refresh))]),
+      !x.total ? h('div.ad-empty', h('p', sel < today ? 'Você não tinha tarefas neste dia.' : `Nada para você fazer ${name ? name.toLowerCase() : 'neste dia'}.`),
+        next ? h('button.btn.btn-light.btn-sm', { type: 'button', onclick: () => pick(next) }, `Ver ${next === today ? 'hoje' : next === addDays(today, 1) ? 'amanhã' : `${WD_LONG[weekdayOf(next)]}, ${Number(next.slice(8))}/${next.slice(5, 7)}`}`) : null) : null,
+      section('Posts do dia', x.posts.map(postRow)),
+      section('A Florêncio está cuidando de', x.ours.map((t) => taskRow(t, null))));
   };
+
+  onNewDay(el, toToday);
+  await show(start, sel);
+  return { el, empty: !data.tasks.length && !data.posts.length };
+}
+
+// Seção da tela inicial: o que o cliente tem para hoje, com os outros dias no seletor.
+export async function homeSection() {
+  const { el, empty } = await dayAgenda(load);
+  return empty ? h('section') : h('section', h('h2.section-title', { style: { margin: '1rem 0 .2rem' } }, 'Sua agenda'), el);
+}
+
+// Página completa.
+export default async function agenda(main) {
+  const { el } = await dayAgenda(load);
   clear(main,
     h('a.back', { href: href('') }, icon('left', 16), 'Início'),
-    h('div.appr-head', h('h1', 'Agenda'), h('p.muted', 'Posts programados, suas tarefas e o que a Florêncio está fazendo, dia a dia.')),
-    nav, menu, body);
-  onNewDay(body, () => { start = todaySP(); render(); });
-  await render();
+    h('div.appr-head', h('h1', 'Agenda'), h('p.muted', 'O que você tem para fazer no dia. Toque em outra data para ver os próximos dias.')),
+    el);
 }

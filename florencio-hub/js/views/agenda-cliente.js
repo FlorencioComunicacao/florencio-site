@@ -8,7 +8,7 @@ import { aiPanel } from './analise.js';
 import { loadBoot } from '../state.js';
 import { qs, openNewContent } from './common.js';
 import { taskEditor } from './tarefas.js';
-import { daysView, CLIENT_POST } from './agenda.js';
+import { dayAgenda, CLIENT_POST } from './agenda.js';
 
 const DOW = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const ddmm = (d) => `${d.slice(8)}/${d.slice(5, 7)}`;
@@ -67,20 +67,22 @@ export default async function agendaCliente(main, { id }) {
   const periodBox = h('div.ac-period.no-print');
   const body = h('div');
 
+  const fetchRange = async (a, b) => {
+    const [t, c] = await Promise.all([
+      api('/tasks' + qs({ cliente: id, de: a, ate: b })),
+      api('/contents' + qs({ cliente: id, de: a, ate: b })),
+    ]);
+    return {
+      tasks: t.tasks,
+      posts: c.contents.filter((x) => x.publish_at && x.publish_at.slice(0, 10) >= a && x.publish_at.slice(0, 10) <= b)
+        .map((x) => ({ ...x, date: x.publish_at.slice(0, 10), time: x.publish_at.slice(11, 16) })),
+    };
+  };
+
   const load = async () => {
     renderPeriod();
     clear(body, h('p.muted', 'Carregando…'));
-    try {
-      const [t, c] = await Promise.all([
-        api('/tasks' + qs({ cliente: id, de: from, ate: to })),
-        api('/contents' + qs({ cliente: id, de: from, ate: to })),
-      ]);
-      data = {
-        tasks: t.tasks,
-        posts: c.contents.filter((x) => x.publish_at && x.publish_at.slice(0, 10) >= from && x.publish_at.slice(0, 10) <= to)
-          .map((x) => ({ ...x, date: x.publish_at.slice(0, 10), time: x.publish_at.slice(11, 16) })),
-      };
-    } catch (x) { clear(body, h('p.muted', x.message)); return; }
+    try { data = await fetchRange(from, to); } catch (x) { clear(body, h('p.muted', x.message)); return; }
     render();
   };
 
@@ -188,13 +190,18 @@ export default async function agendaCliente(main, { id }) {
 
   // ----- Como o cliente vê -----
   const renderClientView = () => {
-    const shaped = {
-      tasks: data.tasks.filter((t) => t.visible_client || t.side === 'cliente').map((t) => ({ ...t, can_check: t.side === 'cliente' || t.shared })),
-      posts: data.posts.map((p) => ({ ...p, label: CLIENT_POST[p.status] || p.status, approve_version_id: null, profile: p.profile_name ? { name: p.profile_name, color: p.profile_color } : null })),
+    const asClient = async (a, b) => {
+      const got = await fetchRange(a, b);
+      return {
+        tasks: got.tasks.filter((t) => t.visible_client || t.side === 'cliente').map((t) => ({ ...t, can_check: t.side === 'cliente' || t.shared })),
+        posts: got.posts.map((p) => ({ ...p, label: CLIENT_POST[p.status] || p.status, approve_version_id: null, profile: p.profile_name ? { name: p.profile_name, color: p.profile_color } : null })),
+      };
     };
+    const phone = h('div.phone-in', h('p.muted', 'Carregando…'));
+    dayAgenda(asClient, { readOnly: true }).then(({ el }) => clear(phone, el));
     return h('div.ac-preview',
-      h('p.small.muted', 'É assim que o cliente vê a agenda dele no celular. Tarefas internas da Florêncio não aparecem. Aqui é só visualização.'),
-      h('div.phone', h('div.phone-in', daysView(firstDay(), to, shaped, null, { skipEmpty: true }))));
+      h('p.small.muted', 'É assim que o cliente vê a agenda dele no celular: um dia por vez, começando por hoje. Tarefas internas da Florêncio não aparecem. Aqui é só visualização.'),
+      h('div.phone', phone));
   };
 
   // ----- Relatório -----
