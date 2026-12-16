@@ -29,6 +29,7 @@ const views = {
   arte: () => import('./views/arte.js'),
   marca: () => import('./views/marca.js'),
   agencia: () => import('./views/agencia.js'),
+  financeiro: () => import('./views/financeiro.js'),
 };
 
 const ROUTES = [
@@ -54,6 +55,8 @@ const ROUTES = [
   { re: /^resultados$/, team: 'equipe:resultados', client: 'resultados' },
   { re: /^conectores$/, team: 'conectores' },
   { re: /^configuracoes$/, team: 'agencia', admin: true },
+  { re: /^financeiro$/, team: 'financeiro', admin: true },
+  { re: /^faturas$/, client: 'financeiro:faturas' },
   { re: /^clientes\/([\w-]+)\/agenda$/, team: 'agendacliente', keys: ['id'] },
   { re: /^planos\/([\w-]+)$/, team: 'planos:detail', client: 'planos:detail', keys: ['id'] },
   { re: /^apresentacoes\/([\w-]+)$/, team: 'apresentacoes:detail', keys: ['id'] },
@@ -230,11 +233,13 @@ function shell(main, active) {
     h('nav.tabbar', { 'aria-label': 'Principal' }, TEAM_LINKS.map(navLink(22))));
 }
 
-const CLIENT_LINKS = [['', 'cliente', 'casa', 'Início'], ['agenda', 'agenda', 'calendario', 'Agenda'], ['feed', 'feed', 'grid', 'Feed'], ['resultados', 'resultados', 'entregas', 'Resultados']];
+const BASE_CLIENT_LINKS = [['', 'cliente', 'casa', 'Início'], ['agenda', 'agenda', 'calendario', 'Agenda'], ['feed', 'feed', 'grid', 'Feed'], ['resultados', 'resultados', 'entregas', 'Resultados']];
+// "Faturas" só aparece para o cliente que tem cobranças no financeiro.
+const clientLinks = () => (state.client?.faturas ? [...BASE_CLIENT_LINKS, ['faturas', 'financeiro', 'dinheiro', 'Faturas']] : BASE_CLIENT_LINKS);
 const clientActive = (target) => (target === 'cliente:approval' || target.startsWith('planos') ? 'cliente' : target.split(':')[0]);
 
 function clientTop(target) {
-  return masthead({ links: CLIENT_LINKS, active: clientActive(target),
+  return masthead({ links: clientLinks(), active: clientActive(target),
     side: h('span.mh-client', h('span.company', state.client?.name || ''),
       h('button.mh-me', { type: 'button', 'aria-label': 'Minha conta', onclick: accountModal }, icon('usuarios', 20))) });
 }
@@ -243,7 +248,7 @@ function clientTop(target) {
 function clientTabs(target) {
   const active = clientActive(target);
   return h('nav.tabbar.client-tabbar', { 'aria-label': 'Principal' },
-    CLIENT_LINKS.map(([p, key, ic, label]) => h(`a${key === active ? '.active' : ''}`, { href: href(p), 'aria-current': key === active ? 'page' : null }, icon(ic, 22), label)));
+    clientLinks().map(([p, key, ic, label]) => h(`a${key === active ? '.active' : ''}`, { href: href(p), 'aria-current': key === active ? 'page' : null }, icon(ic, 22), label)));
 }
 
 export function accountModal() {

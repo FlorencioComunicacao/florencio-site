@@ -19,6 +19,7 @@ import { presentationRoutes, servePresentation } from './apresentacoes.js';
 import { assistantRoutes } from './assistente.js';
 import { publishRoutes, publishDue } from './publicar.js';
 import { artRoutes } from './arte.js';
+import { financeRoutes } from './financeiro.js';
 import { agencyRoutes, getAgency, faviconData, themeCss, inkOf, escHtml } from './agencia.js';
 
 const SECURITY_HEADERS = {
@@ -75,7 +76,7 @@ async function handleApi(request, env, url, exec) {
     }
     const user = await loadUser(request, env);
     const ctx = { request, env, url, path, method, user, exec };
-    for (const routes of [agencyRoutes, publicRoutes, publishRoutes, authRoutes, noticeRoutes, proposalRoutes, planRoutes, agendaRoutes, tokenRoutes, editRoutes, importRoutes, presentationRoutes, analysisRoutes, instagramRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes, assistantRoutes, artRoutes]) {
+    for (const routes of [agencyRoutes, financeRoutes, publicRoutes, publishRoutes, authRoutes, noticeRoutes, proposalRoutes, planRoutes, agendaRoutes, tokenRoutes, editRoutes, importRoutes, presentationRoutes, analysisRoutes, instagramRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes, assistantRoutes, artRoutes]) {
       const res = await routes(ctx);
       if (res) return res;
     }

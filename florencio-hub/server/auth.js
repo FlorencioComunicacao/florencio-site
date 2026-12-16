@@ -3,6 +3,7 @@ import {
   BASE, fail, forbidden, notFound, json, body, uid, nowIso, randomToken, sha256, safeEqual,
   hashPassword, validatePassword, normEmail, DEFAULT_ITER, iterFor, str, updateRow,
 } from './lib.js';
+import { clientHasInvoices } from './financeiro.js';
 import { getAgency, aA } from './agencia.js';
 
 const COOKIE = 'fh_sessao';
@@ -166,7 +167,10 @@ export async function authRoutes(ctx) {
   if (path === '/auth/me' && method === 'GET') {
     if (!user) return json({ user: null });
     let client = null;
-    if (user.role === 'cliente') client = await DB.prepare('SELECT id, name FROM clients WHERE id = ?').bind(user.client_id).first();
+    if (user.role === 'cliente') {
+      client = await DB.prepare('SELECT id, name FROM clients WHERE id = ?').bind(user.client_id).first();
+      if (client) client.faturas = await clientHasInvoices(env, client.id);
+    }
     return json({ user: { ...user, sid: undefined }, client });
   }
 
