@@ -843,7 +843,25 @@ ol.steps { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: colum
 .rs-delta { font-weight: 700; font-size: .78rem; }
 .rs-delta.up { color: var(--ok); }
 .rs-delta.down { color: var(--danger); }
-.rs-chart { width: 100%; height: auto; display: block; }
+.rs-chart { display: block; overflow: visible; }
+.rs-cw { display: grid; gap: .8rem; }
+.rs-facts { display: flex; flex-wrap: wrap; gap: .5rem 1.6rem; }
+.rs-fact { display: grid; line-height: 1.25; }
+.rs-fact small { font-size: .72rem; color: var(--muted); }
+.rs-fact b { font-size: 1.05rem; font-variant-numeric: lining-nums tabular-nums; }
+.rs-cbox { position: relative; width: 100%; touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.rs-gl { stroke: var(--line); stroke-width: 1; }
+.rs-gl.base { stroke: var(--line-2); }
+.rs-avg { stroke: #C9932E; stroke-width: 1; stroke-dasharray: 4 4; }
+.rs-avg-t { fill: #8A5A0B; }
+.rs-best { fill: var(--ink); font-weight: 600; }
+.rs-dot { fill: #fff; stroke: #0F3D3E; stroke-width: 1.5; }
+.rs-dot.best { fill: #0F3D3E; stroke: #fff; stroke-width: 2; }
+.rs-dot.on { fill: #0F3D3E; stroke: #fff; stroke-width: 2.5; }
+.rs-guide { stroke: #0F3D3E; stroke-width: 1; stroke-dasharray: 3 3; opacity: .55; }
+.rs-tip { position: absolute; pointer-events: none; display: grid; gap: 1px; padding: .4rem .6rem; border-radius: 10px; background: var(--ink); color: var(--off); box-shadow: 0 6px 18px rgba(4,19,20,.22); white-space: nowrap; font-size: .82rem; line-height: 1.3; z-index: 2; }
+.rs-tip small { font-size: .7rem; opacity: .75; }
+.rs-tip b { font-variant-numeric: lining-nums; }
 .rs-line { stroke-dasharray: 2000; stroke-dashoffset: 2000; animation: draw 1.4s var(--ease) forwards; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 .rs-axis { font-size: 11px; fill: var(--muted); font-family: inherit; }
@@ -1247,3 +1265,4 @@ input::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 1.
   .eq-calm { display: block; }
   .main.simple .feed-phone { max-width: 540px; }
 }
+.rs-avg-t, .rs-best { paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }

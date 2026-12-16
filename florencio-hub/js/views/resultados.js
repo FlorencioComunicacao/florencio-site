@@ -36,30 +36,100 @@ function delta(cur, prev) {
   return h(`span.rs-delta${p >= 0 ? '.up' : '.down'}`, `${p >= 0 ? '▲' : '▼'} ${Math.abs(p)}%`);
 }
 
-function chart(daily, key, label) {
+// Gráfico diário: desenhado na largura real do cartão (o texto não cresce nem encolhe com a tela),
+// com escala de valores, datas ao longo do eixo e o valor exato de cada dia ao passar o mouse ou o dedo.
+const DOW = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const dow = (d) => DOW[new Date(d + 'T12:00:00Z').getUTCDay()];
+function niceMax(max) {
+  const raw = max / 4, p = 10 ** Math.floor(Math.log10(raw || 1));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * p).find((s) => s >= raw) || raw;
+  return { step: Math.max(1, step), top: Math.max(1, step) * Math.ceil(max / Math.max(1, step) || 1) };
+}
+function chart(daily, key, label, { unit = '', big = false, total = false } = {}) {
   const pts = daily.filter((d) => d[key] !== null && d[key] !== undefined);
   if (pts.length < 2) return h('p.small.muted', 'O gráfico aparece depois de alguns dias de leitura.');
-  // Largura do desenho acompanha a tela, para o texto do eixo não ficar minúsculo no celular.
-  const W = Math.round(Math.min(640, Math.max(300, (window.innerWidth || 640) - 64))), H = W < 480 ? 150 : 160, P = 24;
-  const max = Math.max(...pts.map((d) => d[key])) || 1;
-  const x = (i) => P + (i * (W - 2 * P)) / (pts.length - 1);
-  const y = (v) => H - P - (v / max) * (H - 2 * P);
-  const line = pts.map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(d[key]).toFixed(1)}`).join(' ');
-  const area = `${line} L${x(pts.length - 1).toFixed(1)},${H - P} L${x(0).toFixed(1)},${H - P} Z`;
+  const vals = pts.map((d) => d[key]);
+  const max = Math.max(...vals), sum = vals.reduce((a, b) => a + b, 0), best = pts[vals.indexOf(max)];
+  const avg = sum / pts.length;
+  const half = Math.floor(pts.length / 2);
+  const avgA = vals.slice(0, half).reduce((a, b) => a + b, 0) / (half || 1), avgB = vals.slice(half).reduce((a, b) => a + b, 0) / (pts.length - half || 1);
+  const trend = avgA ? Math.round(((avgB - avgA) / avgA) * 100) : null;
+  const fact = (t, v, extra) => h('span.rs-fact', h('small', t), h('b', v), extra || null);
+  const facts = h('div.rs-facts',
+    total ? fact('No período', fmt(sum)) : null,
+    fact('Média por dia', fmt(Math.round(avg))),
+    fact('Melhor dia', fmt(max), h('small', `${dow(best.date)}, ${ddmm(best.date)}`)),
+    trend !== null ? fact('2ª metade x 1ª', h(`span.rs-delta${trend >= 0 ? '.up' : '.down'}`, `${trend >= 0 ? '▲' : '▼'} ${Math.abs(trend)}%`)) : null);
+
+  const H = big ? 240 : 170, L = 44, R = 14, T = 14, B = 26;
+  const { step, top } = niceMax(max);
   const ns = 'http://www.w3.org/2000/svg';
-  const el = (tag, attrs) => { const e = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
-  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'rs-chart', role: 'img', 'aria-label': `${label} por dia` });
-  const grad = el('linearGradient', { id: 'rsg-' + key, x1: '0', y1: '0', x2: '0', y2: '1' });
-  grad.append(el('stop', { offset: '0', 'stop-color': '#0F3D3E', 'stop-opacity': '.25' }), el('stop', { offset: '1', 'stop-color': '#0F3D3E', 'stop-opacity': '0' }));
-  const defs = el('defs', {}); defs.append(grad); svg.append(defs);
-  svg.append(el('path', { d: area, fill: `url(#rsg-${key})` }), el('path', { d: line, fill: 'none', stroke: '#0F3D3E', 'stroke-width': '2.2', 'stroke-linejoin': 'round', class: 'rs-line' }));
-  pts.forEach((d, i) => {
-    const c = el('circle', { cx: x(i), cy: y(d[key]), r: 3, fill: '#fff', stroke: '#0F3D3E', 'stroke-width': 1.5 });
-    const t = el('title', {}); t.textContent = `${ddmm(d.date)}: ${fmt(d[key])}`; c.append(t); svg.append(c);
-  });
-  [0, pts.length - 1].forEach((i) => { const t = el('text', { x: x(i), y: H - 6, 'text-anchor': i ? 'end' : 'start', class: 'rs-axis' }); t.textContent = ddmm(pts[i].date); svg.append(t); });
-  const tm = el('text', { x: P, y: 12, class: 'rs-axis' }); tm.textContent = `máx. ${fmt(max)}`; svg.append(tm);
-  return svg;
+  const el = (tag, attrs, text) => { const e = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text !== undefined) e.textContent = text; return e; };
+  const tip = h('div.rs-tip', { hidden: true });
+  const box = h('div.rs-cbox', { style: { height: H + 'px' }, role: 'img', 'aria-label': `${label} por dia: média ${fmt(Math.round(avg))}, melhor dia ${ddmm(best.date)} com ${fmt(max)}` });
+  let geo = null, drawn = 0, cur = null;
+  const draw = (W) => {
+    const pw = W - L - R, ph = H - T - B;
+    const x = (i) => L + (i * pw) / (pts.length - 1);
+    const y = (v) => T + ph - (v / top) * ph;
+    const svg = el('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, class: 'rs-chart', 'aria-hidden': 'true' });
+    const grad = el('linearGradient', { id: 'rsg-' + key, x1: '0', y1: '0', x2: '0', y2: '1' });
+    grad.append(el('stop', { offset: '0', 'stop-color': '#0F3D3E', 'stop-opacity': '.22' }), el('stop', { offset: '1', 'stop-color': '#0F3D3E', 'stop-opacity': '0' }));
+    const defs = el('defs', {}); defs.append(grad); svg.append(defs);
+    // Escala de valores
+    for (let v = 0; v <= top + 1e-9; v += step) {
+      svg.append(el('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: v ? 'rs-gl' : 'rs-gl base' }),
+        el('text', { x: L - 8, y: y(v) + 4, 'text-anchor': 'end', class: 'rs-axis' }, fmt(Math.round(v))));
+    }
+    // Média do período
+    svg.append(el('line', { x1: L, x2: W - R, y1: y(avg), y2: y(avg), class: 'rs-avg' }),
+      el('text', { x: W - R, y: y(avg) - 5, 'text-anchor': 'end', class: 'rs-axis rs-avg-t' }, `média ${fmt(Math.round(avg))}`));
+    // Datas: uma a cada tantos dias, sem encavalar
+    const gap = pw / (pts.length - 1), every = Math.max(1, Math.ceil(52 / gap));
+    for (let i = pts.length - 1; i >= 0; i -= every) {
+      svg.append(el('line', { x1: x(i), x2: x(i), y1: T + ph, y2: T + ph + 4, class: 'rs-gl base' }),
+        el('text', { x: x(i), y: H - 6, 'text-anchor': i === 0 ? 'start' : i === pts.length - 1 ? 'end' : 'middle', class: 'rs-axis' }, ddmm(pts[i].date)));
+    }
+    const line = pts.map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(d[key]).toFixed(1)}`).join(' ');
+    svg.append(el('path', { d: `${line} L${x(pts.length - 1).toFixed(1)},${T + ph} L${x(0).toFixed(1)},${T + ph} Z`, fill: `url(#rsg-${key})` }),
+      el('path', { d: line, fill: 'none', stroke: '#0F3D3E', 'stroke-width': big ? 2.4 : 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', class: drawn ? '' : 'rs-line' }));
+    const r = gap >= 14 ? 3 : 0; // com muitos dias juntos, só a linha
+    pts.forEach((d, i) => { if (r || d === best) svg.append(el('circle', { cx: x(i), cy: y(d[key]), r: d === best ? 4.5 : r, class: d === best ? 'rs-dot best' : 'rs-dot' })); });
+    const bi = pts.indexOf(best);
+    svg.append(el('text', { x: Math.min(Math.max(x(bi), L + 24), W - R - 24), y: Math.max(y(max) - 9, 11), 'text-anchor': 'middle', class: 'rs-axis rs-best' }, fmt(max)));
+    const guide = el('line', { x1: 0, x2: 0, y1: T, y2: T + ph, class: 'rs-guide', visibility: 'hidden' });
+    const dot = el('circle', { r: 5, class: 'rs-dot on', visibility: 'hidden' });
+    svg.append(guide, dot);
+    geo = { x, y, gap, guide, dot, W };
+    clear(box, svg, tip);
+    drawn++;
+    if (cur !== null) show(cur);
+  };
+  const show = (i) => {
+    cur = i;
+    const d = pts[i], px = geo.x(i), py = geo.y(d[key]);
+    for (const [k, v] of [['x1', px], ['x2', px]]) geo.guide.setAttribute(k, v);
+    geo.guide.setAttribute('visibility', 'visible');
+    geo.dot.setAttribute('cx', px); geo.dot.setAttribute('cy', py); geo.dot.setAttribute('visibility', 'visible');
+    const prev = i ? pts[i - 1][key] : null;
+    const diff = prev === null ? '' : d[key] === prev ? 'igual ao dia anterior' : `${d[key] > prev ? '+' : '−'}${fmt(Math.abs(d[key] - prev))} que o dia anterior`;
+    clear(tip, h('small', `${dow(d.date)}, ${ddmm(d.date)}`), h('b', `${fmt(d[key])}${unit ? ' ' + unit : ''}`), diff ? h('small', diff) : null);
+    tip.hidden = false;
+    const tw = tip.offsetWidth;
+    tip.style.left = Math.min(Math.max(px - tw / 2, 0), geo.W - tw) + 'px';
+    tip.style.top = Math.max(py - tip.offsetHeight - 12, 0) + 'px';
+  };
+  const hide = () => { cur = null; tip.hidden = true; geo?.guide.setAttribute('visibility', 'hidden'); geo?.dot.setAttribute('visibility', 'hidden'); };
+  const at = (e) => {
+    if (!geo) return;
+    const rx = e.clientX - box.getBoundingClientRect().left;
+    show(Math.min(pts.length - 1, Math.max(0, Math.round((rx - L) / geo.gap))));
+  };
+  box.addEventListener('pointermove', at);
+  box.addEventListener('pointerdown', at);
+  box.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hide(); });
+  new ResizeObserver(() => { const w = Math.round(box.clientWidth); if (w && (!geo || geo.W !== w)) draw(w); }).observe(box);
+  return h('div.rs-cw', facts, box);
 }
 
 function postCard(p, team) {
@@ -129,10 +199,10 @@ export async function resultsPanel(clientId, { team = true } = {}) {
         rateKpi('Taxa de compartilhamento', t.share_rate, p.share_rate, 'compart. ÷ alcance: viralização', [0.5, 1.5]),
         rateKpi('Taxa de comentários', t.comment_rate, p.comment_rate, 'comentários ÷ alcance: conversa', [0.3, 1]),
         rateKpi('Alcance sobre seguidores', t.reach_followers, p.reach_followers, 'alcance médio por post ÷ seguidores', [20, 40])),
-      h('div.card', h('h3', 'Alcance do perfil por dia', h('span.small.muted', `${ddmm(d.period.from)} a ${ddmm(d.period.to)}`)), chart(d.daily, 'reach', 'Alcance')),
+      h('div.card', h('h3', 'Alcance do perfil por dia', h('span.small.muted', `${ddmm(d.period.from)} a ${ddmm(d.period.to)}`)), chart(d.daily, 'reach', 'Alcance', { unit: 'contas alcançadas', big: true })),
       h('div.two-col',
-        h('div.card', h('h3', 'Visitas ao perfil por dia'), chart(d.daily, 'profile_views', 'Visitas')),
-        h('div.card', h('h3', 'Novos seguidores por dia'), chart(d.daily, 'new_followers', 'Novos seguidores'))),
+        h('div.card', h('h3', 'Visitas ao perfil por dia'), chart(d.daily, 'profile_views', 'Visitas', { unit: 'visitas', total: true })),
+        h('div.card', h('h3', 'Novos seguidores por dia'), chart(d.daily, 'new_followers', 'Novos seguidores', { unit: 'novos seguidores', total: true }))),
       breakdown('Desempenho por formato', d.by_format, (k) => TYPE[k] || k),
       h('div.two-col',
         breakdown('Melhor dia da semana', d.by_weekday, (k) => WEEKDAY[k], true),
