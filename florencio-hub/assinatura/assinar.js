@@ -1,4 +1,4 @@
-/* Florêncio Hub · módulo de aceite eletrônico das propostas.
+/* Hub · módulo de aceite eletrônico das propostas.
    Acrescentado pelo servidor no fim da página da proposta. Usa a área de assinatura que já existe
    no documento (#signForm); se não houver, cria uma área padrão no fim da página.
    Escrito sem recursos muito novos de JavaScript, para funcionar em navegadores internos de aplicativos.
@@ -69,7 +69,7 @@
   var codeBox = null, codeInput = null, codeBtn = null;
 
   var approvalNote = document.querySelector('.approval-note');
-  if (approvalNote) approvalNote.textContent = 'Depois de assinar, você pode falar com a Florêncio pelo WhatsApp.';
+  if (approvalNote) approvalNote.textContent = 'Depois de assinar, você pode falar com a agência pelo WhatsApp.';
 
   function setNotice(text) { if (notice) notice.textContent = text; }
   function setResult(text, kind) {
@@ -374,20 +374,30 @@
   }
 
   // ---------- Estados da tela ----------
-  var STATE_TEXT = {
-    sem_link: 'Para assinar, use o link individual enviado pela Florêncio Comunicação.',
-    invalido: 'Este link não é válido. Confira se ele foi copiado por inteiro ou peça um novo link à Florêncio.',
-    expirado: 'Este link expirou. Peça um novo link à Florêncio Comunicação.',
-    revogado: 'Este link foi cancelado. Peça um novo link à Florêncio Comunicação.',
-    substituido: 'A proposta foi atualizada. Peça o novo link à Florêncio Comunicação.',
-    recusada: 'Esta proposta foi encerrada. Fale com a Florêncio Comunicação.',
-    vencida: 'O prazo de validade desta proposta terminou. Fale com a Florêncio Comunicação.',
-    proposta_assinada: 'Esta proposta já foi aprovada.',
-    acesso_expirado: 'Esta proposta já foi assinada. O prazo para baixar a cópia por este link terminou; peça uma cópia à Florêncio.',
-  };
+  // Nome da agência vem do servidor (info.agencia); "a agência" enquanto não chega.
+  function ag(prep, short) {
+    var a = (info && info.agencia) || { nome: 'agência', curto: 'agência', genero: 'a' };
+    var o = a.genero === 'o';
+    var p = { da: o ? 'do' : 'da', a: o ? 'ao' : 'à', com: o ? 'com o' : 'com a', pela: o ? 'pelo' : 'pela' }[prep];
+    return p + ' ' + (short ? a.curto : a.nome);
+  }
+  function stateText(k) {
+    return {
+      sem_link: 'Para assinar, use o link individual enviado ' + ag('pela') + '.',
+      invalido: 'Este link não é válido. Confira se ele foi copiado por inteiro ou peça um novo link ' + ag('a') + '.',
+      expirado: 'Este link expirou. Peça um novo link ' + ag('a') + '.',
+      revogado: 'Este link foi cancelado. Peça um novo link ' + ag('a') + '.',
+      substituido: 'A proposta foi atualizada. Peça o novo link ' + ag('a') + '.',
+      recusada: 'Esta proposta foi encerrada. Fale ' + ag('com') + '.',
+      vencida: 'O prazo de validade desta proposta terminou. Fale ' + ag('com') + '.',
+      proposta_assinada: 'Esta proposta já foi aprovada.',
+      acesso_expirado: 'Esta proposta já foi assinada. O prazo para baixar a cópia por este link terminou; peça uma cópia ' + ag('a') + '.',
+    }[k];
+  }
 
   function applyStatus(s) {
     info = s;
+    if (approvalNote) approvalNote.textContent = s.whatsapp ? 'Depois de assinar, você pode falar ' + ag('com', true) + ' pelo WhatsApp.' : '';
     if (s.state === 'pendente') {
       if (padLabel && s.signer_name) padLabel.textContent = 'Assinatura — ' + s.signer_name;
       if (agreeLabel) {
@@ -404,7 +414,7 @@
     }
     setEnabled(false);
     if (s.state === 'assinado' && s.signed) { showDone(s.signed, false); return; }
-    setNotice(STATE_TEXT[s.state] || 'Esta proposta não está disponível para assinatura.');
+    setNotice(stateText(s.state) || 'Esta proposta não está disponível para assinatura.');
     btn.textContent = 'Assinatura indisponível';
   }
 
@@ -412,7 +422,8 @@
     return el('a', { className: 'fh-btn-light', href: API + '/documento?t=' + encodeURIComponent(token) + '&tipo=' + kind, text: label, rel: 'noopener' });
   }
   function whatsappButton() {
-    return el('a', { className: 'fh-btn fh-wa', href: (info && info.whatsapp) || 'https://wa.me/5517981613939', target: '_blank', rel: 'noopener noreferrer', text: 'Falar com a Florêncio no WhatsApp' });
+    if (!info || !info.whatsapp) return null;
+    return el('a', { className: 'fh-btn fh-wa', href: info.whatsapp, target: '_blank', rel: 'noopener noreferrer', text: 'Falar ' + ag('com', true) + ' no WhatsApp' });
   }
 
   // Resumo permanente no lugar do formulário + tela de sucesso (logo depois de assinar).
@@ -420,7 +431,7 @@
     form.setAttribute('data-signed', 'true');
     setExpanded(false);
     var title = (info && info.success_title) || 'Proposta aprovada com sucesso!';
-    var message = (info && info.success_message) || 'Obrigado pela confiança na Florêncio Comunicação.';
+    var message = (info && info.success_message) || 'Obrigado pela confiança.';
     var summary = el('div', { className: 'fh-done', role: 'status' }, [
       el('div', { className: 'fh-check', 'aria-hidden': 'true', text: '✓' }),
       el('h3', { text: title }),

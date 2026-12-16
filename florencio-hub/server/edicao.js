@@ -51,7 +51,7 @@ export async function editRoutes({ request, env, path, method, user, url }) {
     const b = await body(request);
     const title = str(b.title, 160)?.trim();
     const source = str(b.source, 500)?.trim();
-    if (!title) fail(400, 'Dê um nome para o pedido (ex.: Reels Catanho — obra semana 2).');
+    if (!title) fail(400, 'Dê um nome para o pedido (ex.: Reels Horizonte — obra semana 2).');
     if (!source) fail(400, 'Informe onde está o vídeo bruto no iCloud (pasta e nome do arquivo).');
     let clientId = b.client_id || null, contentId = b.content_id || null;
     if (contentId) {

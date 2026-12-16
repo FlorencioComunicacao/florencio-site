@@ -1,11 +1,11 @@
-// Exemplo opcional: Catanho Engenharia. Tudo fica marcado com is_demo = 1 e pode ser removido de uma vez.
+// Exemplo opcional: Construtora Horizonte. Tudo fica marcado com is_demo = 1 e pode ser removido de uma vez.
 import { json, fail, uid, nowIso, todayLocal, addDays, BASE } from './lib.js';
 import { requireAdmin } from './auth.js';
 import { logHistory } from './data.js';
 import { storage } from './storage.js';
 
 const ROTEIRO = `GANCHO (0–3s)
-Guilherme na obra, olhando para a câmera: "Todo mundo erra numa obra. A pergunta é: qual erro?"
+Marina na obra, olhando para a câmera: "Todo mundo erra numa obra. A pergunta é: qual erro?"
 
 DESENVOLVIMENTO (3–20s)
 — Erro de acabamento você corrige com retrabalho.
@@ -20,11 +20,11 @@ const LEGENDA = `Depende do erro também. 🏗️
 
 Na obra, nem todo erro custa igual. Acabamento se refaz. Projeto se paga. Estrutura... às vezes não tem volta.
 
-Por isso, na Catanho, a revisão começa antes da primeira estaca.
+Por isso, na Horizonte, a revisão começa antes da primeira estaca.
 
 👉 Quer construir com segurança? Fale com a gente pelo link da bio.
 
-#engenharia #construcao #obra #catanhoengenharia`;
+#engenharia #construcao #obra #construtorahorizonte`;
 
 export async function demoRoutes(ctx) {
   const { env, path, method, user, request } = ctx;
@@ -46,23 +46,23 @@ export async function demoRoutes(ctx) {
     await DB.batch([
       DB.prepare(`INSERT INTO clients (id, name, contact_name, contact_phone, scope_type, monthly_quota, scope_notes, brand_notes, references_text, language_notes, is_demo, created_at, updated_at)
                   VALUES (?, ?, ?, '', 'pacote', 12, ?, ?, ?, ?, 1, ?, ?)`)
-        .bind(clientId, 'Catanho Engenharia (exemplo)', 'Guilherme Catanho',
-          'Pacote mensal: 8 Reels + 4 carrosséis, divididos entre o perfil pessoal do Guilherme e o perfil da empresa. Stories de segunda a sábado.',
+        .bind(clientId, 'Construtora Horizonte (exemplo)', 'Marina Souza',
+          'Pacote mensal: 8 Reels + 4 carrosséis, divididos entre o perfil pessoal da Marina e o perfil da empresa. Stories de segunda a sábado.',
           'Tons de concreto, azul petróleo e branco. Fotos reais de obra, sem banco de imagens.',
-          'Bastidores de obra, antes e depois, Guilherme explicando decisões técnicas em linguagem simples.',
-          'Direta, segura e sem jargão. Guilherme fala em primeira pessoa; a empresa fala em "nós".', now, now),
+          'Bastidores de obra, antes e depois, Marina explicando decisões técnicas em linguagem simples.',
+          'Direta, segura e sem jargão. Marina fala em primeira pessoa; a empresa fala em "nós".', now, now),
       DB.prepare('INSERT INTO profiles (id, client_id, name, network, handle, color, is_demo, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)')
-        .bind(pPessoal, clientId, 'Guilherme (pessoal)', 'instagram', '@guilherme.catanho', '#1B5457', now),
+        .bind(pPessoal, clientId, 'Marina (pessoal)', 'instagram', '@marina.horizonte', '#1B5457', now),
       DB.prepare('INSERT INTO profiles (id, client_id, name, network, handle, color, is_demo, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)')
-        .bind(pEmpresa, clientId, 'Catanho Engenharia (empresa)', 'instagram', '@catanhoengenharia', '#B07A3B', now),
+        .bind(pEmpresa, clientId, 'Construtora Horizonte (empresa)', 'instagram', '@construtorahorizonte', '#B07A3B', now),
       DB.prepare('INSERT INTO client_team (client_id, user_id) VALUES (?, ?)').bind(clientId, user.id),
       DB.prepare(`INSERT INTO routines (id, client_id, profile_id, title, weekdays, time, assignee_id, start_date, is_demo, created_at)
-                  VALUES (?, ?, NULL, 'Reunião semanal com a Catanho', '1', '19:00', ?, ?, 1, ?)`).bind(uid(), clientId, user.id, today, now),
+                  VALUES (?, ?, NULL, 'Reunião semanal com a Horizonte', '1', '19:00', ?, ?, 1, ?)`).bind(uid(), clientId, user.id, today, now),
       DB.prepare(`INSERT INTO routines (id, client_id, profile_id, title, weekdays, time, assignee_id, start_date, is_demo, created_at)
-                  VALUES (?, ?, ?, 'Stories Catanho', '1,2,3,4,5,6', '09:00', ?, ?, 1, ?)`).bind(uid(), clientId, pEmpresa, user.id, today, now),
+                  VALUES (?, ?, ?, 'Stories Horizonte', '1,2,3,4,5,6', '09:00', ?, ?, 1, ?)`).bind(uid(), clientId, pEmpresa, user.id, today, now),
       DB.prepare(`INSERT INTO contents (id, client_id, profile_id, title, format, status, briefing, caption, internal_notes, assignee_id, due_production, due_approval, publish_at, is_demo, created_by, created_at, updated_at)
                   VALUES (?, ?, ?, 'Depende do erro também', 'reel', 'revisao', ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`)
-        .bind(contentId, clientId, pPessoal, ROTEIRO, LEGENDA, 'Exemplo: conferir legenda com o Guilherme antes de enviar.', user.id,
+        .bind(contentId, clientId, pPessoal, ROTEIRO, LEGENDA, 'Exemplo: conferir legenda com a Marina antes de enviar.', user.id,
           today, addDays(today, 1), `${addDays(today, 3)}T18:00`, user.id, now, now),
     ]);
     // Vídeo de exemplo (arquivo pequeno publicado em /florencio-hub/demo/)

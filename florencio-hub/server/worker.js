@@ -19,6 +19,7 @@ import { presentationRoutes, servePresentation } from './apresentacoes.js';
 import { assistantRoutes } from './assistente.js';
 import { publishRoutes, publishDue } from './publicar.js';
 import { artRoutes } from './arte.js';
+import { agencyRoutes, getAgency, faviconData, themeCss, inkOf, escHtml } from './agencia.js';
 
 const SECURITY_HEADERS = {
   'x-frame-options': 'DENY',
@@ -74,7 +75,7 @@ async function handleApi(request, env, url, exec) {
     }
     const user = await loadUser(request, env);
     const ctx = { request, env, url, path, method, user, exec };
-    for (const routes of [publicRoutes, publishRoutes, authRoutes, noticeRoutes, proposalRoutes, planRoutes, agendaRoutes, tokenRoutes, editRoutes, importRoutes, presentationRoutes, analysisRoutes, instagramRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes, assistantRoutes, artRoutes]) {
+    for (const routes of [agencyRoutes, publicRoutes, publishRoutes, authRoutes, noticeRoutes, proposalRoutes, planRoutes, agendaRoutes, tokenRoutes, editRoutes, importRoutes, presentationRoutes, analysisRoutes, instagramRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes, assistantRoutes, artRoutes]) {
       const res = await routes(ctx);
       if (res) return res;
     }
@@ -88,6 +89,29 @@ async function handleApi(request, env, url, exec) {
     }
     return json({ error: 'Algo deu errado no servidor. Tente de novo em instantes.' }, 500);
   }
+}
+
+// Nome, cores e símbolo da agência no index.html, antes de o JavaScript carregar (sem piscar a marca errada).
+async function brandHtml(res, env) {
+  if (typeof HTMLRewriter === 'undefined') return res;
+  const a = await getAgency(env);
+  const flor = a.simbolo === 'flor';
+  const data = JSON.stringify(a).replace(/</g, '\\u003c');
+  const css = themeCss(a);
+  const out = new Response(res.body, res);
+  out.headers.delete('etag');
+  out.headers.delete('content-length');
+  return new HTMLRewriter()
+    .on('title', { element: (el) => el.setInnerContent(a.hub) })
+    .on('meta[name="apple-mobile-web-app-title"]', { element: (el) => el.setAttribute('content', a.hub) })
+    .on('meta[name="theme-color"]', { element: (el) => el.setAttribute('content', inkOf(a)) })
+    .on('link[rel="icon"]', { element: (el) => { if (!flor) el.setAttribute('href', faviconData(a)); } })
+    .on('head', { element: (el) => el.append(`<script>window.FH_AGENCIA=${data}</script>${css ? `<style>${css}</style>` : ''}`, { html: true }) })
+    // A abertura com a flor é da Florêncio; as outras agências entram direto.
+    .on('#abertura', { element: (el) => { if (flor) el.setAttribute('aria-label', `Abrindo o ${escHtml(a.hub)}`); else el.remove(); } })
+    .on('.ab-nome', { element: (el) => el.setInnerContent(a.curto) })
+    .on('noscript', { element: (el) => el.setInnerContent(`<style>.abertura { display: none; }</style>Ative o JavaScript para usar o ${escHtml(a.hub)}.`, { html: true }) })
+    .transform(out);
 }
 
 // Arquivos versionados: /florencio-hub/v/<versão>/js/app.js serve js/app.js com cache longo.
@@ -109,6 +133,13 @@ async function handleApp(request, env, url) {
     if (res.ok) out.headers.set('cache-control', 'public, max-age=31536000, immutable');
     return out;
   }
+  // Manifesto do app (nome que aparece ao instalar no celular) com o nome da agência.
+  if (url.pathname === BASE + '/manifest.webmanifest') {
+    const a = await getAgency(env);
+    const base = await (await env.ASSETS.fetch(request)).json();
+    return new Response(JSON.stringify({ ...base, name: a.hub, short_name: a.hub.slice(0, 24), background_color: inkOf(a), theme_color: inkOf(a) }),
+      { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'no-cache', ...SECURITY_HEADERS } });
+  }
   let res = await env.ASSETS.fetch(request);
   const last = url.pathname.split('/').pop();
   if (res.status === 404 && !last.includes('.')) {
@@ -120,6 +151,7 @@ async function handleApp(request, env, url) {
   if (url.pathname === BASE + '/sw.js') out.headers.set('cache-control', 'no-cache');
   if ((out.headers.get('content-type') || '').includes('text/html')) {
     out.headers.set('cache-control', 'no-cache');
+    out = await brandHtml(out, env);
     const ver = assetVersion(env, url);
     if (ver && res.ok && typeof HTMLRewriter !== 'undefined') {
       const v = `${BASE}/v/${ver}/`;

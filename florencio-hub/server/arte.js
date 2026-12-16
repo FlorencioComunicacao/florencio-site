@@ -5,6 +5,7 @@ import { requireTeam, canSeeClient } from './auth.js';
 import { contentForTeam, logHistory } from './data.js';
 import { mediaOut } from './files.js';
 import { askAI } from './marketing.js';
+import { brandPrompt } from './agencia.js';
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const ID = /^[\w-]{1,64}$/;
@@ -122,7 +123,7 @@ const SLIDE_SCHEMA = {
   required: ['slides', 'legenda'],
 };
 
-const SYSTEM = `Você é redator(a) de posts de Instagram da agência Florêncio Comunicação, em português do Brasil.
+const SYSTEM = `Você é redator(a) de posts de Instagram da agência {{AGENCIA}}, em português do Brasil.
 Escreva o texto de cada slide de uma arte, que será montada num modelo visual já aprovado pelo cliente.
 Regras:
 - Slide 1 tem papel "capa": um gancho forte em "titulo" (até 60 caracteres) e "chamada" curta acima dele (até 30 caracteres), "texto" opcional com 1 frase.
@@ -149,7 +150,7 @@ async function writeSlides(env, content, client, pedido, quantidade) {
     clip(content.caption, 1) ? `LEGENDA ATUAL:\n${clip(content.caption, 2200)}` : '',
     pedido ? `PEDIDO DA EQUIPE:\n${pedido}` : '',
   ].filter(Boolean).join('\n\n');
-  const g = await askAI(env, [{ role: 'system', content: SYSTEM }, { role: 'user', content: context }], SLIDE_SCHEMA, env.ASSISTANT_AI_MODEL || PLAN_MODEL);
+  const g = await askAI(env, [{ role: 'system', content: await brandPrompt(env, SYSTEM) }, { role: 'user', content: context }], SLIDE_SCHEMA, env.ASSISTANT_AI_MODEL || PLAN_MODEL);
   const slides = (Array.isArray(g?.slides) ? g.slides : []).slice(0, quantidade).map((s, i, all) => ({
     // A IA só usa capa, texto, lista e chamada final: número e citação ficam para a equipe, para não sair dado ou frase inventada.
     papel: i === 0 ? 'capa' : i === all.length - 1 && all.length > 1 ? 'cta' : pick(s?.papel, ['texto', 'lista'], 'texto'),

@@ -3,6 +3,7 @@
 import { api, ApiError } from '../api.js';
 import { h, clear, icon, href, field, select, formData, busy, modal, toast, empty, copyText, fmtStamp, fmtSize, confirmDialog, BASE } from '../ui.js';
 import { loadBoot, go } from '../state.js';
+import { agency, da, na } from '../agencia.js';
 
 export const PSTATUS = {
   rascunho: 'Rascunho', enviada: 'Enviada', visualizada: 'Visualizada', aprovada: 'Aprovada',
@@ -93,8 +94,8 @@ async function proposalModal(p, config, onDone) {
   modal(editing ? 'Dados da proposta' : 'Nova proposta', (close) => {
     const err = h('div.form-error', { hidden: true, role: 'alert' });
     const clientSel = select('client_id', [{ value: '', label: 'Escolha o cliente' }, ...clients.filter((c) => c.active || c.id === p?.client_id).map((c) => ({ value: c.id, label: c.name }))], p?.client_id || '', { required: true, disabled: signed });
-    const company = h('input', { type: 'text', name: 'company_name', value: p?.company_name || '', required: true, maxLength: 160, disabled: signed, placeholder: 'Ex.: Catanho Engenharia' });
-    const slug = h('input', { type: 'text', name: 'slug', value: p?.slug || '', required: true, maxLength: 60, pattern: '[a-z0-9-]+', disabled: signed, placeholder: 'catanho' });
+    const company = h('input', { type: 'text', name: 'company_name', value: p?.company_name || '', required: true, maxLength: 160, disabled: signed, placeholder: 'Ex.: Construtora Horizonte' });
+    const slug = h('input', { type: 'text', name: 'slug', value: p?.slug || '', required: true, maxLength: 60, pattern: '[a-z0-9-]+', disabled: signed, placeholder: 'horizonte' });
     let slugTouched = editing;
     slug.addEventListener('input', () => { slugTouched = true; slug.value = slugify(slug.value); });
     const success = h('textarea', { name: 'success_message', rows: 3, maxLength: 600 }, p?.success_message || '');
@@ -103,7 +104,7 @@ async function proposalModal(p, config, onDone) {
       if (!c) return;
       if (!company.value) company.value = c.name;
       if (!slugTouched) slug.value = slugify(company.value.split(/\s+/)[0]);
-      if (!success.value) success.value = `Obrigado pela confiança na Florêncio Comunicação. Estamos prontos para iniciar essa nova etapa com a ${company.value.split(/\s+/)[0]}.`;
+      if (!success.value) success.value = `Obrigado pela confiança ${na(true)}. Estamos prontos para iniciar essa nova etapa com a ${company.value.split(/\s+/)[0]}.`;
     };
     clientSel.addEventListener('change', syncFromClient);
     company.addEventListener('change', () => { if (!slugTouched) slug.value = slugify(company.value.split(/\s+/)[0]); });
@@ -120,7 +121,7 @@ async function proposalModal(p, config, onDone) {
         field('Investimento (R$)', h('input', { type: 'text', name: 'amount', inputMode: 'decimal', value: p ? (p.amount_cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '', required: true, disabled: signed, placeholder: '3.600,00' }))),
       field('Endereço da proposta', slug, `${config?.origin || location.origin}/${slug.value || 'endereco'}/  ·  letras minúsculas, números e hífen`),
       h('div.grid-2',
-        field('Responsável que vai assinar', h('input', { type: 'text', name: 'responsible_name', value: p?.responsible_name || '', required: true, maxLength: 160, placeholder: 'Ex.: Guilherme Catanho' })),
+        field('Responsável que vai assinar', h('input', { type: 'text', name: 'responsible_name', value: p?.responsible_name || '', required: true, maxLength: 160, placeholder: 'Ex.: Marina Souza' })),
         field('E-mail do responsável', h('input', { type: 'email', name: 'responsible_email', value: p?.responsible_email || '', placeholder: 'Para o código de verificação' }))),
       h('div.grid-2',
         field('WhatsApp do responsável (opcional)', h('input', { type: 'tel', name: 'responsible_phone', value: p?.responsible_phone || '' })),
@@ -167,7 +168,7 @@ export async function detail(main, { id }) {
   const renderAll = () => {
     const p = d.proposal;
     const signed = !!d.signature;
-    document.title = `${p.title} · Florêncio Hub`;
+    document.title = `${p.title} · ${agency.hub}`;
     clear(C.head,
       h('a.back', { href: href('propostas') }, icon('left', 16), 'Propostas e contratos'),
       h('div.page-head',
@@ -279,7 +280,7 @@ export async function detail(main, { id }) {
           try {
             const r = await api(`/proposals/${p.id}/links`, { method: 'POST', body: formData(form) });
             const first = r.signer_name.split(/\s+/)[0];
-            const msg = `Olá, ${first}! Segue a ${p.kind === 'contrato' ? 'proposta de contrato' : 'proposta'} da Florêncio Comunicação para a ${p.company_name}. Pelo link você consegue ver todos os detalhes e, se estiver de acordo, assinar direto pelo celular:\n${r.link}`;
+            const msg = `Olá, ${first}! Segue a ${p.kind === 'contrato' ? 'proposta de contrato' : 'proposta'} ${da(true)} para a ${p.company_name}. Pelo link você consegue ver todos os detalhes e, se estiver de acordo, assinar direto pelo celular:\n${r.link}`;
             const phone = (p.responsible_phone || '').replace(/\D/g, '');
             clear(out,
               h('div.notice.notice-ok', icon('check'), h('span', `Link criado para ${r.signer_name}. Válido até ${r.expires_label}.`)),

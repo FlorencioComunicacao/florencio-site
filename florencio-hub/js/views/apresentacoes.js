@@ -61,7 +61,7 @@ function newModal(clientId, list) {
       field('Título', title),
       field('Descrição', h('textarea', { name: 'description', rows: 2, maxLength: 300, placeholder: 'Aparece na prévia do link no WhatsApp.' })),
       h('div.grid-2', field('Início do período', h('input', { type: 'date', name: 'period_start' })), field('Fim do período', h('input', { type: 'date', name: 'period_end' }))),
-      known ? null : field('Endereço do cliente', h('input', { type: 'text', name: 'client_slug', maxLength: 60, placeholder: 'Ex.: catanho' }), 'Parte do link. Vale para todas as apresentações deste cliente.'),
+      known ? null : field('Endereço do cliente', h('input', { type: 'text', name: 'client_slug', maxLength: 60, placeholder: 'Ex.: horizonte' }), 'Parte do link. Vale para todas as apresentações deste cliente.'),
       field('Endereço da apresentação', slug),
       fileInputs(true),
       h('div.actions', h('button.btn.btn-ghost', { type: 'button', onclick: close }, 'Cancelar'), h('button.btn.btn-primary', { type: 'submit' }, 'Publicar no Hub')));

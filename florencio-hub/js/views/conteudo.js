@@ -7,6 +7,7 @@ import {
 import { state, loadBoot, go, profilesOf } from '../state.js';
 import { viewer, videoLink } from './viewer.js';
 import { deadlines } from '../prazos.js';
+import { agency } from '../agencia.js';
 
 const EDITABLE = ['title', 'profile_id', 'format', 'pillar', 'funnel', 'assignee_id', 'due_production', 'due_approval', 'publish_at', 'briefing', 'caption', 'internal_notes'];
 const CAPTION_LIMIT = 2200;
@@ -565,7 +566,7 @@ export default async function conteudo(main, { id }) {
         h('p', { style: { textAlign: 'right' } }, h('button.link-btn', { type: 'button', style: { color: 'var(--danger)' }, onclick: archive }, 'Arquivar conteúdo')))),
     saveBar);
   applyDraft();
-  document.title = `${data.content.title} · Florêncio Hub`;
+  document.title = `${data.content.title} · ${agency.hub}`;
 
   async function archive() {
     if (!(await confirmDialog('Arquivar conteúdo?', 'Ele sai do calendário e das listas. Os arquivos continuam guardados.', 'Arquivar', true))) return;
@@ -574,7 +575,7 @@ export default async function conteudo(main, { id }) {
 
   const onLeave = (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } };
   window.addEventListener('beforeunload', onLeave);
-  return () => { offUploads(); window.removeEventListener('beforeunload', onLeave); document.title = 'Florêncio Hub'; };
+  return () => { offUploads(); window.removeEventListener('beforeunload', onLeave); document.title = `${agency.hub}`; };
 }
 
 function pickFields(c) {

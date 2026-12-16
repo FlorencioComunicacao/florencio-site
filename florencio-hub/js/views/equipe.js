@@ -10,6 +10,7 @@ import { dayAgenda, teamTaskRow } from './agenda.js';
 import { taskEditor } from './tarefas.js';
 import { teamFeed } from './feed.js';
 import { resultsPanel } from './resultados.js';
+import { agency } from '../agencia.js';
 
 // ----- Cliente escolhido (vale para todas as telas e fica lembrado no aparelho) -----
 const activeClients = () => state.boot.clients.filter((c) => c.active);
@@ -27,7 +28,7 @@ function currentClient({ one = false } = {}) {
 }
 function clientPicker(value, onChange, { one = false } = {}) {
   const list = activeClients();
-  if (list.length < 2) return h('div.eyebrow', list[0]?.name || 'Florêncio');
+  if (list.length < 2) return h('div.eyebrow', list[0]?.name || agency.curto);
   const sel = select('cliente', [...(one ? [] : [{ value: '', label: 'Todos os clientes' }]), ...list.map((c) => ({ value: c.id, label: c.name }))], value, { 'aria-label': 'Cliente' });
   sel.addEventListener('change', () => {
     if (one) remember('cliente-um', sel.value);
@@ -190,8 +191,9 @@ export async function mais(main) {
       admin ? item('propostas', 'propostas', 'Propostas e contratos', 'Criar, enviar e acompanhar o aceite') : null),
     group('Configurações',
       admin ? item('assistente', 'mic', 'Gestor de projetos IA', 'Peça por áudio: tarefas e posts prontos para conferir') : null,
-      admin ? item('ia', 'marketing', 'IA Florêncio', 'Ideias e orientações com a IA') : null,
+      admin ? item('ia', 'marketing', `IA ${agency.curto}`, 'Ideias e orientações com a IA') : null,
       admin ? item('usuarios', 'usuarios', 'Usuários e acessos', 'Quem pode entrar no Hub') : null,
+      admin ? item('configuracoes', 'paleta', 'Configurações da agência', 'Nome, contato, cores e símbolo do Hub') : null,
       item(accountModal, 'sino', 'Minha conta', 'Avisos no celular e senha'),
       item(logout, 'sair', 'Sair', 'Encerrar a sessão neste aparelho')));
 }

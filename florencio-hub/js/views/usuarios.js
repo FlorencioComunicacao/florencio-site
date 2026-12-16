@@ -2,6 +2,7 @@
 import { api } from '../api.js';
 import { h, clear, icon, field, select, formData, busy, modal, toast, copyText, confirmDialog, fmtStamp, firstName } from '../ui.js';
 import { state, loadBoot } from '../state.js';
+import { agency } from '../agencia.js';
 
 const ROLE = { admin: 'Administradora', equipe: 'Equipe', cliente: 'Cliente' };
 
@@ -36,8 +37,8 @@ export default async function usuarios(main) {
       h('div.stack', group('admin', 'Administradoras'), group('equipe', 'Equipe')),
       h('div.stack', group('cliente', 'Clientes'),
         h('div.card',
-          h('h3', 'Exemplo: Catanho Engenharia'),
-          h('p.small.muted', { style: { marginBottom: '.8rem' } }, 'Carrega um cliente de demonstração (perfis do Guilherme e da empresa, reunião de segunda às 19h, stories de segunda a sábado e o Reel “Depende do erro também”). Tudo fica marcado como Exemplo e pode ser removido de uma vez.'),
+          h('h3', 'Exemplo: Construtora Horizonte'),
+          h('p.small.muted', { style: { marginBottom: '.8rem' } }, 'Carrega um cliente de demonstração (perfis da Marina e da empresa, reunião de segunda às 19h, stories de segunda a sábado e o Reel “Depende do erro também”). Tudo fica marcado como Exemplo e pode ser removido de uma vez.'),
           demo.loaded
             ? h('button.btn.btn-ghost', { type: 'button', onclick: (e) => busy(e.currentTarget, async () => {
               if (!(await confirmDialog('Remover exemplo?', 'Apaga o cliente de exemplo, seus conteúdos, arquivos, rotinas e acessos.', 'Remover', true))) return;
@@ -63,7 +64,7 @@ export function deleteButton(u, onDone) {
 const NOVA = '__nova__';
 function companyField(selected) {
   const clients = state.boot.clients;
-  const nameInput = h('input', { type: 'text', name: 'new_client_name', placeholder: 'Ex.: Catanho Engenharia', maxLength: 160 });
+  const nameInput = h('input', { type: 'text', name: 'new_client_name', placeholder: 'Ex.: Construtora Horizonte', maxLength: 160 });
   const nameField = field('Nome da nova empresa', nameInput, 'Ela será criada em Clientes. Lá você completa perfis, contatos e equipe.');
   const sel = select('client_id', [
     { value: '', label: clients.length ? 'Escolha a empresa' : 'Nenhuma empresa cadastrada' },
@@ -133,8 +134,8 @@ export async function inviteModal(preset = {}, onDone) {
 export function linkModal(u, r) {
   const invite = r.kind === 'convite';
   const msg = invite
-    ? `Olá, ${firstName(u.name)}! Este é o seu acesso ao Florêncio Hub, onde você vai ver e aprovar os conteúdos. Crie sua senha por este link (válido por 7 dias):\n${r.link}`
-    : `Olá, ${firstName(u.name)}! Para criar uma nova senha no Florêncio Hub, use este link (válido por 24 horas):\n${r.link}`;
+    ? `Olá, ${firstName(u.name)}! Este é o seu acesso ao ${agency.hub}, onde você vai ver e aprovar os conteúdos. Crie sua senha por este link (válido por 7 dias):\n${r.link}`
+    : `Olá, ${firstName(u.name)}! Para criar uma nova senha no ${agency.hub}, use este link (válido por 24 horas):\n${r.link}`;
   let phone = String(u.phone || '').replace(/\D/g, '');
   if (phone.length === 10 || phone.length === 11) phone = '55' + phone;
   modal(invite ? 'Link de convite' : 'Link de nova senha', () => h('div',

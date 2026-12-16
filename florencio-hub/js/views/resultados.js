@@ -1,6 +1,7 @@
 // Resultados do Instagram: números reais (visualizações, alcance, interações, seguidores), gráfico e melhores posts.
 import { api, ApiError } from '../api.js';
 import { h, clear, icon, href, busy, toast, copyText, confirmDialog, fmtStamp, todaySP, addDays, PILLAR } from '../ui.js';
+import { da, art } from '../agencia.js';
 
 const fmt = (n) => (n === null || n === undefined ? '—' : n >= 10000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1).replace('.', ',') + ' mil' : n.toLocaleString('pt-BR'));
 const ddmm = (d) => `${d.slice(8)}/${d.slice(5, 7)}`;
@@ -238,7 +239,7 @@ async function connectBox(clientId, onDone, reconnect = false) {
   if (!st.configured) {
     return h('div.card.rs-setup',
       h('h3', 'Conectar o Instagram'),
-      h('p', 'Falta configurar o app da Florêncio na Meta (uma vez só, para todos os clientes). Depois disso aparece aqui o botão para conectar a conta do cliente.'),
+      h('p', `Falta configurar o app ${da()} na Meta (uma vez só, para todos os clientes). Depois disso aparece aqui o botão para conectar a conta do cliente.`),
       h('p.small.muted', 'Endereço de retorno para cadastrar no app da Meta:'),
       h('div.linkbox', h('input', { type: 'text', readOnly: true, value: st.redirect_uri }), h('button.btn.btn-light.btn-sm', { type: 'button', onclick: () => copyText(st.redirect_uri) }, icon('copy', 16), 'Copiar')));
   }
@@ -255,7 +256,7 @@ async function connectBox(clientId, onDone, reconnect = false) {
     h('div.actions', { style: { justifyContent: 'flex-start' } },
       h('button.btn.btn-primary', { type: 'button', onclick: (e) => gen(e.currentTarget, true) }, icon('link', 18), 'Conectar agora (tenho a senha)'),
       h('button.btn.btn-light', { type: 'button', onclick: (e) => gen(e.currentTarget, false) }, icon('copy', 18), 'Copiar link para o cliente autorizar')),
-    h('p.small.muted', 'O Hub lê os números e publica só os posts que o cliente aprovou e a Florêncio programou. Não comenta e não vê mensagens. A conexão pode ser removida a qualquer momento.'),
+    h('p.small.muted', `O Hub lê os números e publica só os posts que o cliente aprovou e ${art()} programou. Não comenta e não vê mensagens. A conexão pode ser removida a qualquer momento.`),
     st.mock ? h('p.small.muted', '(Ambiente de teste: usa dados simulados.)') : null);
 }
 

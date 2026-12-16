@@ -13,7 +13,7 @@ export default async function assistente(main) {
   const team = boot.team || [];
   let data = await api('/assistente');
 
-  const text = h('textarea.as-text', { rows: 4, maxLength: 6000, placeholder: 'Ex.: Cria pra Catanho 3 posts dos quatro padrões para a semana que vem e me lembra de gravar com o Will no sábado às 9h.' });
+  const text = h('textarea.as-text', { rows: 4, maxLength: 6000, placeholder: 'Ex.: Cria pra Horizonte 3 posts dos quatro padrões para a semana que vem e me lembra de gravar com o João no sábado às 9h.' });
   const status = h('p.as-status', { 'aria-live': 'polite' });
   const timer = h('span.as-timer', '0:00');
   const mic = h('button.as-mic', { type: 'button', 'aria-label': 'Gravar pedido por áudio' }, icon('mic', 34), h('span.as-stop'));

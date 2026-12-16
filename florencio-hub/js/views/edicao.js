@@ -3,9 +3,10 @@
 import { api } from '../api.js';
 import { h, clear, icon, href, field, select, formData, busy, modal, toast, empty, copyText, fmtStamp, confirmDialog } from '../ui.js';
 import { state, loadBoot } from '../state.js';
+import { agency, da } from '../agencia.js';
 
 const STATUS_CLASS = { pendente: 'st-pendente', editando: 'st-producao', pronto: 'st-aprovado', erro: 'st-erro', cancelado: 'st-substituida' };
-const COMANDO = 'Edite os vídeos pendentes do Florêncio Hub';
+const COMANDO = `Edite os vídeos pendentes do ${agency.hub}`;
 
 export default async function edicao(main) {
   await loadBoot();
@@ -19,7 +20,7 @@ export default async function edicao(main) {
     clear(main,
       h('div.page-head',
         h('div', h('div.eyebrow', 'Vídeo'), h('h1.page-title', 'Edição de vídeo'),
-          h('p.sub', 'Peça a edição aqui. O Claude edita no computador da agência, no padrão Florêncio (sem vícios de linguagem e pausas, 1.2x, luz corrigida e legendas), e salva o vídeo final na pasta do iCloud.')),
+          h('p.sub', `Peça a edição aqui. O Claude edita no computador da agência, no padrão ${da()} (sem vícios de linguagem e pausas, 1.2x, luz corrigida e legendas), e salva o vídeo final na pasta do iCloud.`)),
         h('div.tools', h('button.btn.btn-primary', { type: 'button', onclick: () => requestModal(load) }, icon('plus', 18), 'Novo pedido'))),
       h('div.two-col',
         h('div.stack',
@@ -91,10 +92,10 @@ function requestModal(onDone) {
     };
     const clientSel = select('client_id', [{ value: '', label: '— escolha —' }, ...clients.map((c) => ({ value: c.id, label: c.name }))], '', { onchange: (ev) => loadContents(ev.target.value) });
     const form = h('form', err,
-      field('Nome do pedido', h('input', { type: 'text', name: 'title', maxLength: 160, required: true, placeholder: 'Ex.: Reels Catanho — obra semana 2' })),
+      field('Nome do pedido', h('input', { type: 'text', name: 'title', maxLength: 160, required: true, placeholder: 'Ex.: Reels Horizonte — obra semana 2' })),
       field('Cliente', clientSel),
       field('Post (opcional)', contentSel, 'Quando o vídeo ficar pronto, o link vai direto para este post.'),
-      field('Onde está o vídeo bruto no iCloud Drive', h('input', { type: 'text', name: 'source', maxLength: 500, required: true, placeholder: 'Ex.: Catanho/Brutos/IMG_1234.MOV' }), 'Pasta e nome do arquivo dentro do iCloud Drive. Se forem vários, informe a pasta.'),
+      field('Onde está o vídeo bruto no iCloud Drive', h('input', { type: 'text', name: 'source', maxLength: 500, required: true, placeholder: 'Ex.: Horizonte/Brutos/IMG_1234.MOV' }), 'Pasta e nome do arquivo dentro do iCloud Drive. Se forem vários, informe a pasta.'),
       field('Instruções (opcional)', h('textarea', { name: 'instructions', rows: 4, maxLength: 4000, placeholder: 'Ex.: começar no “Bom dia”, cortar o final, destacar “entrega em 12 meses” na legenda.' })),
       h('div.grid-2',
         field('Velocidade', select('speed', ['1', '1.1', '1.2', '1.25', '1.3', '1.5'].map((v) => ({ value: v, label: v === '1' ? 'Normal (1x)' : `${v}x` })), '1.2')),

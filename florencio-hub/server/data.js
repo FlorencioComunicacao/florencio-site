@@ -4,6 +4,7 @@ import {
   todayLocal, localParts, addDays, weekday, isDate, isTime, optDate, optDateTime,
   STATUSES, FORMATS, PILLARS, FUNNEL, STATUS_LABEL,
 } from './lib.js';
+import { getAgency, da } from './agencia.js';
 import { requireTeam, requireAdmin, requireUser, canSeeClient, teamClientFilter, isTeam, appOrigin } from './auth.js';
 import { mediaOut } from './files.js';
 import { deadlines } from '../js/prazos.js';
@@ -698,7 +699,7 @@ export async function dataRoutes(ctx) {
     const last = await lastVersion(env, c.id);
     await DB.prepare('INSERT INTO comments (id, content_id, version_id, user_id, kind, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .bind(uid(), c.id, last?.id || null, user.id, 'comentario', text, nowIso()).run();
-    if (last) await notifyClient(ctx, c.client_id, { title: `Comentário da Florêncio: ${c.title}`, body: text, url: `aprovar/${last.id}`, tag: `comentario-${c.id}` });
+    if (last) await notifyClient(ctx, c.client_id, { title: `Comentário ${da(await getAgency(ctx.env))}: ${c.title}`, body: text, url: `aprovar/${last.id}`, tag: `comentario-${c.id}` });
     return json({ ok: true });
   }
 
@@ -781,7 +782,7 @@ export async function dataRoutes(ctx) {
     await DB.prepare('INSERT INTO comments (id, content_id, version_id, user_id, kind, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .bind(uid(), c.id, v.id, user.id, 'comentario', text, nowIso()).run();
     if (user.role === 'cliente') await notifyTeam(ctx, c.client_id, { title: `Comentário de ${user.name}: ${c.title}`, body: text, url: `conteudo/${c.id}`, tag: `comentario-${c.id}` });
-    else await notifyClient(ctx, c.client_id, { title: `Comentário da Florêncio: ${c.title}`, body: text, url: `aprovar/${v.id}`, tag: `comentario-${c.id}` });
+    else await notifyClient(ctx, c.client_id, { title: `Comentário ${da(await getAgency(ctx.env))}: ${c.title}`, body: text, url: `aprovar/${v.id}`, tag: `comentario-${c.id}` });
     return json({ ok: true });
   }
 

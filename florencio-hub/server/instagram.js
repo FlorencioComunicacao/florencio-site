@@ -9,6 +9,7 @@
 // Desenvolvimento: IG_MOCK=1 no .dev.vars usa dados simulados (sem falar com a Meta).
 import { BASE, json, body, uid, nowIso, randomToken, fail, notFound, isDate, addDays, todayLocal, localParts, HttpError } from './lib.js';
 import { requireTeam, requireUser, canSeeClient, appOrigin } from './auth.js';
+import { getAgency, aA } from './agencia.js';
 
 const PROFILE_FIELDS = 'id,username,name,profile_picture_url,followers_count,follows_count,media_count';
 const MEDIA_FIELDS = 'id,caption,media_type,media_product_type,permalink,thumbnail_url,media_url,timestamp,like_count,comments_count';
@@ -126,20 +127,20 @@ export async function instagramRoutes(ctx) {
   if (path === '/instagram/callback' && method === 'GET') {
     const state = url.searchParams.get('state') || '';
     const st = state && await DB.prepare('SELECT * FROM ig_oauth_states WHERE state = ?').bind(state).first();
-    if (!st || st.expires_at < nowIso()) return page('Link expirado', 'Este link de conexão expirou ou já foi usado. Peça um novo link à Florêncio.', false);
+    if (!st || st.expires_at < nowIso()) return page(await getAgency(env), 'Link expirado', `Este link de conexão expirou ou já foi usado. Peça um novo link ${aA(await getAgency(env))}.`, false);
     if (url.searchParams.get('error')) {
-      return page('Conexão cancelada', 'A autorização não foi concluída. Se foi sem querer, abra o link de novo e toque em "Permitir".', false);
+      return page(await getAgency(env), 'Conexão cancelada', 'A autorização não foi concluída. Se foi sem querer, abra o link de novo e toque em "Permitir".', false);
     }
     const code = (url.searchParams.get('code') || '').replace(/#_$/, '');
-    if (!code) return page('Conexão não concluída', 'O Instagram não enviou a autorização. Tente de novo.', false);
+    if (!code) return page(await getAgency(env), 'Conexão não concluída', 'O Instagram não enviou a autorização. Tente de novo.', false);
     try {
       const tok = await exchangeCode(env, url, code);
       const granted = await grantedAccounts(env, tok.access_token);
-      if (!granted.length) return page('Nenhuma conta liberada', 'Na autorização, marque a conta do Instagram da empresa (perfil profissional) e conclua de novo.', false);
+      if (!granted.length) return page(await getAgency(env), 'Nenhuma conta liberada', 'Na autorização, marque a conta do Instagram da empresa (perfil profissional) e conclua de novo.', false);
       // Um mesmo portfólio pode liberar várias contas (ex.: a da agência e a de um cliente): usa a que ainda não é de outro cliente.
       const { results: taken } = await DB.prepare('SELECT ig_user_id FROM ig_accounts WHERE client_id != ?').bind(st.client_id).all();
       const accounts = granted.filter((a) => !taken.some((t) => t.ig_user_id === String(a.id)));
-      if (!accounts.length) return page('Conta já ligada a outro cliente', 'A conta marcada já está conectada a outro cliente do Hub. Abra o link de novo e marque também a conta deste cliente.', false);
+      if (!accounts.length) return page(await getAgency(env), 'Conta já ligada a outro cliente', 'A conta marcada já está conectada a outro cliente do Hub. Abra o link de novo e marque também a conta deste cliente.', false);
       const me = await igGet(env, `/${accounts[0].id}`, { fields: PROFILE_FIELDS, access_token: tok.access_token });
       me.account_type = 'BUSINESS';
       const enc = await encrypt(env, tok.access_token);
@@ -162,10 +163,10 @@ export async function instagramRoutes(ctx) {
       // Primeira leitura dos números em segundo plano.
       const job = syncAccount(env, accId).catch((e) => console.error('IG primeira sincronização', e && e.message));
       if (exec && exec.waitUntil) exec.waitUntil(job); else await job;
-      return page('Instagram conectado', `Pronto! @${me.username || 'conta'} está ligado ao Florêncio Hub. Os números começam a aparecer em alguns minutos. Você já pode fechar esta página.`, true);
+      return page(await getAgency(env), 'Instagram conectado', `Pronto! @${me.username || 'conta'} está ligado ao ${(await getAgency(env)).hub}. Os números começam a aparecer em alguns minutos. Você já pode fechar esta página.`, true);
     } catch (e) {
       console.error('IG callback', e && e.message);
-      return page('Não foi possível conectar', e instanceof IgError ? e.message : 'Algo deu errado ao falar com o Instagram. Tente de novo em instantes.', false);
+      return page(await getAgency(env), 'Não foi possível conectar', e instanceof IgError ? e.message : 'Algo deu errado ao falar com o Instagram. Tente de novo em instantes.', false);
     }
   }
 
@@ -242,13 +243,13 @@ function accountOut(a) {
   };
 }
 
-function page(title, text, ok) {
+function page(a, title, text, ok) {
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-<title>${esc(title)} · Florêncio Hub</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#041314;font-family:Montserrat,system-ui,sans-serif;padding:1rem}
+<title>${esc(title)} · ${esc(a.hub)}</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#041314;font-family:Montserrat,system-ui,sans-serif;padding:1rem}
 .c{background:#F7F5F1;border-radius:18px;padding:2rem;max-width:420px;text-align:center;color:#041314}.i{width:56px;height:56px;border-radius:50%;margin:0 auto 1rem;display:grid;place-items:center;font-size:1.6rem;color:#fff;background:${ok ? '#2F6E4F' : '#A13D2D'}}
 h1{font-size:1.3rem;margin:.2rem 0 .6rem}p{line-height:1.5;color:#3d4a48}a{display:inline-block;margin-top:1rem;color:#0F3D3E;font-weight:600}</style></head>
-<body><div class="c"><div class="i">${ok ? '✓' : '!'}</div><h1>${esc(title)}</h1><p>${esc(text)}</p><a href="${BASE}/">Abrir o Florêncio Hub</a></div></body></html>`;
+<body><div class="c"><div class="i">${ok ? '✓' : '!'}</div><h1>${esc(title)}</h1><p>${esc(text)}</p><a href="${BASE}/">Abrir o ${esc(a.hub)}</a></div></body></html>`;
   return new Response(html, { status: ok ? 200 : 400, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' } });
 }
 

@@ -4,12 +4,13 @@ import { fail, notFound, forbidden, json, body, uid, nowIso, addDays, weekday, s
 import { requireTeam, canSeeClient } from './auth.js';
 import { afterChange } from './data.js';
 import { KINDS, norm, core, near, readFiles, classify } from './planilha.js';
+import { getAgency } from './agencia.js';
 
 const MAX_NOTES = 2000;       // limite da observação das tarefas no Hub
 const MAX_BRIEFING = 20000;
 const FORMAT_LABEL = { reel: 'Reel', stories: 'Stories', carrossel: 'Carrossel', post: 'Post', video: 'Vídeo', outro: 'Outro' };
 const SIDES = ['equipe', 'cliente', 'ambos'];
-const SIDE_LABEL = { equipe: 'Florêncio', cliente: 'cliente', ambos: 'Florêncio e cliente' };
+const sideLabel = (a) => ({ equipe: a.curto, cliente: 'cliente', ambos: `${a.curto} e cliente` });
 const brDate = (d) => `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 
 // Curto, só para perceber se o registro mudou entre a prévia e a confirmação.
@@ -20,15 +21,17 @@ function mark(text) {
 }
 
 // ---------- Responsáveis ----------
-// side: equipe (tarefa interna da Florêncio) | cliente (tarefa no painel do cliente) | ambos (um registro só, para os dois)
+// side: equipe (tarefa interna da agência) | cliente (tarefa no painel do cliente) | ambos (um registro só, para os dois)
 function suggestMapping(names, ctx) {
   const first = (s) => norm(s).split(' ')[0] || '';
   const clientNames = [ctx.client.name, ctx.client.contact_name, ...ctx.clientUsers.map((u) => u.name)].filter(Boolean);
   return names.map((name) => {
     const n = norm(name);
     const base = { name, assignee_id: ctx.defaultAssignee, visible_client: false };
-    if (/^(ambos|todos|florencio e|agencia e)\b/.test(n)) return { ...base, side: 'ambos', visible_client: true };
-    if (/^(florencio|agencia|equipe)\b/.test(n)) return { ...base, side: 'equipe' };
+    const ag = norm(ctx.agency?.curto || ''); // nome curto da agência (ex.: "florencio")
+    const isAg = (x) => ag && (x === ag || x.startsWith(ag + ' '));
+    if (/^(ambos|todos|agencia e)\b/.test(n) || (isAg(n) && / e /.test(n))) return { ...base, side: 'ambos', visible_client: true };
+    if (/^(agencia|equipe)\b/.test(n) || isAg(n)) return { ...base, side: 'equipe' };
     const member = ctx.team.find((u) => norm(u.name) === n || first(u.name) === n);
     if (member) return { ...base, side: 'equipe', assignee_id: member.id };
     if (/^cliente\b/.test(n) || clientNames.some((c) => norm(c) === n || near(first(c), first(name)))) return { ...base, side: 'cliente', assignee_id: null, visible_client: true };
@@ -99,6 +102,7 @@ async function loadContext(env, user, clientId, from, to) {
   return {
     client: c, team, clientUsers: users.results.filter((u) => u.role === 'cliente'), defaultAssignee: top || user.id,
     records, prior: new Map(items.results.map((i) => [i.source_key, i])), imports: imports.results,
+    agency: await getAgency(env),
   };
 }
 
@@ -229,7 +233,7 @@ async function analyze(env, user, b) {
       conflict(row, `O formato muda de ${FORMAT_LABEL[rec.format]} para ${FORMAT_LABEL[wantFormat]}.`, [
         { value: `update:${rec.ref}:format`, label: `Atualizar e mudar para ${FORMAT_LABEL[wantFormat]}` }, optUpdate(rec, `Atualizar e manter ${FORMAT_LABEL[rec.format]}`), SKIP], rec);
     } else if (row.side !== 'ambos' && rec.side !== 'ambos' && rec.side !== row.side) {
-      conflict(row, `No Hub a atividade é de ${SIDE_LABEL[rec.side]}; no arquivo, de ${SIDE_LABEL[row.side]}.`, [optUpdate(rec, 'Atualizar e manter o responsável do Hub'), SKIP], rec);
+      conflict(row, `No Hub a atividade é de ${sideLabel(ctx.agency)[rec.side]}; no arquivo, de ${sideLabel(ctx.agency)[row.side]}.`, [optUpdate(rec, 'Atualizar e manter o responsável do Hub'), SKIP], rec);
     } else Object.assign(row, { state: 'atualizar', action: `update:${rec.ref}`, current: publicRecord(rec) });
   }
   // Duas linhas não podem alterar o mesmo registro.

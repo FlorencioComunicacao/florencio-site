@@ -1,6 +1,7 @@
 import { api } from '../api.js';
 import { go, loadBoot } from '../state.js';
 import { busy, clear, field, h, href, select, toast } from '../ui.js';
+import { agency } from '../agencia.js';
 
 export default async function marketing(main, { id }) {
   const { clients } = await loadBoot();
@@ -8,7 +9,7 @@ export default async function marketing(main, { id }) {
     ...clients.map(client => ({ value: client.id, label: client.name }))], id || '');
   account.addEventListener('change', () => go(account.value ? 'ia/' + account.value : 'ia'));
   const workspace = h('div.stack');
-  clear(main, h('h1.page-title', 'IA Florêncio'), h('div.card', field('Cliente', account)), workspace);
+  clear(main, h('h1.page-title', `IA ${agency.curto}`), h('div.card', field('Cliente', account)), workspace);
   if (!id) return;
 
   const path = '/marketing/' + id;
@@ -65,7 +66,7 @@ function renderTurn(turn, path, refresh) {
   const drafts = h('button.btn.btn-primary', { type: 'button', onclick: () => run(drafts, 'drafts', {}) }, 'Criar ideias na produção');
   return h('article.card.stack',
     h('h3', 'Seu pedido'), h('p.ai-text', turn.request),
-    h('h3', 'IA Florêncio'), h('p.ai-text', turn.answer),
+    h('h3', `IA ${agency.curto}`), h('p.ai-text', turn.answer),
     turn.posts.map(post => h('details', h('summary', [post.title, post.format, post.publish_at?.replace('T', ' às ')].filter(Boolean).join(' · ')),
       h('p.ai-text', post.briefing), h('p.ai-text', post.caption))),
     turn.posts.length ? (turn.drafts_created_at

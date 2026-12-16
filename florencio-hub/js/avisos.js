@@ -1,6 +1,7 @@
 // Avisos no celular: ligar, desligar e escolher o horário. A permissão só é pedida quando a pessoa toca no botão.
 import { api } from './api.js';
 import { BASE, h, clear, icon, select, busy, toast, modal, isMobile } from './ui.js';
+import { agency } from './agencia.js';
 
 const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -19,7 +20,7 @@ const bytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/'
 async function enable() {
   // No iPhone a permissão precisa ser pedida direto no toque, antes de qualquer espera.
   const permission = await Notification.requestPermission();
-  if (permission !== 'granted') throw new Error('Os avisos estão bloqueados neste aparelho. Abra os ajustes do aparelho, entre em Notificações, libere o Florêncio Hub e tente de novo.');
+  if (permission !== 'granted') throw new Error(`Os avisos estão bloqueados neste aparelho. Abra os ajustes do aparelho, entre em Notificações, libere o ${agency.hub} e tente de novo.`);
   const { key } = await api('/push');
   await register();
   const reg = await navigator.serviceWorker.ready;

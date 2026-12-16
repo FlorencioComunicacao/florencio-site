@@ -9,6 +9,7 @@ import { loadBoot } from '../state.js';
 import { qs, openNewContent } from './common.js';
 import { taskEditor } from './tarefas.js';
 import { dayAgenda, CLIENT_POST } from './agenda.js';
+import { agency, da } from '../agencia.js';
 
 const DOW = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const ddmm = (d) => `${d.slice(8)}/${d.slice(5, 7)}`;
@@ -136,11 +137,11 @@ export default async function agendaCliente(main, { id }) {
     const late = (n) => (n ? `${n} atrasada${n > 1 ? 's' : ''}` : 'nenhuma atrasada');
     clear(statsBox,
       card(`Tarefas de ${client.contact_name || client.name}`, `${s.cliente.feitas} de ${s.cliente.total}`, `${pct(s.cliente.feitas, s.cliente.total)}% feitas · ${late(s.cliente.atrasadas.length)}`, pct(s.cliente.feitas, s.cliente.total)),
-      card('Tarefas da Florêncio', `${s.florencio.feitas} de ${s.florencio.total}`, `${pct(s.florencio.feitas, s.florencio.total)}% feitas · ${late(s.florencio.atrasadas.length)}`, pct(s.florencio.feitas, s.florencio.total)),
+      card(`Tarefas ${da()}`, `${s.florencio.feitas} de ${s.florencio.total}`, `${pct(s.florencio.feitas, s.florencio.total)}% feitas · ${late(s.florencio.atrasadas.length)}`, pct(s.florencio.feitas, s.florencio.total)),
       card('Posts no período', String(s.posts.total), `${s.posts.prontos} programados ou publicados${s.posts.atrasados.length ? ` · ${s.posts.atrasados.length} com data vencida` : ''}`, pct(s.posts.prontos, s.posts.total),
         h('div.ac-chips', Object.entries(s.posts.byStatus).map(([k, n]) => h(`span.badge.st-${k}`, `${n} ${STATUS[k] || k}`)))),
       card(`Hoje · ${ddmm(today)}`, String(s.posts.hoje.length + s.cliente.hoje.length + s.florencio.hoje.length),
-        `${s.posts.hoje.length} post${s.posts.hoje.length === 1 ? '' : 's'} · ${s.cliente.hoje.filter((t) => t.status === 'feita').length}/${s.cliente.hoje.length} do cliente · ${s.florencio.hoje.filter((t) => t.status === 'feita').length}/${s.florencio.hoje.length} da Florêncio`, null));
+        `${s.posts.hoje.length} post${s.posts.hoje.length === 1 ? '' : 's'} · ${s.cliente.hoje.filter((t) => t.status === 'feita').length}/${s.cliente.hoje.length} do cliente · ${s.florencio.hoje.filter((t) => t.status === 'feita').length}/${s.florencio.hoje.length} ${da()}`, null));
   };
 
   // ----- Visão geral (editável) -----
@@ -169,7 +170,7 @@ export default async function agendaCliente(main, { id }) {
       rows.push(h(`div.mac-row${d === today ? '.is-today' : ''}${d < today ? '.past' : ''}`,
         h('div.mac-day', h('b', DOW[weekdayOf(d)]), h('span', ddmm(d)), d === today ? h('span.tag', 'hoje') : null),
         h('div.mac-col', h('span.mac-lbl', 'Posts'), posts.map(postChip), addBtn(`Novo post em ${ddmm(d)}`, () => openNewContent({ client_id: id, publish_at: d + 'T12:00' }))),
-        h('div.mac-col', h('span.mac-lbl', 'Florêncio'), flo.map(taskChip), addBtn(`Nova tarefa da Florêncio em ${ddmm(d)}`, () => taskEditor(null, { client_id: id, date: d, side: 'equipe' }, load))),
+        h('div.mac-col', h('span.mac-lbl', agency.curto), flo.map(taskChip), addBtn(`Nova tarefa ${da()} em ${ddmm(d)}`, () => taskEditor(null, { client_id: id, date: d, side: 'equipe' }, load))),
         h('div.mac-col', h('span.mac-lbl', 'Cliente'), cli.map(taskChip), addBtn(`Nova tarefa do cliente em ${ddmm(d)}`, () => taskEditor(null, { client_id: id, date: d, side: 'cliente' }, load)))));
     }
     const active = routines.filter((r) => r.active && (!r.end_date || r.end_date >= from));
@@ -179,12 +180,12 @@ export default async function agendaCliente(main, { id }) {
         h('label.check', h('input', { type: 'checkbox', checked: hideEmpty, onchange: (e) => { hideEmpty = e.target.checked; render(); } }), 'Ocultar dias vazios'),
         h('span.small.muted', 'Clique num item para editar, concluir ou mudar a data. O + cria um item naquele dia.')),
       h('div.mac',
-        h('div.mac-row.mac-head', h('div', 'Dia'), h('div', 'Posts'), h('div', 'Florêncio'), h('div', client.contact_name ? `Cliente (${client.contact_name})` : 'Cliente')),
+        h('div.mac-row.mac-head', h('div', 'Dia'), h('div', 'Posts'), h('div', agency.curto), h('div', client.contact_name ? `Cliente (${client.contact_name})` : 'Cliente')),
         rows.length ? rows : h('p.muted', { style: { padding: '1rem' } }, 'Nada neste período.')),
       h('div.card.ac-routines',
         h('h3', 'Rotinas', h('a.btn.btn-ghost.btn-sm.no-print', { href: href(`clientes/${id}`) }, 'Editar na ficha')),
         active.length ? h('div.rowlist', active.map((r) => h('div', h('span.r-main', h('b', r.title),
-          h('small', `${r.side === 'cliente' ? 'Cliente' : 'Florêncio'} · ${r.weekdays.split(',').map((x) => DOW[x]).join(', ')}${r.time ? ' · ' + r.time : ''}${r.start_date ? ' · de ' + ddmm(r.start_date) : ''}${r.end_date ? ' até ' + ddmm(r.end_date) : ''}`)))))
+          h('small', `${r.side === 'cliente' ? 'Cliente' : agency.curto} · ${r.weekdays.split(',').map((x) => DOW[x]).join(', ')}${r.time ? ' · ' + r.time : ''}${r.start_date ? ' · de ' + ddmm(r.start_date) : ''}${r.end_date ? ' até ' + ddmm(r.end_date) : ''}`)))))
           : h('p.small.muted', 'Nenhuma rotina ativa neste período.')),
     ];
   };
@@ -201,7 +202,7 @@ export default async function agendaCliente(main, { id }) {
     const phone = h('div.phone-in', h('p.muted', 'Carregando…'));
     dayAgenda(asClient, { readOnly: true }).then(({ el }) => clear(phone, el));
     return h('div.ac-preview',
-      h('p.small.muted', 'É assim que o cliente vê a agenda dele no celular: um dia por vez, começando por hoje. Tarefas internas da Florêncio não aparecem. Aqui é só visualização.'),
+      h('p.small.muted', `É assim que o cliente vê a agenda dele no celular: um dia por vez, começando por hoje. Tarefas internas ${da()} não aparecem. Aqui é só visualização.`),
       h('div.phone', phone));
   };
 
@@ -212,11 +213,11 @@ export default async function agendaCliente(main, { id }) {
     L.push(`Gerado em ${new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}`);
     L.push('');
     L.push(`Tarefas do cliente: ${s.cliente.feitas} de ${s.cliente.total} feitas (${pct(s.cliente.feitas, s.cliente.total)}%) · ${s.cliente.atrasadas.length} atrasadas`);
-    L.push(`Tarefas da Florêncio: ${s.florencio.feitas} de ${s.florencio.total} feitas (${pct(s.florencio.feitas, s.florencio.total)}%) · ${s.florencio.atrasadas.length} atrasadas`);
+    L.push(`Tarefas ${da()}: ${s.florencio.feitas} de ${s.florencio.total} feitas (${pct(s.florencio.feitas, s.florencio.total)}%) · ${s.florencio.atrasadas.length} atrasadas`);
     L.push(`Posts: ${s.posts.total} no período · ${Object.entries(s.posts.byStatus).map(([k, n]) => `${n} ${(STATUS[k] || k).toLowerCase()}`).join(' · ') || 'nenhum'}`);
-    const todayItems = [...s.posts.hoje.map((p) => `Post: ${p.title} (${STATUS[p.status]})`), ...s.florencio.hoje.map((t) => `Florêncio: ${t.title}${t.status === 'feita' ? ' ✓' : ''}`), ...s.cliente.hoje.map((t) => `Cliente: ${t.title}${t.status === 'feita' ? ' ✓' : ''}`)];
+    const todayItems = [...s.posts.hoje.map((p) => `Post: ${p.title} (${STATUS[p.status]})`), ...s.florencio.hoje.map((t) => `${agency.curto}: ${t.title}${t.status === 'feita' ? ' ✓' : ''}`), ...s.cliente.hoje.map((t) => `Cliente: ${t.title}${t.status === 'feita' ? ' ✓' : ''}`)];
     if (today >= from && today <= to) { L.push(''); L.push(`Hoje (${ddmm(today)}):`); L.push(...(todayItems.length ? todayItems.map((x) => '- ' + x) : ['- nada programado'])); }
-    const late = [...s.cliente.atrasadas.map((t) => `${ddmm(t.date)} · Cliente · ${t.title}`), ...s.florencio.atrasadas.map((t) => `${ddmm(t.date)} · Florêncio · ${t.title}`), ...s.posts.atrasados.map((p) => `${ddmm(p.date)} · Post · ${p.title} (${STATUS[p.status]})`)].sort();
+    const late = [...s.cliente.atrasadas.map((t) => `${ddmm(t.date)} · Cliente · ${t.title}`), ...s.florencio.atrasadas.map((t) => `${ddmm(t.date)} · ${agency.curto} · ${t.title}`), ...s.posts.atrasados.map((p) => `${ddmm(p.date)} · Post · ${p.title} (${STATUS[p.status]})`)].sort();
     if (late.length) { L.push(''); L.push('Pendências atrasadas:'); L.push(...late.map((x) => '- ' + x)); }
     return L.join('\n');
   };
@@ -224,8 +225,8 @@ export default async function agendaCliente(main, { id }) {
   const csv = () => {
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const rows = [['Data', 'Horário', 'Tipo', 'Quem', 'Título', 'Situação', 'Concluído por', 'Concluído em', 'Visível ao cliente']];
-    for (const p of data.posts) rows.push([ddmm(p.date) + '/' + p.date.slice(0, 4), p.time, `Post (${FORMAT[p.format] || p.format})`, 'Florêncio', p.title, STATUS[p.status] || p.status, '', '', 'sim']);
-    for (const t of data.tasks) rows.push([ddmm(t.date) + '/' + t.date.slice(0, 4), t.time, t.routine ? 'Rotina' : 'Tarefa', t.side === 'cliente' ? 'Cliente' : 'Florêncio', t.title,
+    for (const p of data.posts) rows.push([ddmm(p.date) + '/' + p.date.slice(0, 4), p.time, `Post (${FORMAT[p.format] || p.format})`, agency.curto, p.title, STATUS[p.status] || p.status, '', '', 'sim']);
+    for (const t of data.tasks) rows.push([ddmm(t.date) + '/' + t.date.slice(0, 4), t.time, t.routine ? 'Rotina' : 'Tarefa', t.side === 'cliente' ? 'Cliente' : agency.curto, t.title,
       t.status === 'feita' ? 'Feita' : (t.date < today ? 'Atrasada' : 'Aberta'), t.done_by_name, t.done_at ? new Date(t.done_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '', t.side === 'cliente' || t.visible_client ? 'sim' : 'não']);
     rows.sort((a, b) => (a === rows[0] ? -1 : b === rows[0] ? 1 : a[0].split('/').reverse().join('').localeCompare(b[0].split('/').reverse().join('')) || a[1].localeCompare(b[1])));
     const blob = new Blob(['﻿' + rows.map((r) => r.map(esc).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
@@ -252,10 +253,10 @@ export default async function agendaCliente(main, { id }) {
         h('button.btn.btn-light.btn-sm', { type: 'button', onclick: csv }, icon('download', 16), 'Baixar planilha (CSV)'),
         h('button.btn.btn-light.btn-sm', { type: 'button', onclick: () => window.print() }, icon('file', 16), 'Imprimir ou salvar PDF')),
       h('div.card', h('h3', 'Resumo'), h('pre.ac-summary', text)),
-      h('div.card', h('h3', 'Dia a dia'), days.length ? h('table.ac-table', h('thead', h('tr', h('th', 'Dia'), h('th', 'Posts'), h('th', 'Florêncio (feitas)'), h('th', 'Cliente (feitas)'))), h('tbody', days)) : h('p.small.muted', 'Nada no período.')),
+      h('div.card', h('h3', 'Dia a dia'), days.length ? h('table.ac-table', h('thead', h('tr', h('th', 'Dia'), h('th', 'Posts'), h('th', `${agency.curto} (feitas)`), h('th', 'Cliente (feitas)'))), h('tbody', days)) : h('p.small.muted', 'Nada no período.')),
       h('div.two-col',
-        h('div.card', h('h3', `Atrasadas (${late.length})`), late.length ? h('div.rowlist', late.map((t) => h('div', h('span.r-main', h('b', t.title), h('small', `${ddmm(t.date)} · ${t.side === 'cliente' ? 'Cliente' : 'Florêncio'}`))))) : h('p.small.muted', 'Nada atrasado.')),
-        h('div.card', h('h3', `Concluídas (${done.length})`), done.length ? h('div.rowlist', done.slice(0, 40).map((t) => h('div', h('span.r-main', h('b', t.title), h('small', `${ddmm(t.date)} · ${t.side === 'cliente' ? 'Cliente' : 'Florêncio'}${t.done_by_name ? ' · por ' + t.done_by_name : ''}`))))) : h('p.small.muted', 'Nenhuma ainda.'))),
+        h('div.card', h('h3', `Atrasadas (${late.length})`), late.length ? h('div.rowlist', late.map((t) => h('div', h('span.r-main', h('b', t.title), h('small', `${ddmm(t.date)} · ${t.side === 'cliente' ? 'Cliente' : agency.curto}`))))) : h('p.small.muted', 'Nada atrasado.')),
+        h('div.card', h('h3', `Concluídas (${done.length})`), done.length ? h('div.rowlist', done.slice(0, 40).map((t) => h('div', h('span.r-main', h('b', t.title), h('small', `${ddmm(t.date)} · ${t.side === 'cliente' ? 'Cliente' : agency.curto}${t.done_by_name ? ' · por ' + t.done_by_name : ''}`))))) : h('p.small.muted', 'Nenhuma ainda.'))),
     ];
   };
 

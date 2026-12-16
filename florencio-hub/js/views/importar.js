@@ -3,12 +3,13 @@
 import { api } from '../api.js';
 import { h, clear, icon, href, field, select, busy, modal, toast, confirmDialog, fmtStamp, weekdayOf } from '../ui.js';
 import { state, loadBoot } from '../state.js';
+import { agency, na } from '../agencia.js';
 
 const STATES = {
   novo: 'Nova', atualizar: 'Atualizar', conflito: 'Conflito', duplicado: 'Já existe', erro: 'Erro',
 };
 const SIDES = [
-  { value: '', label: 'Escolha…' }, { value: 'equipe', label: 'Florêncio (tarefa interna)' },
+  { value: '', label: 'Escolha…' }, { value: 'equipe', label: `${agency.curto} (tarefa interna)` },
   { value: 'cliente', label: 'Cliente (painel dele)' }, { value: 'ambos', label: 'Ambos (os dois veem)' },
 ];
 const DOW = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -34,10 +35,10 @@ function downloadTemplate(clientName) {
   const q = (v) => (/[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
   const rows = [
     ['Data', 'Início', 'Fim', 'Cliente', 'Responsável', 'Título no Hub', 'Título proposto', 'Descrição'],
-    ['01/02/2027', '12:30', '12:55', c, 'Florêncio', '', 'Reel • Título do vídeo', 'Abertura • Primeira frase\nDesenvolvimento • Ideia principal\nConvite • O que a pessoa deve fazer'],
+    ['01/02/2027', '12:30', '12:55', c, agency.curto, '', 'Reel • Título do vídeo', 'Abertura • Primeira frase\nDesenvolvimento • Ideia principal\nConvite • O que a pessoa deve fazer'],
     ['01/02/2027', '16:30', '17:30', c, 'Cliente', '', 'Contatos e retornos', 'Tarefa que aparece no painel do cliente.'],
     ['05/02/2027', '17:40', '18:00', c, 'Ambos', '', 'Balanço da semana', 'Um registro só, visível para os dois.'],
-    ['08/02/2027', '09:00', '09:30', c, 'Florêncio', 'Título exato que já está no Hub', 'Novo título', 'Com "Título no Hub" preenchido, a linha atualiza a atividade que já existe nessa data.'],
+    ['08/02/2027', '09:00', '09:30', c, agency.curto, 'Título exato que já está no Hub', 'Novo título', 'Com "Título no Hub" preenchido, a linha atualiza a atividade que já existe nessa data.'],
   ];
   download('modelo-planejamento.csv', rows.map((r) => r.map(q).join(';')).join('\r\n') + '\r\n');
 }
@@ -249,7 +250,7 @@ export async function openImport({ clientId = '', onDone } = {}) {
     const mapRow = (m) => {
       const side = select('side', SIDES, m.side, { 'aria-label': `Quem é ${m.name}` });
       side.addEventListener('change', () => { m.side = side.value; if (m.side !== 'cliente' && !m.assignee_id) m.assignee_id = state.user.id; refresh(); });
-      const who = m.side && m.side !== 'cliente' ? select('assignee', [{ value: '', label: 'Sem responsável' }, ...d.team.map((u) => ({ value: u.id, label: u.name }))], m.assignee_id || '', { 'aria-label': `Responsável na Florêncio por ${m.name}` }) : null;
+      const who = m.side && m.side !== 'cliente' ? select('assignee', [{ value: '', label: 'Sem responsável' }, ...d.team.map((u) => ({ value: u.id, label: u.name }))], m.assignee_id || '', { 'aria-label': `Responsável ${na()} por ${m.name}` }) : null;
       who?.addEventListener('change', () => { m.assignee_id = who.value || null; });
       const vis = m.side === 'equipe' ? h('label.check.small', h('input', { type: 'checkbox', checked: m.visible_client, onchange: (e) => { m.visible_client = e.target.checked; refresh(); } }), 'Cliente também vê') : null;
       return h('div.imp-map', h('span', h('b', m.name || '(vazio)'), h('small', plural(sum.por_responsavel[m.name] || 0, 'atividade', 'atividades'))), side, who || h('span'), vis || h('span'));
@@ -268,7 +269,7 @@ export async function openImport({ clientId = '', onDone } = {}) {
       chips,
       h('details.imp-sec', { open: d.mapping.some((m) => !m.side) },
         h('summary', h('b', 'Responsáveis'), h('small', d.mapping.map((m) => `${m.name}: ${sum.por_responsavel[m.name] || 0}`).join(' · '))),
-        h('div', d.mapping.map(mapRow), h('p.small.muted', 'Florêncio: tarefas internas da agência. Cliente: aparecem no painel dele. Ambos: um registro só, que os dois veem e podem concluir.'))),
+        h('div', d.mapping.map(mapRow), h('p.small.muted', `${agency.curto}: tarefas internas da agência. Cliente: aparecem no painel dele. Ambos: um registro só, que os dois veem e podem concluir.`))),
       h('div.imp-tools', h('label.check', allBox, 'Selecionar as atividades da lista'), search),
       list,
       h('div.imp-foot', pending, h('span', { style: { flex: 1 } }), h('button.btn.btn-ghost.imp-cancel', { type: 'button', onclick: () => closeModal() }, 'Cancelar'), confirmBtn));

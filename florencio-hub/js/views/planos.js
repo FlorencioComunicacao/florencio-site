@@ -3,6 +3,7 @@
 import { api, ApiError } from '../api.js';
 import { h, clear, icon, href, field, formData, busy, modal, toast, fmtStamp, fmtSize, BASE } from '../ui.js';
 import { isTeam, isAdmin } from '../state.js';
+import { art } from '../agencia.js';
 
 export async function uploadPlan(url, file, method = 'POST', extra = {}) {
   if (!/\.html?$/i.test(file.name) && file.type !== 'text/html') throw new Error('Escolha o arquivo .html do plano.');
@@ -162,7 +163,7 @@ export async function detail(main, { id }) {
         h('p.small.muted', [p.period, team ? (p.visible_client ? 'Visível para o cliente' : 'Só para a equipe') : null, p.archived ? 'Arquivado' : null].filter(Boolean).join(' · ') || null),
         status),
       h('div.tools', tools)),
-    h('p.small.muted.plan-note', 'As ações marcadas e os números do plano ficam salvos no Hub e aparecem para a Florêncio e para o cliente.'),
+    h('p.small.muted.plan-note', `As ações marcadas e os números do plano ficam salvos no Hub e aparecem para ${art()} e para o cliente.`),
     frame);
   render();
   return () => window.removeEventListener('message', onMessage);

@@ -6,6 +6,7 @@ import {
   CORES, FUNDO, ALINHAMENTO, DETALHE, CAIXA, GOOGLE_FONTS, SAMPLE,
   defaultKit, defaultModels, prepare, drawSlide,
 } from '../arte-render.js';
+import { agency } from '../agencia.js';
 
 export default async function marca(main, { id }) {
   let d = await api(`/clients/${id}/marca`);
@@ -193,8 +194,8 @@ export default async function marca(main, { id }) {
     h('div.mk-grid', h('div.stack', S.colors, S.fonts, S.logo), S.models),
     S.bar);
   redraw();
-  document.title = `Identidade visual · ${d.client.name} · Florêncio Hub`;
+  document.title = `Identidade visual · ${d.client.name} · ${agency.hub}`;
   const onLeave = (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } };
   window.addEventListener('beforeunload', onLeave);
-  return () => { window.removeEventListener('beforeunload', onLeave); document.title = 'Florêncio Hub'; };
+  return () => { window.removeEventListener('beforeunload', onLeave); document.title = `${agency.hub}`; };
 }

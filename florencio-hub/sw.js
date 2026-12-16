@@ -6,7 +6,7 @@ self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data.json(); } catch { /* sem conteúdo */ }
   e.waitUntil(Promise.all([
-    self.registration.showNotification(d.title || 'Florêncio Hub', {
+    self.registration.showNotification(d.title || 'Hub', {
       body: d.body || '', tag: d.tag || undefined, renotify: !!d.tag, lang: 'pt-BR',
       icon: '/florencio-hub/img/icon-512.png', badge: '/florencio-hub/img/icon-180.png', data: { url: d.url || '/florencio-hub/' },
     }),

@@ -5,6 +5,7 @@ import { requireAdmin, appOrigin, sendMail } from './auth.js';
 import { storage } from './storage.js';
 import { extractOutline } from './outline.js';
 import { PdfDoc, Flow, COLORS, wrap } from './pdf.js';
+import { getAgency, brandedPage, aA, pela, com, da, contato } from './agencia.js';
 
 const LINK_DAYS_DEFAULT = 15;
 const ACCESS_DAYS_AFTER_SIGN = 90;      // prazo para o cliente baixar a cópia pelo mesmo link
@@ -89,17 +90,18 @@ function agreementText(p) {
   return `Li e concordo com o escopo e o investimento ${what} (${brl(p.amount_cents)}) e com o registro dos dados necessários à comprovação do aceite eletrônico.`;
 }
 
-function successMessage(p) {
-  return p.success_message || `Obrigado pela confiança na Florêncio Comunicação. Estamos prontos para iniciar essa nova etapa com a ${p.company_name}.`;
+function successMessage(p, a) {
+  return p.success_message || `Obrigado pela confiança ${a.genero === 'o' ? 'no' : 'na'} ${a.nome}. Estamos prontos para iniciar essa nova etapa com a ${p.company_name}.`;
 }
 
-export const PRIVACY_TEXT = [
-  'Quem trata os dados: Florêncio Comunicação, responsável por esta proposta.',
+// Aviso de privacidade mostrado antes da assinatura, com o nome e o contato da agência.
+export const privacyText = (a) => [
+  `Quem trata os dados: ${a.nome}, responsável por esta proposta.`,
   'Quais dados: nome do responsável, CPF, assinatura desenhada na tela, endereço IP público, data e hora do servidor, informações do aparelho e do navegador, e o código de verificação, quando usado.',
   'Para quê: comprovar a autoria, a integridade e a data do aceite eletrônico desta proposta, e cumprir obrigações contratuais e legais (LGPD, art. 7º, incisos II, V e VI).',
-  `Quem acessa: somente a equipe autorizada da Florêncio Comunicação. Os dados ficam em armazenamento privado, com conexão segura (HTTPS), e não são publicados nem vendidos. O CPF e a assinatura não ficam salvos no seu aparelho.`,
+  `Quem acessa: somente a equipe autorizada ${da(a, true)}. Os dados ficam em armazenamento privado, com conexão segura (HTTPS), e não são publicados nem vendidos. O CPF e a assinatura não ficam salvos no seu aparelho.`,
   `Por quanto tempo: pelo período da relação contratual e por, no mínimo, ${RETENTION_YEARS} anos depois dela, para defesa de direitos. Depois disso, os dados podem ser eliminados.`,
-  'Seus direitos: você pode pedir acesso, correção ou informações sobre o uso dos seus dados pelo WhatsApp +55 17 98161-3939. Os registros de evidência não podem ser alterados depois da assinatura.',
+  `Seus direitos: você pode pedir acesso, correção ou informações sobre o uso dos seus dados ${contato(a)}. Os registros de evidência não podem ser alterados depois da assinatura.`,
 ];
 
 // ---------- Situação da proposta ----------
@@ -146,22 +148,23 @@ export async function servePublicPage(request, env, url) {
   if (!proposal) return null;
   if (!m[2]) return Response.redirect(`${url.origin}/${m[1]}/${url.search}`, 301);
 
+  const a = await getAgency(env);
   const token = url.searchParams.get('t');
   let versionId = proposal.current_version_id;
   let lockMessage = null;
   if (token) {
     const link = await findLink(env, token);
     if (link && link.proposal_id === proposal.id) versionId = link.version_id;
-    else if (!proposal.public_view) lockMessage = 'Este link não é válido. Confira se ele foi copiado por inteiro ou peça um novo link à Florêncio Comunicação.';
+    else if (!proposal.public_view) lockMessage = `Este link não é válido. Confira se ele foi copiado por inteiro ou peça um novo link ${aA(a, true)}.`;
   } else if (!proposal.public_view) {
-    lockMessage = 'Esta proposta é acessada somente pelo link individual enviado pela Florêncio Comunicação.';
+    lockMessage = `Esta proposta é acessada somente pelo link individual enviado ${pela(a, true)}.`;
   }
   if (!versionId) lockMessage = 'Esta proposta ainda não foi publicada.';
-  if (lockMessage) return lockPage(lockMessage);
+  if (lockMessage) return lockPage(a, lockMessage);
 
   const version = await env.DB.prepare('SELECT * FROM proposal_versions WHERE id = ?').bind(versionId).first();
   const obj = version && await storage(env).get(version.storage_key);
-  if (!obj) return lockPage('Não foi possível abrir a proposta agora. Tente novamente em instantes.', 503);
+  if (!obj) return lockPage(a, 'Não foi possível abrir a proposta agora. Tente novamente em instantes.', 503);
 
   const page = new Response(obj.body, { headers: pageHeaders() });
   // O documento oficial é exibido sem alterações; o módulo de assinatura é acrescentado no fim do <body>.
@@ -182,13 +185,8 @@ function pageHeaders() {
   };
 }
 
-function lockPage(message, status = 200) {
-  const esc = message.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Proposta · Florêncio Comunicação</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#123d36;color:#f7f5f1;font:16px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;padding:24px;box-sizing:border-box}main{max-width:440px;text-align:center}svg{width:54px;height:54px;fill:#b9cebc}h1{font-size:22px;margin:16px 0 8px}p{color:#c9d4cb;margin:0 0 18px}a{color:#fff;display:inline-block;padding:12px 18px;border:1px solid #b9cebc;border-radius:99px;text-decoration:none}</style></head>
-<body><main><svg viewBox="-100 -100 200 200" aria-hidden="true">${[0, 60, 120, 180, 240, 300].map((r) => `<path transform="rotate(${r})" d="M0,-96 C30,-72 30,-36 0,-12 C-30,-36 -30,-72 0,-96Z"/>`).join('')}</svg>
-<h1>Florêncio Comunicação</h1><p>${esc}</p><a href="https://wa.me/5517981613939">Falar com a Florêncio</a></main></body></html>`;
-  return new Response(html, { status, headers: pageHeaders() });
+function lockPage(a, message, status = 200) {
+  return brandedPage(a, { title: 'Proposta', message, status, headers: pageHeaders() });
 }
 
 // ---------- Rotas públicas de assinatura (sem login, protegidas pelo token do link) ----------
@@ -215,13 +213,14 @@ export async function publicRoutes(ctx) {
   if (!path.startsWith('/assinatura/')) return null;
   const DB = env.DB;
   const ip = clientIp(request);
+  const a = await getAgency(env);
 
   if (path === '/assinatura/status' && method === 'GET') {
     const token = url.searchParams.get('t');
-    if (!token) return json({ state: 'sem_link' });
+    if (!token) return json({ state: 'sem_link', agencia: { nome: a.nome, curto: a.curto, genero: a.genero } });
     if (await tooMany(env, 'sv:' + ip, 120, 15)) fail(429, 'Muitas tentativas. Aguarde alguns minutos.');
     const c = await publicContext(env, token);
-    if (!c) { await hit(env, 'sv:' + ip); return json({ state: 'invalido' }); }
+    if (!c) { await hit(env, 'sv:' + ip); return json({ state: 'invalido', agencia: { nome: a.nome, curto: a.curto, genero: a.genero } }); }
     const { link, proposal, signature, version, state } = c;
     const out = {
       state,
@@ -235,10 +234,11 @@ export async function publicRoutes(ctx) {
       require_code: !!proposal.require_code,
       code_sent_to: proposal.require_code ? maskEmail(link.signer_email || proposal.responsible_email) : '',
       agreement_text: agreementText(proposal),
-      privacy: PRIVACY_TEXT,
+      privacy: privacyText(a),
+      agencia: { nome: a.nome, curto: a.curto, genero: a.genero },
       success_title: 'Proposta aprovada com sucesso!',
-      success_message: successMessage(proposal),
-      whatsapp: `https://wa.me/${(proposal.whatsapp || '5517981613939').replace(/\D/g, '')}?text=${encodeURIComponent(WHATSAPP_TEXT)}`,
+      success_message: successMessage(proposal, a),
+      whatsapp: (proposal.whatsapp || a.whatsapp) ? `https://wa.me/${String(proposal.whatsapp || a.whatsapp).replace(/\D/g, '')}?text=${encodeURIComponent(WHATSAPP_TEXT)}` : '',
     };
     if (state === 'assinado') {
       if (link.access_until && link.access_until < nowIso()) out.state = 'acesso_expirado';
@@ -261,15 +261,15 @@ export async function publicRoutes(ctx) {
     if (c.state !== 'pendente') fail(409, 'Esta proposta não está disponível para assinatura.');
     if (!c.proposal.require_code) fail(400, 'Esta proposta não exige código.');
     const to = c.link.signer_email || c.proposal.responsible_email;
-    if (!to) fail(400, 'Não há e-mail cadastrado para enviar o código. Fale com a Florêncio Comunicação.');
+    if (!to) fail(400, `Não há e-mail cadastrado para enviar o código. Fale ${com(a, true)}.`);
     const last = await DB.prepare('SELECT created_at FROM proposal_codes WHERE link_id = ? ORDER BY created_at DESC LIMIT 1').bind(c.link.id).first();
     if (last && Date.now() - new Date(last.created_at) < 60e3) fail(429, 'Aguarde 1 minuto para pedir um novo código.');
     if (await tooMany(env, 'oc:' + c.link.id, 5, 60) || await tooMany(env, 'oc:' + ip, 10, 60)) fail(429, 'Limite de códigos atingido. Tente novamente mais tarde.');
     await hit(env, 'oc:' + c.link.id); await hit(env, 'oc:' + ip);
     const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
     const sent = await sendMail(env, to, `Seu código para assinar: ${code}`,
-      `Olá, ${c.link.signer_name}!\n\nSeu código para assinar "${c.proposal.title}" é:\n\n${code}\n\nEle vale por ${CODE_MINUTES} minutos. Se você não pediu este código, ignore este e-mail.\n\nFlorêncio Comunicação`);
-    if (!sent) fail(503, 'Não foi possível enviar o código agora. Fale com a Florêncio Comunicação.');
+      `Olá, ${c.link.signer_name}!\n\nSeu código para assinar "${c.proposal.title}" é:\n\n${code}\n\nEle vale por ${CODE_MINUTES} minutos. Se você não pediu este código, ignore este e-mail.\n\n${a.nome}`);
+    if (!sent) fail(503, `Não foi possível enviar o código agora. Fale ${com(a, true)}.`);
     await DB.prepare('INSERT INTO proposal_codes (id, link_id, code_hash, sent_to, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
       .bind(uid(), c.link.id, await sha256(c.link.id + ':' + code), to, nowIso(), new Date(Date.now() + CODE_MINUTES * 60e3).toISOString()).run();
     await event(env, { proposal_id: c.proposal.id, link_id: c.link.id, kind: 'codigo_enviado', detail: maskEmail(to), request });
@@ -283,7 +283,7 @@ export async function publicRoutes(ctx) {
   if (path === '/assinatura/documento' && method === 'GET') {
     const c = await publicContext(env, url.searchParams.get('t'));
     if (!c || c.state !== 'assinado') fail(404, 'Documento não disponível.');
-    if (c.link.access_until && c.link.access_until < nowIso()) fail(410, 'O prazo para baixar a cópia por este link terminou. Peça uma cópia à Florêncio Comunicação.');
+    if (c.link.access_until && c.link.access_until < nowIso()) fail(410, `O prazo para baixar a cópia por este link terminou. Peça uma cópia ${aA(a, true)}.`);
     const kind = url.searchParams.get('tipo') || 'termo';
     if (!['proposta', 'termo', 'certificado'].includes(kind)) fail(400, 'Documento inválido.');
     await ensureDocuments(env, c.signature.id);
@@ -308,6 +308,7 @@ async function sign({ request, env, url, exec }) {
   const c = await publicContext(env, b.t);
   if (!c) { await hit(env, 'sg:' + ip); fail(404, 'Link inválido.'); }
   const { link, proposal, version } = c;
+  const a = await getAgency(env);
 
   // Repetição do mesmo envio (ex.: a conexão caiu depois de gravar): devolve o mesmo protocolo.
   if (c.state === 'assinado') {
@@ -317,8 +318,8 @@ async function sign({ request, env, url, exec }) {
     fail(409, 'Esta proposta já foi assinada por este link.', { state: 'assinado' });
   }
   const messages = {
-    proposta_assinada: 'Esta proposta já foi aprovada.', revogado: 'Este link foi cancelado. Peça um novo link à Florêncio Comunicação.',
-    substituido: 'A proposta foi atualizada. Peça o novo link à Florêncio Comunicação.', expirado: 'Este link expirou. Peça um novo link à Florêncio Comunicação.',
+    proposta_assinada: 'Esta proposta já foi aprovada.', revogado: `Este link foi cancelado. Peça um novo link ${aA(a, true)}.`,
+    substituido: `A proposta foi atualizada. Peça o novo link ${aA(a, true)}.`, expirado: `Este link expirou. Peça um novo link ${aA(a, true)}.`,
     recusada: 'Esta proposta foi encerrada.', vencida: 'O prazo de validade desta proposta terminou.',
   };
   if (c.state !== 'pendente') fail(409, messages[c.state] || 'Esta proposta não está disponível para assinatura.', { state: c.state });
@@ -488,7 +489,8 @@ export async function ensureDocuments(env, signatureId) {
   if (have.proposta && have.termo && have.certificado) return;
   const proposal = await DB.prepare('SELECT * FROM proposals WHERE id = ?').bind(sig.proposal_id).first();
   const version = await DB.prepare('SELECT * FROM proposal_versions WHERE id = ?').bind(sig.version_id).first();
-  const ctx = { env, sig, proposal, version, evidence: JSON.parse(sig.evidence), strokes: JSON.parse(sig.strokes) };
+  const a = await getAgency(env);
+  const ctx = { env, sig, proposal, version, evidence: JSON.parse(sig.evidence), strokes: JSON.parse(sig.strokes), a, agency: { nome: a.nome, slogan: a.slogan, simbolo: a.simbolo, cor: a.cor, destaque: a.destaque } };
   for (const kind of ['proposta', 'termo', 'certificado']) {
     if (have[kind]) continue;
     if (kind === 'certificado') {
@@ -556,12 +558,12 @@ function signatureBox(f, ctx, { height = 90 } = {}) {
 
 function proposalPdf(ctx) {
   const { proposal, version, sig, env } = ctx;
-  const doc = new PdfDoc({ title: `${proposal.title} · ${proposal.company_name}`, subject: `Proposta aprovada · protocolo ${sig.protocol}` });
-  const f = new Flow(doc, { headerTitle: `${proposal.title} · ${proposal.company_name} · versão aprovada`, footer: docFooter(ctx) });
+  const doc = new PdfDoc({ title: `${proposal.title} · ${proposal.company_name}`, subject: `Proposta aprovada · protocolo ${sig.protocol}`, author: ctx.a.nome, producer: ctx.a.hub });
+  const f = new Flow(doc, { headerTitle: `${proposal.title} · ${proposal.company_name} · versão aprovada`, footer: docFooter(ctx), agency: ctx.agency });
   headerBlock(f, ctx, proposal.kind === 'contrato' ? 'Contrato aprovado' : 'Proposta comercial aprovada', proposal.title);
   f.kv('Versão aprovada', `nº ${version.number} · ${version.filename} · ${Math.round(version.size / 1024)} KB`);
   f.kv('SHA-256 do documento', version.sha256);
-  f.para('Este PDF reproduz, na ordem original, o conteúdo textual integral da versão aprovada. A versão visual original (HTML, com imagens e interações) fica arquivada sem alterações no Florêncio Hub e é identificada pelo hash SHA-256 acima.', { size: 8, color: COLORS.muted, gap: 10 });
+  f.para(`Este PDF reproduz, na ordem original, o conteúdo textual integral da versão aprovada. A versão visual original (HTML, com imagens e interações) fica arquivada sem alterações no ${ctx.a.hub} e é identificada pelo hash SHA-256 acima.`, { size: 8, color: COLORS.muted, gap: 10 });
   f.rule();
   for (const b of JSON.parse(version.outline || '[]')) {
     if (b.t === 'h1') f.heading(b.s, 2);
@@ -584,8 +586,8 @@ function proposalPdf(ctx) {
 
 function termPdf(ctx) {
   const { proposal, version, sig, env, evidence } = ctx;
-  const doc = new PdfDoc({ title: `Termo de aceite · ${proposal.company_name}`, subject: `Protocolo ${sig.protocol}` });
-  const f = new Flow(doc, { headerTitle: `Termo de aceite eletrônico · ${proposal.company_name}`, footer: docFooter(ctx) });
+  const doc = new PdfDoc({ title: `Termo de aceite · ${proposal.company_name}`, subject: `Protocolo ${sig.protocol}`, author: ctx.a.nome, producer: ctx.a.hub });
+  const f = new Flow(doc, { headerTitle: `Termo de aceite eletrônico · ${proposal.company_name}`, footer: docFooter(ctx), agency: ctx.agency });
   headerBlock(f, ctx, 'Documento de assinatura', 'Termo de aceite eletrônico');
   f.heading('Declaração do responsável', 3);
   f.para(`Eu, ${sig.signer_name}, inscrito(a) no CPF ${fmtCpf(sig.cpf)}, na qualidade de responsável por ${proposal.company_name}, declaro que li a ${proposal.kind === 'contrato' ? 'o contrato' : 'proposta'} "${proposal.title}", no valor de ${brl(sig.amount_cents)}, e manifesto minha concordância por meio desta assinatura eletrônica.`);
@@ -605,8 +607,8 @@ function termPdf(ctx) {
 
 function certificatePdf(ctx) {
   const { proposal, version, sig, env, evidence } = ctx;
-  const doc = new PdfDoc({ title: `Certificado de evidências · ${sig.protocol}`, subject: `${proposal.title} · ${proposal.company_name}` });
-  const f = new Flow(doc, { headerTitle: `Certificado de evidências · protocolo ${sig.protocol}`, footer: docFooter(ctx) });
+  const doc = new PdfDoc({ title: `Certificado de evidências · ${sig.protocol}`, subject: `${proposal.title} · ${proposal.company_name}`, author: ctx.a.nome, producer: ctx.a.hub });
+  const f = new Flow(doc, { headerTitle: `Certificado de evidências · protocolo ${sig.protocol}`, footer: docFooter(ctx), agency: ctx.agency });
   headerBlock(f, ctx, 'Aceite eletrônico', 'Certificado de evidências');
   const dv = evidence.dispositivo || {};
   const nav = dv.navegador_informado || {};
@@ -655,7 +657,7 @@ function certificatePdf(ctx) {
   }
   f.heading('Integridade', 3);
   f.kv('SHA-256 das evidências', sig.evidence_sha256);
-  f.para('O hash das evidências é calculado sobre o registro completo do aceite (JSON), gravado no banco do Florêncio Hub no momento da assinatura. Assinaturas, versões, documentos e histórico são somente de inclusão: o sistema bloqueia alterações e exclusões depois de gravados. Para conferir a integridade de um arquivo, calcule o SHA-256 dele e compare com o valor registrado aqui.', { size: 8, color: COLORS.muted });
+  f.para(`O hash das evidências é calculado sobre o registro completo do aceite (JSON), gravado no banco do ${ctx.a.hub} no momento da assinatura. Assinaturas, versões, documentos e histórico são somente de inclusão: o sistema bloqueia alterações e exclusões depois de gravados. Para conferir a integridade de um arquivo, calcule o SHA-256 dele e compare com o valor registrado aqui.`, { size: 8, color: COLORS.muted });
   f.para(`Guarda: evidências e documentos mantidos em armazenamento privado até, no mínimo, ${fmtBr(sig.retain_until, env).slice(0, 10)}.`, { size: 8, color: COLORS.muted });
   return f.finish();
 }
@@ -677,6 +679,7 @@ export async function notifyApproval(env, signatureId, url, { force = false } = 
   const sig = await DB.prepare('SELECT * FROM proposal_signatures WHERE id = ?').bind(signatureId).first();
   const p = await DB.prepare('SELECT * FROM proposals WHERE id = ?').bind(sig.proposal_id).first();
   const to = notifyAddress(env);
+  const a = await getAgency(env);
   const record = async (ok, err) => {
     await DB.prepare('UPDATE proposal_notifications SET attempts = attempts + 1, sent_at = ?, sent_to = ?, last_error = ? WHERE signature_id = ?')
       .bind(ok ? nowIso() : n.sent_at, ok ? to : n.sent_to, ok ? '' : err, signatureId).run();
@@ -687,12 +690,12 @@ export async function notifyApproval(env, signatureId, url, { force = false } = 
   const subject = `${p.kind === 'contrato' ? 'CONTRATO ASSINADO' : 'PROPOSTA APROVADA'} | ${p.company_name.toUpperCase()} | ${brl(sig.amount_cents)}`;
   const when = `${fmtBr(sig.signed_at, env)} (horário de Brasília)`;
   const rows = [['Cliente', p.company_name], ['Proposta aprovada', p.title], ['Investimento', brl(sig.amount_cents)], ['Responsável', sig.signer_name], ['Data e horário do aceite', when], ['Protocolo de assinatura', sig.protocol]];
-  const text = `${rows.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\nDocumentos assinados e evidências (acesso com login no Florêncio Hub):\n${link}\n\nFlorêncio Hub`;
+  const text = `${rows.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\nDocumentos assinados e evidências (acesso com login no ${a.hub}):\n${link}\n\n${a.hub}`;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const html = `<div style="font-family:Arial,sans-serif;color:#19201e;max-width:560px"><div style="background:#123d36;color:#f7f5f1;padding:18px 22px;border-radius:12px 12px 0 0"><b style="font-size:18px">${esc(subject)}</b></div>
+  const html = `<div style="font-family:Arial,sans-serif;color:#19201e;max-width:560px"><div style="background:${a.cor};color:#f7f5f1;padding:18px 22px;border-radius:12px 12px 0 0"><b style="font-size:18px">${esc(subject)}</b></div>
 <table style="width:100%;border-collapse:collapse;border:1px solid #dcded8;border-top:0">${rows.map(([k, v]) => `<tr><td style="padding:10px 14px;color:#64706a;font-size:13px;border-bottom:1px solid #eee;width:45%">${esc(k)}</td><td style="padding:10px 14px;font-size:14px;border-bottom:1px solid #eee"><b>${esc(v)}</b></td></tr>`).join('')}</table>
-<p style="margin:20px 0"><a href="${esc(link)}" style="background:#123d36;color:#fff;padding:12px 18px;border-radius:99px;text-decoration:none;font-weight:bold">Abrir documentos assinados</a></p>
-<p style="font-size:12px;color:#64706a">O link abre a proposta no Florêncio Hub e exige login. Os documentos não são enviados como anexo para proteger os dados pessoais do signatário.</p></div>`;
+<p style="margin:20px 0"><a href="${esc(link)}" style="background:${a.cor};color:#fff;padding:12px 18px;border-radius:99px;text-decoration:none;font-weight:bold">Abrir documentos assinados</a></p>
+<p style="font-size:12px;color:#64706a">O link abre a proposta no ${esc(a.hub)} e exige login. Os documentos não são enviados como anexo para proteger os dados pessoais do signatário.</p></div>`;
   const ok = await sendMail(env, to, subject, text, html);
   await record(ok, ok ? '' : 'O provedor de e-mail recusou o envio ou não está configurado (RESEND_API_KEY e MAIL_FROM).');
   return { ok };
@@ -717,7 +720,7 @@ function proposalFields(b, partial) {
   }
   if (b.slug !== undefined) {
     const s = String(b.slug).trim().toLowerCase();
-    if (!/^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$/.test(s) || RESERVED.has(s)) fail(400, 'Endereço inválido. Use letras minúsculas, números e hífen (ex.: catanho).');
+    if (!/^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$/.test(s) || RESERVED.has(s)) fail(400, 'Endereço inválido. Use letras minúsculas, números e hífen (ex.: horizonte).');
     f.slug = s;
   }
   if (b.responsible_name !== undefined) { f.responsible_name = str(b.responsible_name, 160).trim(); if (!f.responsible_name) fail(400, 'Informe o responsável que vai assinar.'); }
@@ -730,7 +733,7 @@ function proposalFields(b, partial) {
   if (b.require_code !== undefined) f.require_code = b.require_code ? 1 : 0;
   if (b.public_view !== undefined) f.public_view = b.public_view ? 1 : 0;
   if (b.success_message !== undefined) f.success_message = str(b.success_message, 600).trim();
-  if (b.whatsapp !== undefined) f.whatsapp = String(b.whatsapp || '').replace(/\D/g, '').slice(0, 15) || '5517981613939';
+  if (b.whatsapp !== undefined) f.whatsapp = String(b.whatsapp || '').replace(/\D/g, '').slice(0, 15); // vazio: usa o WhatsApp da agência
   if (!partial) for (const k of ['title', 'company_name', 'slug', 'responsible_name']) if (!f[k]) fail(400, 'Preencha os campos obrigatórios.');
   return f;
 }
@@ -825,7 +828,7 @@ export async function proposalRoutes(ctx) {
         proposal: { ...p, amount_label: brl(p.amount_cents), status: proposalStatus(p, links, sig), url: `${appOrigin(env, url)}/${p.slug}/` },
         client, versions, links: links.map((l) => linkOut(l, env)), signature,
         events: events.map((e) => ({ kind: e.kind, detail: e.detail, ip: e.ip, user_name: e.user_name, created_at: e.created_at })),
-        agreement_text: agreementText(p), success_message: successMessage(p),
+        agreement_text: agreementText(p), success_message: successMessage(p, await getAgency(env)),
       });
     }
     if (method === 'PATCH') {

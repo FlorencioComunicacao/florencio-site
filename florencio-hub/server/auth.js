@@ -3,6 +3,7 @@ import {
   BASE, fail, forbidden, notFound, json, body, uid, nowIso, randomToken, sha256, safeEqual,
   hashPassword, validatePassword, normEmail, DEFAULT_ITER, iterFor, str, updateRow,
 } from './lib.js';
+import { getAgency, aA } from './agencia.js';
 
 const COOKIE = 'fh_sessao';
 const SESSION_DAYS = 30;
@@ -237,8 +238,9 @@ export async function authRoutes(ctx) {
           DB.prepare('INSERT INTO login_attempts (key, at) VALUES (?, ?)').bind('r:' + ip, nowIso()),
         ]);
         const token = await issueToken(env, u.id, 'senha');
-        mailed = await sendMail(env, u.email, 'Florêncio Hub — redefinir senha',
-          `Olá, ${u.name}!\n\nPara criar uma nova senha, abra o link abaixo (válido por ${RESET_HOURS} horas):\n${tokenLink(env, url, 'senha', token)}\n\nSe você não pediu, ignore este e-mail.\n\nFlorêncio Comunicação`);
+        const a = await getAgency(env);
+        mailed = await sendMail(env, u.email, `${a.hub} — redefinir senha`,
+          `Olá, ${u.name}!\n\nPara criar uma nova senha, abra o link abaixo (válido por ${RESET_HOURS} horas):\n${tokenLink(env, url, 'senha', token)}\n\nSe você não pediu, ignore este e-mail.\n\n${a.nome}`);
       }
     }
     // Resposta sempre igual, para não revelar quais e-mails existem.
@@ -248,14 +250,14 @@ export async function authRoutes(ctx) {
 
   if (path === '/auth/token' && method === 'GET') {
     const t = await findToken(env, url.searchParams.get('token'));
-    if (!t) fail(410, 'Este link expirou ou já foi usado. Peça um novo link à Florêncio.');
+    if (!t) fail(410, `Este link expirou ou já foi usado. Peça um novo link ${aA(await getAgency(env))}.`);
     return json({ kind: t.kind, name: t.name, email: t.email });
   }
 
   if (path === '/auth/token' && method === 'POST') {
     const b = await body(request);
     const t = await findToken(env, b.token);
-    if (!t) fail(410, 'Este link expirou ou já foi usado. Peça um novo link à Florêncio.');
+    if (!t) fail(410, `Este link expirou ou já foi usado. Peça um novo link ${aA(await getAgency(env))}.`);
     validatePassword(b.password);
     const h = await hashPassword(b.password, null, iterFor(env));
     const name = str(b.name, 120)?.trim();

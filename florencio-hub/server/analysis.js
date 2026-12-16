@@ -5,6 +5,7 @@
 import { json, body, uid, nowIso, fail, notFound, addDays, todayLocal, localParts, FORMATS } from './lib.js';
 import { requireTeam, canSeeClient } from './auth.js';
 import { results } from './instagram.js';
+import { brandPrompt } from './agencia.js';
 
 const WORKERS_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const PILLARS = ['autoridade', 'educacao', 'prova_social', 'bastidores', 'relacionamento', 'oferta'];
@@ -82,7 +83,7 @@ async function generateAnalysis(env, clientId, userId, focus) {
     analise_anterior: prevA ? { em: prevA.created_at, resumo: JSON.parse(prevA.report).resumo, metas: JSON.parse(prevA.report).metas } : null,
     pedido_extra: focus || null,
   };
-  const out = normalize(await ask(env, [{ role: 'system', content: SYSTEM }, { role: 'user', content: JSON.stringify(context) }]));
+  const out = normalize(await ask(env, [{ role: 'system', content: await brandPrompt(env, SYSTEM) }, { role: 'user', content: JSON.stringify(context) }]));
   const id = uid();
   await DB.prepare('INSERT INTO ig_analyses (id, client_id, week_start, period_from, period_to, report, metrics, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(id, clientId, monday(today), week.period.from, week.period.to, JSON.stringify(out), JSON.stringify(metrics), userId, nowIso()).run();
@@ -122,7 +123,7 @@ function facts(week, month) {
 
 const post = (p) => ({ data: p.date, tipo: p.type, legenda: clip(p.caption, 140), pilar: p.pillar || null, views: p.views, alcance: p.reach, curtidas: p.likes, comentarios: p.comments, salvos: p.saved, compartilhamentos: p.shares, interacoes: p.interactions });
 
-const SYSTEM = `Você é a diretora de estratégia de uma agência de marketing digital (Florêncio Comunicação), especialista em Instagram para negócios locais e de serviços.
+const SYSTEM = `Você é a diretora de estratégia de uma agência de marketing digital ({{AGENCIA}}), especialista em Instagram para negócios locais e de serviços.
 Analise os números reais do perfil e escreva um parecer semanal em português do Brasil, direto e profissional, para a equipe da agência.
 Regras:
 - Use somente os números enviados. Não invente métricas, datas ou fatos. Cite números concretos (ex.: "reels tiveram 2,3x mais visualizações que posts estáticos").

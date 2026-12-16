@@ -6,13 +6,14 @@ import { qs, newButton, fab, openNewContent } from './common.js';
 import { taskEditor, sideLabel } from './tarefas.js';
 import { datesBetween } from '../datas.js';
 import { openImport } from './importar.js';
+import { agency, da } from '../agencia.js';
 
 const KINDS = {
   data: { label: 'Datas comemorativas', short: '' },
   publicacao: { label: 'Publicação', short: '' },
   producao: { label: 'Prazo de produção', short: 'Produção' },
   aprovacao: { label: 'Prazo de aprovação', short: 'Aprovação' },
-  tarefa: { label: 'Tarefas da Florêncio', short: '' },
+  tarefa: { label: `Tarefas ${da()}`, short: '' },
   tarefa_cliente: { label: 'Tarefas do cliente', short: '' },
 };
 const ORDER = { data: -1, publicacao: 0, producao: 1, aprovacao: 2, tarefa: 3, tarefa_cliente: 4 };
@@ -156,7 +157,7 @@ export default async function calendario(main) {
         h('div.cf-group', h('span.cf-title', 'Dias passados'),
           h('div.cf-toggles', h(`button.ftoggle${past ? '.on' : ''}`, { type: 'button', 'aria-pressed': String(past), onclick: () => setPast(!past) }, icon(past ? 'check' : 'clock', 14), 'Mostrar dias passados'))),
         h('div.cf-group', h('span.cf-title', 'Mostrar no calendário'),
-          h('div.cf-toggles', toggle('data', 'Datas comemorativas'), toggle('publicacao', 'Publicações'), toggle('producao', 'Prazos de produção'), toggle('aprovacao', 'Prazos de aprovação'), toggle('tarefa', 'Tarefas da Florêncio'), toggle('tarefa_cliente', 'Tarefas do cliente'))),
+          h('div.cf-toggles', toggle('data', 'Datas comemorativas'), toggle('publicacao', 'Publicações'), toggle('producao', 'Prazos de produção'), toggle('aprovacao', 'Prazos de aprovação'), toggle('tarefa', `Tarefas ${da()}`), toggle('tarefa_cliente', 'Tarefas do cliente'))),
         h('div.cf-group.cf-grid',
           h('label.field', h('span.field-label', 'Perfil'), sel('perfil')),
           h('label.field', h('span.field-label', 'Formato'), sel('formato')),
@@ -170,7 +171,7 @@ export default async function calendario(main) {
     return h(`button.ev.k-tarefa.side-${t.side}${t.status === 'feita' ? '.done' : ''}`, { type: 'button', title: tip, onclick: () => taskEditor(t, {}, load) },
       h('span.k', `${t.status === 'feita' ? '✓' : '○'}${t.time ? ' ' + t.time : ''}`),
       t.title,
-      long ? h('div.small.muted', { style: { marginTop: '2px' } }, [values.cliente ? '' : t.client_name, t.shared ? 'Florêncio e cliente' : t.side === 'cliente' ? 'Cliente' : (t.assignee_name || 'Florêncio')].filter(Boolean).join(' · ')) : null);
+      long ? h('div.small.muted', { style: { marginTop: '2px' } }, [values.cliente ? '' : t.client_name, t.shared ? `${agency.curto} e cliente` : t.side === 'cliente' ? 'Cliente' : (t.assignee_name || agency.curto)].filter(Boolean).join(' · ')) : null);
   };
 
   const ev = (e, opts = {}) => {
@@ -240,7 +241,7 @@ export default async function calendario(main) {
         h('span.thumb', t.status === 'feita' ? icon('check', 18) : (t.time || icon('clock', 18))),
         h('span', { style: { minWidth: 0 } },
           h('div.t', t.title),
-          h('div.meta', t.client_name ? h('span', t.client_name) : null, h('span', t.shared ? `Com o cliente${t.assignee_name ? ' · ' + t.assignee_name : ''}` : t.side === 'cliente' ? 'Tarefa do cliente' : (t.assignee_name || 'Florêncio')), t.routine ? h('span.badge', 'Rotina') : null),
+          h('div.meta', t.client_name ? h('span', t.client_name) : null, h('span', t.shared ? `Com o cliente${t.assignee_name ? ' · ' + t.assignee_name : ''}` : t.side === 'cliente' ? 'Tarefa do cliente' : (t.assignee_name || agency.curto)), t.routine ? h('span.badge', 'Rotina') : null),
           h('div.reason', t.status === 'feita' ? `Concluída${t.done_by_name ? ' por ' + t.done_by_name : ''}` : (t.time ? (t.time_end ? `${t.time} às ${t.time_end}` : `Às ${t.time}`) : 'Tarefa do dia'))),
         h('span.side', h(`span.badge${t.side === 'cliente' ? '.st-aguardando' : ''}`, sideLabel(t))));
     }

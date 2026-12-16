@@ -1,4 +1,5 @@
-// Utilidades de interface do Florêncio Hub (sem dependências externas).
+// Utilidades de interface do Hub (sem dependências externas).
+import { agency } from './agencia.js';
 
 export const BASE = new URL(document.baseURI).pathname.replace(/\/$/, ''); // "/florencio-hub"
 export const TZ = 'America/Sao_Paulo';
@@ -96,7 +97,25 @@ export function icon(name, size = 20) {
   svg.append(p);
   return svg;
 }
+// Símbolo da agência: a flor (Florêncio), o logo enviado ou a inicial do nome.
+// Mantém a classe .flower para herdar tamanho, cor e animação de carregamento.
 export function flower(size = 28) {
+  if (agency.simbolo === 'logo' && agency.logo) {
+    const img = document.createElement('img');
+    img.src = agency.logo; img.alt = ''; img.className = 'flower mark-logo';
+    img.style.height = size + 'px';
+    return img;
+  }
+  if (agency.simbolo !== 'flor') {
+    const span = document.createElement('span');
+    span.className = 'flower mark-ini'; span.setAttribute('aria-hidden', 'true');
+    span.style.width = span.style.height = size + 'px';
+    span.style.fontSize = Math.round(size * .5) + 'px';
+    const b = document.createElement('b');
+    b.textContent = (agency.curto || agency.nome || '?').trim().charAt(0).toUpperCase();
+    span.append(b);
+    return span;
+  }
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', '-100 -100 200 200');

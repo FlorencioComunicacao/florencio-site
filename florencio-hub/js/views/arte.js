@@ -3,6 +3,7 @@ import { api, mediaUrl, Upload } from '../api.js';
 import { h, clear, icon, href, field, select, busy, toast, confirmDialog, modal } from '../ui.js';
 import { go } from '../state.js';
 import { SIZES, SIZE_LABEL, PAPEL, FUNDO, prepare, drawSlide, toJpeg } from '../arte-render.js';
+import { agency } from '../agencia.js';
 
 const FOCO = { centro: 'Centro', cima: 'Topo', baixo: 'Base' };
 const MAX = 10;
@@ -215,10 +216,10 @@ export default async function arte(main, { id }) {
     h('div.page-head', h('div', h('h1.page-title', 'Arte do post'), h('p.muted', `${d.client.name} · ${c.title}`))),
     h('div.ar-grid', h('div.stack', S.top, S.ai), S.slides),
     S.bar);
-  document.title = `Arte · ${c.title} · Florêncio Hub`;
+  document.title = `Arte · ${c.title} · ${agency.hub}`;
   const onLeave = (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } };
   window.addEventListener('beforeunload', onLeave);
-  return () => { window.removeEventListener('beforeunload', onLeave); document.title = 'Florêncio Hub'; };
+  return () => { window.removeEventListener('beforeunload', onLeave); document.title = `${agency.hub}`; };
 }
 
 function slug(t) {

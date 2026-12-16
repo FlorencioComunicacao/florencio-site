@@ -8,6 +8,7 @@ import { isTeam, requireTeam } from './auth.js';
 import { dataRoutes } from './data.js';
 import { agendaRoutes } from './agenda.js';
 import { editRoutes } from './edicao.js';
+import { getAgency } from './agencia.js';
 
 const PROTOCOL = '2025-06-18';
 const SCOPES = { leitura: 'Só consultar', tarefas: 'Consultar, mexer em tarefas e editar vídeos' };
@@ -106,13 +107,13 @@ function range(args, days = 7) {
 const STATUS = { ideia: 'Ideia', producao: 'Em produção', revisao: 'Revisão interna', aguardando: 'Aguardando aprovação', ajustes: 'Ajustes solicitados', aprovado: 'Aprovado', programado: 'Programado', publicado: 'Publicado' };
 const edit = (e) => ({ id: e.id, titulo: e.title, situacao: e.status_label, cliente: e.client_name || null, conteudo: e.content_title || null, origem_no_icloud: e.source, instrucoes: e.instructions, velocidade: e.speed + 'x', legendas: e.subtitles, arquivo_final: e.result_file || null, relatorio: e.report || null, pedido_por: e.created_by_name, pedido_em: e.created_at });
 const post = (c) => ({ id: c.id, titulo: c.title, cliente: c.client_name, formato: c.format, etapa: STATUS[c.status] || c.status, publicacao: c.publish_at || null, responsavel: c.assignee_name || null, pilar: c.pillar || null, funil: c.funnel || null, link: null });
-const task = (t) => ({ id: t.id, titulo: t.title, cliente: t.client_name || null, data: t.date, horario: t.time || null, quem_faz: t.shared ? 'Florêncio e cliente' : t.side === 'cliente' ? 'cliente' : 'Florêncio', responsavel: t.assignee_name || null, situacao: t.status, rotina: !!t.routine, concluida_por: t.done_by_name || null });
+const task = (t) => ({ id: t.id, titulo: t.title, cliente: t.client_name || null, data: t.date, horario: t.time || null, quem_faz: t.shared ? 'agência e cliente' : t.side === 'cliente' ? 'cliente' : 'Florêncio', responsavel: t.assignee_name || null, situacao: t.status, rotina: !!t.routine, concluida_por: t.done_by_name || null });
 
 // ---------- Ferramentas ----------
 const TOOLS = [
   {
     name: 'listar_clientes',
-    description: 'Lista os clientes da Florêncio Comunicação que você pode ver, com o número de conteúdos em andamento.',
+    description: 'Lista os clientes da agência que você pode ver, com o número de conteúdos em andamento.',
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: true },
     run: async (ctx) => {
@@ -138,7 +139,7 @@ const TOOLS = [
   },
   {
     name: 'ver_agenda',
-    description: 'Agenda do período: posts com data de publicação e tarefas (da Florêncio e do cliente), dia a dia. Padrão: hoje + 7 dias. Datas no formato AAAA-MM-DD.',
+    description: 'Agenda do período: posts com data de publicação e tarefas (da agência e do cliente), dia a dia. Padrão: hoje + 7 dias. Datas no formato AAAA-MM-DD.',
     inputSchema: { type: 'object', properties: { de: { type: 'string' }, ate: { type: 'string' }, cliente: { type: 'string', description: 'Nome ou id do cliente (opcional)' }, responsavel: { type: 'string', description: '"eu" para só o que é seu (opcional)' } } },
     annotations: { readOnlyHint: true },
     run: async (ctx, a) => {
@@ -184,7 +185,7 @@ const TOOLS = [
   },
   {
     name: 'relatorio_cliente',
-    description: 'Números de um cliente no período: tarefas feitas e atrasadas (do cliente e da Florêncio), posts por etapa, pilares e funil. Padrão: últimos 30 dias até hoje.',
+    description: 'Números de um cliente no período: tarefas feitas e atrasadas (do cliente e da agência), posts por etapa, pilares e funil. Padrão: últimos 30 dias até hoje.',
     inputSchema: { type: 'object', properties: { cliente: { type: 'string' }, de: { type: 'string' }, ate: { type: 'string' } }, required: ['cliente'] },
     annotations: { readOnlyHint: true },
     run: async (ctx, a) => {
@@ -227,7 +228,7 @@ const TOOLS = [
         side: a.quem_faz === 'cliente' ? 'cliente' : 'equipe', visible_client: !!a.mostrar_ao_cliente, notes: a.observacao || '',
         assignee_id: a.quem_faz === 'cliente' ? null : ctx.user.id,
       });
-      return { ok: true, id: r.id, mensagem: 'Tarefa criada no Florêncio Hub.' };
+      return { ok: true, id: r.id, mensagem: 'Tarefa criada no Hub.' };
     },
   },
   {
@@ -271,7 +272,7 @@ const TOOLS = [
   },
 ];
 
-const INSTRUCTIONS = 'Florêncio Hub: sistema da agência Florêncio Comunicação (social media). Use listar_clientes para achar o cliente; ver_agenda para o que acontece em cada dia (posts e tarefas); resumo_de_hoje para prioridades; relatorio_cliente para números; listar_edicoes, iniciar_edicao e concluir_edicao para os pedidos de edição de vídeo (os vídeos ficam no iCloud Drive, nunca no Hub). Datas em AAAA-MM-DD, fuso de São Paulo. Responda em português.';
+const INSTRUCTIONS = '{{HUB}}: sistema da agência {{AGENCIA}} (social media). Use listar_clientes para achar o cliente; ver_agenda para o que acontece em cada dia (posts e tarefas); resumo_de_hoje para prioridades; relatorio_cliente para números; listar_edicoes, iniciar_edicao e concluir_edicao para os pedidos de edição de vídeo (os vídeos ficam no iCloud Drive, nunca no Hub). Datas em AAAA-MM-DD, fuso de São Paulo. Responda em português.';
 
 async function rpc(msg, ctx) {
   const { id, method, params = {} } = msg || {};
@@ -280,7 +281,8 @@ async function rpc(msg, ctx) {
   if (!msg || msg.jsonrpc !== '2.0' || typeof method !== 'string') return error(-32600, 'Requisição inválida.');
   if (id === undefined || id === null) return null; // notificação: sem resposta
   if (method === 'initialize') {
-    return reply({ protocolVersion: params.protocolVersion || PROTOCOL, capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'florencio-hub', title: 'Florêncio Hub', version: '1.0.0' }, instructions: INSTRUCTIONS });
+    const ag = await getAgency(ctx.env);
+    return reply({ protocolVersion: params.protocolVersion || PROTOCOL, capabilities: { tools: { listChanged: false } }, serverInfo: { name: 'hub', title: ag.hub, version: '1.0.0' }, instructions: INSTRUCTIONS.replace('{{HUB}}', ag.hub).replace('{{AGENCIA}}', ag.nome) });
   }
   if (method === 'ping') return reply({});
   if (method === 'tools/list') {
@@ -312,7 +314,7 @@ export async function handleMcp(request, env, url) {
   const auth = request.headers.get('authorization') || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : pathKey;
   const user = await userFromToken(env, token);
-  if (!user) return json({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Chave inválida ou revogada. Gere uma nova no Florêncio Hub (Minha conta › Conectar assistente de IA).' } }, 401, { ...cors, 'www-authenticate': 'Bearer' });
+  if (!user) return json({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Chave inválida ou revogada. Gere uma nova no Hub (Minha conta › Conectar assistente de IA).' } }, 401, { ...cors, 'www-authenticate': 'Bearer' });
   let msg;
   try { msg = await request.json(); } catch { return json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'JSON inválido.' } }, 400, cors); }
   const ctx = { env, url, user };

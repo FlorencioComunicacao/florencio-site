@@ -1,8 +1,9 @@
 // Florêncio Hub — rotas, estrutura da tela e telas de acesso.
 import { api, setUnauthorizedHandler } from './api.js';
-import { h, clear, icon, flower, href, BASE, field, toast, formData, busy, modal, loading, firstName, todaySP, closeModals } from './ui.js';
+import { h, clear, icon, flower, href, BASE, field, toast, formData, busy, modal, loading, firstName, todaySP, closeModals, WD_LONG, monthName, weekdayOf } from './ui.js';
 import { state, setNavigate, go, isAdmin } from './state.js';
 import { noticePanel, disableNotices, refreshNotices, startNotices } from './avisos.js';
+import { agency, art, com } from './agencia.js';
 
 const views = {
   equipe: () => import('./views/equipe.js'),
@@ -27,6 +28,7 @@ const views = {
   assistente: () => import('./views/assistente.js'),
   arte: () => import('./views/arte.js'),
   marca: () => import('./views/marca.js'),
+  agencia: () => import('./views/agencia.js'),
 };
 
 const ROUTES = [
@@ -51,6 +53,7 @@ const ROUTES = [
   { re: /^feed$/, team: 'equipe:feed', client: 'feed' },
   { re: /^resultados$/, team: 'equipe:resultados', client: 'resultados' },
   { re: /^conectores$/, team: 'conectores' },
+  { re: /^configuracoes$/, team: 'agencia', admin: true },
   { re: /^clientes\/([\w-]+)\/agenda$/, team: 'agendacliente', keys: ['id'] },
   { re: /^planos\/([\w-]+)$/, team: 'planos:detail', client: 'planos:detail', keys: ['id'] },
   { re: /^apresentacoes\/([\w-]+)$/, team: 'apresentacoes:detail', keys: ['id'] },
@@ -113,7 +116,7 @@ async function boot() {
     state.user = me.user;
     state.client = me.client;
   } catch {
-    clear(app, h('div.auth', h('div.auth-box', h('p', 'Não foi possível conectar ao Florêncio Hub. Verifique a internet e recarregue a página.'))));
+    clear(app, h('div.auth', h('div.auth-box', h('p', `Não foi possível conectar ao ${agency.hub}. Verifique a internet e recarregue a página.`))));
     window.fhAberturaFim?.();
     return;
   }
@@ -131,7 +134,7 @@ async function render() {
 
   if (PUBLIC[first]) {
     if (state.user && first === 'entrar') return go(safeBack(query.get('volta')), { replace: true });
-    document.title = 'Florêncio Hub';
+    document.title = `${agency.hub}`;
     return PUBLIC[first](query, first);
   }
   if (!state.user) {
@@ -142,7 +145,8 @@ async function render() {
   const route = ROUTES.find((r) => r.re.test(path));
   const isClient = state.user.role === 'cliente';
   let target = route && (isClient ? route.client : route.team);
-  if (!route || (route.admin && !isAdmin())) target = null;
+  if (!route) return notFound(isClient);
+  if (route.admin && !isAdmin()) target = null;
   if (!target) return go('', { replace: true });
 
   const params = {};
@@ -159,7 +163,7 @@ async function render() {
     clear(app, shell(main, mod === 'equipe' ? fn : mod === 'conteudo' || mod === 'arte' ? 'agenda' : 'mais'));
   }
   main.append(loading());
-  document.title = 'Florêncio Hub';
+  document.title = `${agency.hub}`;
   window.scrollTo(0, 0);
 
   const [mod, fn = 'default'] = target.split(':');
@@ -179,6 +183,17 @@ async function render() {
   }
 }
 
+// Endereço que não existe: avisa em vez de levar para o Início sem explicar.
+function notFound(isClient) {
+  const main = h('main.main', { id: 'main' },
+    h('div.empty.not-found', flower(40),
+      h('h1', 'Página não encontrada'),
+      h('p', 'O endereço pode ter sido digitado errado ou a página mudou de lugar.'),
+      h('a.btn.btn-primary', { href: href('') }, 'Ir para o início')));
+  clear(app, isClient ? h('div.client-shell', clientTop('cliente'), main, clientTabs('cliente')) : shell(main, ''));
+  document.title = `Página não encontrada · ${agency.hub}`;
+}
+
 function safeBack(v) {
   if (v && v.startsWith(BASE + '/') && !v.startsWith(BASE + '/entrar') && !v.startsWith('//')) return v;
   return '';
@@ -188,23 +203,29 @@ function safeBack(v) {
 // Mesma organização da tela do cliente: Início, Agenda, Feed e Resultados. O resto fica em "Mais".
 const TEAM_LINKS = [['', 'home', 'casa', 'Início'], ['agenda', 'agenda', 'calendario', 'Agenda'], ['feed', 'feed', 'grid', 'Feed'], ['resultados', 'resultados', 'entregas', 'Resultados'], ['mais', 'mais', 'mais', 'Mais']];
 
+// Cabeçalho editorial (no lugar do menu lateral): nome da agência à esquerda, seções como palavras
+// com um traço embaixo da que está aberta, e a data do dia à direita. No celular, as seções ficam na barra de baixo.
+function masthead({ links, active, side }) {
+  const d = todaySP();
+  const [y, m, day] = d.split('-').map(Number);
+  return h('header.masthead',
+    h('div.mh-row',
+      h('a.mh-brand', { href: href(''), 'aria-label': `${agency.hub}: início` }, flower(30),
+        h('span', h('b', agency.curto), h('small', 'Hub'))),
+      h('nav.mh-nav', { 'aria-label': 'Principal' },
+        links.map(([p, key, , label]) => h(`a${key === active ? '.active' : ''}`, { href: href(p), 'aria-current': key === active ? 'page' : null }, label))),
+      h('div.mh-side',
+        h('span.mh-date', h('b', WD_LONG[weekdayOf(d)]), h('span', `${day} ${monthName(m).slice(0, 3)} ${y}`)),
+        side)));
+}
+
 function shell(main, active) {
   const navLink = (size) => ([p, key, ic, label]) => h(`a${key === active ? '.active' : ''}`, { href: href(p), 'aria-current': key === active ? 'page' : null }, icon(ic, size), label);
   const u = state.user;
   const initials = u.name.split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase();
   return h('div.shell',
-    h('aside.sidebar',
-      h('a.brand', { href: href('') }, flower(30), h('span', h('b', 'Florêncio'), h('small', 'Hub'))),
-      h('nav.nav', { 'aria-label': 'Principal' }, TEAM_LINKS.map(navLink(20))),
-      h('div.side-foot',
-        h('div.side-user', h('span.avatar', initials),
-          h('span.who', h('b', u.name), h('small', u.role === 'admin' ? 'Administradora' : 'Equipe')),
-          h('button.icon-btn', { type: 'button', title: 'Minha conta', 'aria-label': 'Minha conta', onclick: accountModal }, icon('usuarios', 18)),
-          h('button.icon-btn', { type: 'button', title: 'Sair', 'aria-label': 'Sair', onclick: logout }, icon('sair', 18))))),
-    h('header.topbar',
-      h('a.brand', { href: href('') }, flower(24), h('span', h('b', 'Florêncio Hub'))),
-      h('span.spacer'),
-      h('button.icon-btn', { type: 'button', 'aria-label': 'Minha conta', onclick: accountModal }, h('span.avatar', initials))),
+    masthead({ links: TEAM_LINKS, active,
+      side: h('button.mh-me', { type: 'button', title: `${u.name} · Minha conta`, 'aria-label': 'Minha conta', onclick: accountModal }, h('span.avatar', initials)) }),
     main,
     h('nav.tabbar', { 'aria-label': 'Principal' }, TEAM_LINKS.map(navLink(22))));
 }
@@ -213,13 +234,9 @@ const CLIENT_LINKS = [['', 'cliente', 'casa', 'Início'], ['agenda', 'agenda', '
 const clientActive = (target) => (target === 'cliente:approval' || target.startsWith('planos') ? 'cliente' : target.split(':')[0]);
 
 function clientTop(target) {
-  const active = clientActive(target);
-  return h('header.client-top',
-    h('a.brand', { href: href('') }, flower(24), h('span', h('b', 'Florêncio'))),
-    h('nav.client-nav', { 'aria-label': 'Principal' },
-      CLIENT_LINKS.map(([p, key, , label]) => h(`a${key === active ? '.active' : ''}`, { href: href(p), 'aria-current': key === active ? 'page' : null }, label))),
-    h('span.company', state.client?.name || ''),
-    h('button.icon-btn', { type: 'button', 'aria-label': 'Minha conta', onclick: accountModal }, icon('usuarios', 20)));
+  return masthead({ links: CLIENT_LINKS, active: clientActive(target),
+    side: h('span.mh-client', h('span.company', state.client?.name || ''),
+      h('button.mh-me', { type: 'button', 'aria-label': 'Minha conta', onclick: accountModal }, icon('usuarios', 20))) });
 }
 
 // Barra de navegação do cliente no celular (fica escondida na tela da aprovação, que tem a própria barra).
@@ -273,9 +290,9 @@ function authBox(...children) {
   clear(app, h('div.auth',
     h('div',
       h('div.auth-box',
-        h('div.auth-brand', flower(46), h('b', 'Florêncio'), h('small', 'Hub de conteúdo')),
+        h('div.auth-brand', flower(46), h('b', agency.curto), h('small', 'Hub de conteúdo')),
         ...children),
-      h('p.auth-foot', h('a', { href: '/' }, 'florenciocomunicacao.com.br')))));
+      agency.site ? h('p.auth-foot', h('a', { href: agency.site, rel: 'noopener' }, agency.site.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, ''))) : null)));
 }
 
 function loginView(query) {
@@ -303,7 +320,7 @@ function loginView(query) {
     });
   });
   authBox(
-    h('p.lead', fromApproval ? 'Entre para ver o conteúdo que a Florêncio enviou para sua aprovação.' : 'Entre com seu e-mail e senha.'),
+    h('p.lead', fromApproval ? `Entre para ver o conteúdo que ${art()} enviou para sua aprovação.` : 'Entre com seu e-mail e senha.'),
     form,
     h('p.links', h('a.link-btn', { href: href('recuperar-senha') }, 'Esqueci minha senha')));
 }
@@ -321,7 +338,7 @@ function forgotView() {
         clear(box, h('div.notice.notice-ok', icon('check'), h('span',
           r.email_enabled
             ? 'Se o e-mail estiver cadastrado, você vai receber um link para criar uma nova senha. Confira também o spam.'
-            : 'Pedido registrado. Para receber o link de nova senha, fale com a Florêncio pelo WhatsApp.')),
+            : `Pedido registrado. Para receber o link de nova senha, fale ${com()} pelo WhatsApp.`)),
         h('a.btn.btn-light.btn-block', { href: href('entrar') }, 'Voltar ao login'));
       } catch (x) { toast(x.message, 'erro'); }
     });
@@ -362,7 +379,7 @@ async function tokenView(query, page) {
       } catch (x) { err.hidden = false; err.textContent = x.message; }
     });
   });
-  authBox(h('p.lead', invite ? `Olá, ${firstName(info.name)}! Crie sua senha para acessar o Florêncio Hub.` : `Crie uma nova senha para ${info.email}.`), form);
+  authBox(h('p.lead', invite ? `Olá, ${firstName(info.name)}! Crie sua senha para acessar o ${agency.hub}.` : `Crie uma nova senha para ${info.email}.`), form);
 }
 
 async function setupView() {

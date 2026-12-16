@@ -4,6 +4,7 @@
 import { BASE, fail, notFound, json, body, uid, nowIso, str, hex, randomToken, updateRow, isDate } from './lib.js';
 import { requireTeam, requireAdmin, canSeeClient, appOrigin } from './auth.js';
 import { storage } from './storage.js';
+import { getAgency, brandedPage, faviconData, aA, pela } from './agencia.js';
 
 const ROOT = '/apresentacoes';
 const MAX_HTML_MB = 15;
@@ -29,23 +30,20 @@ function pageHeaders(ancestors = "'none'") {
   };
 }
 
-function lockPage(message, status) {
-  const petals = [0, 60, 120, 180, 240, 300].map((r) => `<path transform="rotate(${r})" d="M0,-96 C30,-72 30,-36 0,-12 C-30,-36 -30,-72 0,-96Z"/>`).join('');
-  return new Response(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Apresentação · Florêncio Comunicação</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0F3D3E;color:#F7F5F1;font:16px/1.6 Montserrat,-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;padding:24px;box-sizing:border-box}main{max-width:440px;text-align:center}svg{width:54px;height:54px;fill:#9CCBC3}h1{font-size:22px;margin:16px 0 8px}p{color:#CFDCD8;margin:0 0 18px}a{color:#fff;display:inline-block;padding:12px 18px;border:1px solid #9CCBC3;border-radius:99px;text-decoration:none}</style></head>
-<body><main><svg viewBox="-100 -100 200 200" aria-hidden="true">${petals}</svg><h1>Florêncio Comunicação</h1><p>${esc(message)}</p><a href="https://wa.me/5517981613939">Falar com a Florêncio</a></main></body></html>`, { status, headers: pageHeaders() });
+function lockPage(a, message, status) {
+  return brandedPage(a, { title: 'Apresentação', message, status, headers: pageHeaders() });
 }
 
 // Título, descrição, imagem para o WhatsApp e bloqueio de buscadores vêm do cadastro, não do arquivo.
-function withMeta(response, p, { origin = '', token = '', preview = false } = {}) {
+function withMeta(response, p, { origin = '', token = '', preview = false, a } = {}) {
   const url = `${origin}${ROOT}/${p.client_slug}/${p.slug}/`;
   const image = p.cover_key ? `${url}capa${p.cover_type === 'image/png' ? '.png' : '.jpg'}?t=${token}` : `${origin}${BASE}/img/icon-512.png`;
   const tags = preview ? `<title>${esc(p.title)}</title>` : `<title>${esc(p.title)}</title>
 <meta name="description" content="${esc(p.description)}"><meta name="robots" content="noindex, nofollow, noarchive"><meta name="referrer" content="no-referrer">
-<meta property="og:type" content="website"><meta property="og:locale" content="pt_BR"><meta property="og:site_name" content="Florêncio Comunicação">
+<meta property="og:type" content="website"><meta property="og:locale" content="pt_BR"><meta property="og:site_name" content="${esc(a.nome)}">
 <meta property="og:title" content="${esc(p.title)}"><meta property="og:description" content="${esc(p.description)}"><meta property="og:url" content="${esc(`${url}?t=${token}`)}">
 <meta property="og:image" content="${esc(image)}">${p.cover_key ? '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">' : ''}<meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-110 -110 220 220"><rect x="-110" y="-110" width="220" height="220" rx="48" fill="#0F3D3E"/><g fill="#9CCBC3">' + [0, 60, 120, 180, 240, 300].map((r) => `<path transform="rotate(${r})" d="M0,-84 C26,-63 26,-32 0,-11 C-26,-32 -26,-63 0,-84Z"/>`).join('') + '</g></svg>')}">`;
+<link rel="icon" href="${faviconData(a)}">`;
   const drop = { element(el) { el.remove(); } };
   let r = new HTMLRewriter().on('head', { element(el) { el.prepend(`<meta charset="utf-8">${tags}`, { html: true }); } });
   for (const s of ['head > title', 'head > meta[charset]', 'head > meta[name="description"]', 'head > meta[name="robots"]', 'head > meta[name="referrer"]', 'head > meta[property^="og:"]', 'head > meta[name^="twitter:"]', 'head > link[rel="icon"]']) r = r.on(s, drop);
@@ -57,11 +55,12 @@ export async function servePresentation(request, env, url) {
   if (url.pathname !== ROOT && !url.pathname.startsWith(ROOT + '/')) return null;
   if (!['GET', 'HEAD'].includes(request.method)) return new Response('Método não permitido', { status: 405 });
   const m = url.pathname.match(/^\/apresentacoes\/([a-z0-9-]{1,60})\/([a-z0-9-]{1,60})(\/|\/capa\.(?:jpg|png))?$/);
-  if (!m) return lockPage('Página não encontrada. Confira se o link foi copiado por inteiro.', 404);
+  const a = await getAgency(env);
+  if (!m) return lockPage(a, 'Página não encontrada. Confira se o link foi copiado por inteiro.', 404);
   if (!m[3]) return Response.redirect(`${url.origin}${url.pathname}/${url.search}`, 301);
   const token = url.searchParams.get('t') || '';
-  const invalid = () => lockPage('Este link não é válido ou foi desativado. Confira se ele foi copiado por inteiro ou peça um novo à Florêncio Comunicação.', 404);
-  if (!/^[\w-]{30,100}$/.test(token)) return lockPage('Esta apresentação é acessada somente pelo link individual enviado pela Florêncio Comunicação.', 403);
+  const invalid = () => lockPage(a, `Este link não é válido ou foi desativado. Confira se ele foi copiado por inteiro ou peça um novo ${aA(a, true)}.`, 404);
+  if (!/^[\w-]{30,100}$/.test(token)) return lockPage(a, `Esta apresentação é acessada somente pelo link individual enviado ${pela(a, true)}.`, 403);
 
   // A resposta é a mesma para link errado, revogado, arquivado ou de outra apresentação.
   const p = await env.DB.prepare(`SELECT p.*, l.id AS link_id, v.client_key FROM presentation_links l JOIN presentations p ON p.id = l.presentation_id
@@ -75,12 +74,12 @@ export async function servePresentation(request, env, url) {
     return new Response(obj.body, { headers: { 'content-type': p.cover_type, 'cache-control': 'private, max-age=3600', 'x-robots-tag': 'noindex, nofollow', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" } });
   }
   const obj = await storage(env).get(p.client_key);
-  if (!obj) return lockPage('Não foi possível abrir a apresentação agora. Tente de novo em instantes.', 503);
+  if (!obj) return lockPage(a, 'Não foi possível abrir a apresentação agora. Tente de novo em instantes.', 503);
   if (request.method === 'GET' && !BOTS.test(request.headers.get('user-agent') || '')) {
     const now = nowIso();
     await env.DB.prepare('UPDATE presentation_links SET views = views + 1, first_viewed_at = COALESCE(first_viewed_at, ?), last_viewed_at = ? WHERE id = ?').bind(now, now, p.link_id).run();
   }
-  return withMeta(new Response(obj.body, { headers: pageHeaders() }), p, { origin: appOrigin(env, url), token });
+  return withMeta(new Response(obj.body, { headers: pageHeaders() }), p, { origin: appOrigin(env, url), token, a });
 }
 
 // ---------- Arquivos enviados pela equipe ----------
@@ -278,7 +277,7 @@ export async function presentationRoutes(ctx) {
     const key = v && (url.searchParams.get('tipo') === 'interna' ? v.internal_key : v.client_key);
     const obj = key && await storage(env).get(key);
     if (!obj) notFound();
-    return withMeta(new Response(obj.body, { headers: pageHeaders("'self'") }), p, { preview: true });
+    return withMeta(new Response(obj.body, { headers: pageHeaders("'self'") }), p, { preview: true, a: await getAgency(env) });
   }
   return null;
 }

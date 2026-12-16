@@ -2,6 +2,7 @@
 // depois os posts programados e o que a Florêncio está fazendo.
 import { api } from '../api.js';
 import { h, clear, icon, href, toast, todaySP, addDays, weekdayOf, monthName, onNewDay, firstName, WD_LONG, FORMAT, STATUS } from '../ui.js';
+import { agency, Art, art } from '../agencia.js';
 
 // Como o cliente vê a situação de um post (igual ao servidor).
 export const CLIENT_POST = {
@@ -49,7 +50,7 @@ function teamPostRow(p, team) {
 export function teamTaskRow(t, team, refresh) {
   const done = t.status === 'feita';
   const theirs = t.side === 'cliente';
-  const who = theirs ? (team.clientLabel?.(t.client_id) || 'Cliente') : t.shared ? `${t.assignee_name ? firstName(t.assignee_name) : 'Florêncio'} e cliente` : t.assignee_name ? firstName(t.assignee_name) : 'Sem responsável';
+  const who = theirs ? (team.clientLabel?.(t.client_id) || 'Cliente') : t.shared ? `${t.assignee_name ? firstName(t.assignee_name) : agency.curto} e cliente` : t.assignee_name ? firstName(t.assignee_name) : 'Sem responsável';
   const check = theirs ? h('span.ic', done ? icon('check', 16) : icon('usuarios', 16)) : h(`button.ag-check${done ? '.on' : ''}`, {
     type: 'button', 'aria-pressed': String(done), 'aria-label': `${done ? 'Desmarcar' : 'Marcar como feita'}: ${t.title}`,
     onclick: async () => {
@@ -83,7 +84,7 @@ function taskRow(t, refresh) {
       btn,
       h('span', { style: { minWidth: 0 } },
         h('div.t', t.title),
-        h('div.meta', h('span', t.shared ? 'Você e a Florêncio' : 'Sua tarefa'), when(t)), notes(t)),
+        h('div.meta', h('span', t.shared ? `Você e ${art()}` : 'Sua tarefa'), when(t)), notes(t)),
       done ? h('span.ag-tag', 'Feito') : h('span'));
   }
   const done = t.status === 'feita';
@@ -91,8 +92,8 @@ function taskRow(t, refresh) {
     h('span.ic', done ? icon('check', 16) : 'F'),
     h('span', { style: { minWidth: 0 } },
       h('div.t', t.title),
-      h('div.meta', h('span', 'Florêncio'), when(t)), notes(t)),
-    h('span.ag-tag', done ? 'Feito' : 'Florêncio'));
+      h('div.meta', h('span', agency.curto), when(t)), notes(t)),
+    h('span.ag-tag', done ? 'Feito' : agency.curto));
 }
 
 // Agenda de um dia só. Abre em hoje; os outros dias ficam numa barra que rola com o dedo, para a frente e para trás.
@@ -237,7 +238,7 @@ export async function dayAgenda(getData, { readOnly = false, team = null } = {})
         h('button.btn.btn-light', { type: 'button', onclick: () => team.addPost(sel) }, icon('plus', 18), 'Post')) : null),
       h('div.ad-col',
       section('Posts do dia', x.posts.map((p) => (team ? teamPostRow(p, team) : postRow(p)))),
-      section(team ? 'O cliente vai fazer' : 'A Florêncio está cuidando de', x.ours.map((t) => (team ? teamTaskRow(t, team) : taskRow(t, null)))))));
+      section(team ? 'O cliente vai fazer' : `${Art()} está cuidando de`, x.ours.map((t) => (team ? teamTaskRow(t, team) : taskRow(t, null)))))));
   };
 
   onNewDay(el, toToday);

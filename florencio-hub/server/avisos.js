@@ -3,9 +3,11 @@
 import { BASE, fail, json, body, uid, nowIso, str, b64url, localParts } from './lib.js';
 import { requireUser } from './auth.js';
 import { today, generateRoutineTasks } from './data.js';
+import { getAgency } from './agencia.js';
 
 const enc = new TextEncoder();
-const SITE = 'https://florenciocomunicacao.com.br';
+// Contato que os serviços de aviso (Apple, Google) exigem: o endereço do próprio Hub.
+const SITE = 'https://hub.invalid';
 const MAX_DEVICES = 8;
 const PER_RUN = 3; // pessoas por rodada (o agendador roda a cada 10 minutos)
 
@@ -144,7 +146,7 @@ async function teamDigest(env, u) {
   ].filter(Boolean);
   if (!parts.length) return null;
   const next = [...b.atrasadas.filter((x) => x.type === 'conteudo'), ...b.hoje].slice(0, 2).map((x) => x.title).join(' · ');
-  return { title: `${first(u.name)}, seu dia na Florêncio`, body: `${parts.join(', ')}. ${next}`, url: '', tag: 'resumo', badge: b.hoje.length + b.atrasadas.length };
+  return { title: `${first(u.name)}, seu dia ${(await getAgency(env)).genero === 'o' ? 'no' : 'na'} ${(await getAgency(env)).curto}`, body: `${parts.join(', ')}. ${next}`, url: '', tag: 'resumo', badge: b.hoje.length + b.atrasadas.length };
 }
 
 // Roda a cada 10 minutos: manda o resumo a quem já passou da hora escolhida e ainda não recebeu hoje.
@@ -221,7 +223,7 @@ export async function noticeRoutes(ctx) {
   if (path === '/push/test' && method === 'POST') {
     const { results } = await DB.prepare('SELECT * FROM push_subscriptions WHERE user_id = ?').bind(user.id).all();
     if (!results.length) fail(400, 'Ative os avisos neste aparelho primeiro.');
-    const sent = await push(env, results, { title: 'Avisos ativados', body: 'É assim que o Florêncio Hub vai falar com você.', url: user.role === 'cliente' ? 'agenda' : '', tag: 'teste' });
+    const sent = await push(env, results, { title: 'Avisos ativados', body: `É assim que o ${(await getAgency(env)).hub} vai falar com você.`, url: user.role === 'cliente' ? 'agenda' : '', tag: 'teste' });
     if (!sent) fail(502, 'O aviso não foi entregue. Desative e ative de novo neste aparelho.');
     return json({ ok: true, sent });
   }

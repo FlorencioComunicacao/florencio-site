@@ -6,12 +6,13 @@ import { openNewContent } from './common.js';
 import { inviteModal, linkModal, deleteButton } from './usuarios.js';
 import { plansCard } from './planos.js';
 import { presentationsCard } from './apresentacoes.js';
+import { agency, da } from '../agencia.js';
 
 export default async function clientes(main) {
   const { clients } = await api('/clients');
   const newClient = () => modal('Novo cliente', (close) => {
     const form = h('form',
-      field('Nome do cliente', h('input', { type: 'text', name: 'name', required: true, placeholder: 'Ex.: Catanho Engenharia' })),
+      field('Nome do cliente', h('input', { type: 'text', name: 'name', required: true, placeholder: 'Ex.: Construtora Horizonte' })),
       h('div.actions', h('button.btn.btn-ghost', { type: 'button', onclick: close }, 'Cancelar'), h('button.btn.btn-primary', { type: 'submit' }, 'Criar')));
     form.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -82,7 +83,7 @@ export async function detail(main, { id }) {
 
   const profileModal = (p) => modal(p ? 'Editar perfil' : 'Novo perfil', (close) => {
     const form = h('form',
-      field('Nome do perfil', h('input', { type: 'text', name: 'name', required: true, value: p?.name || '', placeholder: 'Ex.: Guilherme (pessoal)' })),
+      field('Nome do perfil', h('input', { type: 'text', name: 'name', required: true, value: p?.name || '', placeholder: 'Ex.: Marina (pessoal)' })),
       h('div.grid-2',
         field('Rede', select('network', Object.entries(NETWORK).map(([value, label]) => ({ value, label })), p?.network || 'instagram')),
         field('Usuário', h('input', { type: 'text', name: 'handle', value: p?.handle || '', placeholder: '@perfil' }))),
@@ -121,12 +122,12 @@ export async function detail(main, { id }) {
       d.routines.length ? h('div.rowlist', d.routines.map((r) => h('div',
         h('span.r-main', h('b', r.title), h('small', `${r.side === 'cliente' ? 'Cliente · ' : ''}${r.weekdays.split(',').map((x) => WD_LONG[x].slice(0, 3)).join(', ')}${r.time ? ' · ' + r.time : ''}${r.assignee_name ? ' · ' + r.assignee_name : ''}${r.profile_name ? ' · ' + r.profile_name : ''}${r.end_date ? ` · até ${r.end_date.slice(8)}/${r.end_date.slice(5, 7)}` : ''}${r.side !== 'cliente' && r.visible_client ? ' · visível ao cliente' : ''}${r.active ? '' : ' · pausada'}`)),
         admin ? h('button.btn.btn-ghost.btn-sm', { type: 'button', onclick: () => routineModal(r) }, 'Editar') : null)))
-        : h('p.small.muted', 'Ex.: reunião de segunda às 19h, stories de segunda a sábado. As tarefas da Florêncio aparecem no Início, na Agenda e no calendário; as do cliente, na agenda dele.'));
+        : h('p.small.muted', `Ex.: reunião de segunda às 19h, stories de segunda a sábado. As tarefas ${da()} aparecem no Início, na Agenda e no calendário; as do cliente, na agenda dele.`));
   };
 
   const routineModal = (r) => modal(r ? 'Editar rotina' : 'Nova rotina', (close) => {
     const days = r ? r.weekdays.split(',') : ['1', '2', '3', '4', '5'];
-    const sideSel = select('side', [{ value: 'equipe', label: 'Florêncio (equipe)' }, { value: 'cliente', label: 'Cliente' }], r?.side || 'equipe');
+    const sideSel = select('side', [{ value: 'equipe', label: `${agency.curto} (equipe)` }, { value: 'cliente', label: 'Cliente' }], r?.side || 'equipe');
     const visibleRow = h('label.check', h('input', { type: 'checkbox', name: 'visible_client', checked: !!r?.visible_client }), 'Mostrar na agenda do cliente');
     const teamOnly = h('div');
     const syncSide = () => { const c = sideSel.value === 'cliente'; visibleRow.hidden = c; teamOnly.hidden = c; };
@@ -225,7 +226,7 @@ export async function detail(main, { id }) {
       h('div', h('h1.page-title', d.client.name), d.client.is_demo ? h('span.badge.demo-tag', 'Exemplo') : null),
       h('div.tools',
         h('a.btn.btn-ghost', { href: href(`clientes/${id}/agenda`) }, icon('calendario', 18), 'Agenda do cliente'),
-        admin ? h('a.btn.btn-ghost', { href: href('ia/' + id) }, 'IA Florêncio') : null,
+        admin ? h('a.btn.btn-ghost', { href: href('ia/' + id) }, `IA ${agency.curto}`) : null,
         h('a.btn.btn-ghost', { href: href('calendario'), onclick: () => { try { const s = JSON.parse(localStorage.getItem('fh:calendario') || '{}'); s.f = { ...(s.f || {}), cliente: id, perfil: '' }; localStorage.setItem('fh:calendario', JSON.stringify(s)); } catch { /* */ } } }, icon('calendario', 18), 'Calendário'),
         h('button.btn.btn-primary', { type: 'button', onclick: () => openNewContent({ client_id: id }) }, icon('plus', 18), 'Novo conteúdo'))),
     h('div.two-col',

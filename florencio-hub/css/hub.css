@@ -1,6 +1,5 @@
 /* ==========================================
-   FLORÊNCIO HUB — identidade da Florêncio
-   Cores e fontes vindas do site (css/style.css)
+   HUB — cores padrão (as da agência entram por cima, vindas de Configurações da agência)
 ========================================== */
 :root {
   --ink: #041314;
@@ -49,6 +48,9 @@ img, video { display: block; max-width: 100%; }
 [hidden] { display: none !important; }
 .icon { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .flower { fill: currentColor; flex: none; }
+.mark-logo { width: auto; max-width: 160px; object-fit: contain; }
+.mark-ini { display: inline-grid; place-items: center; border-radius: 50%; background: currentColor; font-weight: 700; line-height: 1; }
+.mark-ini > b { color: var(--ink); font-weight: 700; }
 .muted { color: var(--muted); }
 .small { font-size: .85rem; }
 .nowrap { white-space: nowrap; }
@@ -1407,3 +1409,84 @@ p.ig-pub-err { padding-left: 0; }
   .mk-bar .ar-bar-btns { width: 100%; flex-wrap: nowrap; }
   .mk-bar .ar-bar-btns .btn, .mk-bar > .btn { flex: 1; justify-content: center; font-size: .84rem; padding-inline: .6rem; }
 }
+
+/* ----- Configurações da agência ----- */
+.ag-form { display: grid; gap: 1rem; max-width: 860px; }
+.ag-form .card { display: grid; gap: .8rem; }
+.ag-logo { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; min-height: 48px; }
+.ag-logo img { height: 48px; max-width: 180px; object-fit: contain; background: var(--off); border-radius: var(--radius-sm); padding: 4px; }
+.ag-logo-act { display: flex; gap: .4rem; }
+.ag-preview { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.ag-prev-top { display: flex; align-items: center; gap: .7rem; padding: .8rem 1rem; }
+.ag-prev-top img { height: 34px; }
+.ag-flor { font-size: 30px; line-height: 1; }
+.ag-ini { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; font-weight: 700; }
+.ag-prev-body { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; padding: 1rem; background: var(--paper); }
+.ag-prev-body p { flex: 1 1 100%; margin: 0; }
+.ag-prev-btn { color: #fff; padding: .5rem 1rem; border-radius: 999px; font-weight: 600; font-size: .85rem; }
+.ag-prev-chip { padding: .3rem .7rem; border-radius: 999px; font-weight: 600; font-size: .8rem; }
+
+/* ==========================================
+   Cabeçalho editorial (substitui o menu lateral)
+   Nome da agência à esquerda, seções em versalete com traço na aberta, data à direita.
+========================================== */
+:root { --side: 0px; --mh: 78px; }
+.shell .main, .client-shell .main { margin-left: auto; margin-right: auto; }
+.shell .main { max-width: 1320px; }
+.masthead {
+  position: sticky; top: 0; z-index: 30; background: rgba(247, 245, 241, .94);
+  backdrop-filter: saturate(1.2) blur(12px); -webkit-backdrop-filter: saturate(1.2) blur(12px);
+  border-bottom: 1px solid var(--ink); box-shadow: 0 3px 0 -2px var(--off), 0 4px 0 -2px var(--line-2);
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.mh-row {
+  max-width: 1320px; margin: 0 auto; min-height: var(--mh); display: flex; align-items: stretch; gap: clamp(1.2rem, 3vw, 3rem);
+  padding: 0 clamp(1.2rem, 3vw, 2.6rem);
+}
+.mh-brand { display: flex; align-items: center; gap: .7rem; text-decoration: none; color: var(--ink); flex: none; }
+.mh-brand .flower { color: var(--petroleo); }
+.mh-brand b { display: block; font-family: var(--font-display); font-size: 1.45rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; line-height: 1; }
+.mh-brand small { display: block; margin-top: .35rem; font-size: .6rem; font-weight: 600; letter-spacing: .42em; text-transform: uppercase; color: var(--muted); }
+.mh-nav { display: flex; align-items: stretch; gap: clamp(1.2rem, 2.4vw, 2.4rem); margin-left: auto; }
+.mh-nav a {
+  position: relative; display: flex; align-items: center; color: var(--muted); text-decoration: none;
+  font-size: .74rem; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; transition: color .2s var(--ease, ease);
+}
+.mh-nav a::after {
+  content: ''; position: absolute; left: 0; right: -.2em; bottom: -1px; height: 3px; background: var(--petroleo);
+  transform: scaleX(0); transform-origin: left; transition: transform .3s var(--ease, ease);
+}
+.mh-nav a:hover { color: var(--ink); }
+.mh-nav a:hover::after { transform: scaleX(.35); }
+.mh-nav a.active { color: var(--ink); }
+.mh-nav a.active::after { transform: scaleX(1); }
+.mh-nav a:focus-visible { outline: 2px solid var(--petroleo); outline-offset: 4px; border-radius: 2px; }
+.mh-side { display: flex; align-items: center; gap: 1rem; padding-left: clamp(1rem, 2vw, 2rem); border-left: 1px solid var(--line-2); margin: .9rem 0; }
+.mh-date { display: grid; text-align: right; line-height: 1.25; font-size: .7rem; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.mh-date b { color: var(--ink); font-weight: 700; }
+.mh-me { display: grid; place-items: center; background: none; border: 0; padding: 0; cursor: pointer; color: var(--ink); border-radius: 50%; }
+.mh-me .avatar { background: var(--ink); color: var(--off); }
+.mh-me:focus-visible { outline: 2px solid var(--petroleo); outline-offset: 3px; }
+.mh-client { display: flex; align-items: center; gap: .7rem; }
+.mh-client .company { font-size: .78rem; color: var(--muted); max-width: 22vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shell .main { padding-top: clamp(1.4rem, 3vw, 2.4rem); }
+
+/* Elementos que grudam no topo descem a altura do cabeçalho */
+.content-grid .left, .mk-grid > .stack:first-child, .ar-grid > .stack:first-child, .ar-prev { top: calc(var(--mh) + 1rem); }
+@media (min-width: 900px) { .eq-attention { top: calc(var(--mh) + 1rem); } .as-hist { top: calc(var(--mh) + 1.5rem); } }
+
+@media (max-width: 899px) {
+  :root { --mh: 58px; }
+  .mh-row { padding: 0 max(1rem, env(safe-area-inset-left)); gap: .8rem; }
+  .mh-nav { display: none; }
+  .mh-brand b { font-size: 1.15rem; letter-spacing: .14em; }
+  .mh-brand small { letter-spacing: .34em; margin-top: .25rem; }
+  .mh-brand .flower { width: 24px; height: 24px; }
+  .mh-side { margin: .55rem 0 .55rem auto; padding-left: .9rem; gap: .7rem; }
+  .mh-date { font-size: .62rem; }
+  .mh-client .company { display: none; }
+  .shell .main { padding-top: 1rem; }
+}
+@media (max-width: 380px) { .mh-date { display: none; } .mh-side { border-left: 0; } }
+@media print { .masthead { display: none !important; } }
+.not-found h1 { font-size: 1.3rem; margin: .6rem 0 .2rem; color: var(--ink); }

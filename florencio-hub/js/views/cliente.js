@@ -6,6 +6,7 @@ import { viewer, videoLink } from './viewer.js';
 import { clientPlansSection } from './planos.js';
 import { homeSection as agendaSection } from './agenda.js';
 import { noticeCard } from '../avisos.js';
+import { agency, da, Art, art } from '../agencia.js';
 
 const LABEL = { pendente: 'Para aprovar', aprovado: 'Aprovado', ajustes: 'Ajuste pedido', substituida: 'Substituído' };
 
@@ -33,7 +34,7 @@ export async function home(main) {
     pending.length ? h('section',
       h('h2.section-title', { style: { margin: '1rem 0 .6rem', justifyContent: 'space-between' } }, 'Para aprovar',
         pending.length > 1 ? h('button.btn.btn-ok.btn-sm', { type: 'button', onclick: (e) => approveAll(e.currentTarget, pending, () => home(main)) }, icon('check', 16), `Aprovar todos (${pending.length})`) : null),
-      pending.map(card)) : h('div.empty', flower(36), h('p', 'Quando a Florêncio enviar um conteúdo, ele aparece aqui.')),
+      pending.map(card)) : h('div.empty', flower(36), h('p', `Quando ${art()} enviar um conteúdo, ele aparece aqui.`)),
     done.length ? h('section', h('h2.section-title', { style: { margin: '1.6rem 0 .6rem' } }, 'Já vistos'), done.map(card)) : null);
 }
 
@@ -57,7 +58,7 @@ export async function approval(main, { id }) {
   const v = data.version;
   const s = v.snapshot;
   const team = isTeam();
-  document.title = `${s.title} · Florêncio Hub`;
+  document.title = `${s.title} · ${agency.hub}`;
 
   const decisionBar = h('div.decision-bar', { hidden: !data.can_decide },
     h('div.in',
@@ -68,7 +69,7 @@ export async function approval(main, { id }) {
     if (v.status === 'substituida' || (data.latest_version_id !== v.id && v.status !== 'pendente')) {
       if (data.latest_version_id !== v.id) {
         return h('div.notice.notice-warn', icon('alert'), h('span', h('b', 'Esta versão foi substituída. '),
-          'A Florêncio enviou uma versão mais nova deste conteúdo. ',
+          `${Art()} enviou uma versão mais nova deste conteúdo. `,
           h('a', { href: href(`aprovar/${data.latest_version_id}`) }, 'Ver versão atual')));
       }
       return h('div.notice.notice-warn', icon('alert'), h('span', 'Esta versão não está mais aguardando aprovação.'));
@@ -82,7 +83,7 @@ export async function approval(main, { id }) {
   const ta = h('textarea', { rows: 3, placeholder: 'Escreva um comentário…', 'aria-label': 'Comentário' });
   const commentsBox = h('div.comments');
   const renderComments = (list) => clear(commentsBox, list.length ? list.map((cm) => h(`div.cmt.${cm.user_role === 'cliente' ? 'client' : 'team'}.k-${cm.kind}`,
-    h('div.by', `${cm.user_role === 'cliente' ? cm.user_name : 'Florêncio · ' + (cm.user_name || '')} · ${fmtStamp(cm.created_at)}`), h('p', cm.body))) : h('p.small.muted', 'Nenhum comentário ainda.'));
+    h('div.by', `${cm.user_role === 'cliente' ? cm.user_name : `${agency.curto} · ` + (cm.user_name || '')} · ${fmtStamp(cm.created_at)}`), h('p', cm.body))) : h('p.small.muted', 'Nenhum comentário ainda.'));
   renderComments(data.comments);
 
   const profile = s.profile;
@@ -159,7 +160,7 @@ export async function approval(main, { id }) {
     clear(main, h('div.sheet-ok',
       h(`div.big${ok ? '' : '.adj'}`, icon(ok ? 'check' : 'chat', 36)),
       h('h2', ok ? 'Conteúdo aprovado!' : 'Pedido de ajuste enviado'),
-      h('p.muted', ok ? 'Obrigado! A equipe da Florêncio já foi avisada no painel.' : 'A equipe da Florêncio vai ajustar e enviar uma nova versão para você.'),
+      h('p.muted', ok ? `Obrigado! A equipe ${da()} já foi avisada no painel.` : `A equipe ${da()} vai ajustar e enviar uma nova versão para você.`),
       h('div', { style: { display: 'grid', gap: '.6rem', marginTop: '1.6rem' } },
         next ? h('a.btn.btn-primary.btn-block', { href: href(`aprovar/${next.version_id}`) }, `Próximo: ${next.title}`) : null,
         h('a.btn.btn-light.btn-block', { href: href('') }, 'Ver meus conteúdos'),

@@ -3,8 +3,9 @@
 import { api } from '../api.js';
 import { h, field, select, formData, busy, modal, toast, todaySP, fmtDay } from '../ui.js';
 import { state, loadBoot } from '../state.js';
+import { agency, na } from '../agencia.js';
 
-export const SIDE = { equipe: 'Florêncio', cliente: 'Cliente', ambos: 'Ambos' };
+export const SIDE = { equipe: agency.curto, cliente: 'Cliente', ambos: 'Ambos' };
 export const sideLabel = (t) => SIDE[t.shared ? 'ambos' : t.side];
 
 export async function taskEditor(task, preset = {}, onDone) {
@@ -12,11 +13,11 @@ export async function taskEditor(task, preset = {}, onDone) {
   const boot = state.boot;
   modal(task ? 'Tarefa' : 'Nova tarefa', (close) => {
     const err = h('div.form-error', { hidden: true });
-    const sideSel = select('side', [{ value: 'equipe', label: 'Florêncio (equipe)' }, { value: 'cliente', label: 'Cliente' }, { value: 'ambos', label: 'Florêncio e cliente' }], (task?.shared ? 'ambos' : task?.side) || preset.side || 'equipe');
+    const sideSel = select('side', [{ value: 'equipe', label: `${agency.curto} (equipe)` }, { value: 'cliente', label: 'Cliente' }, { value: 'ambos', label: `${agency.curto} e cliente` }], (task?.shared ? 'ambos' : task?.side) || preset.side || 'equipe');
     const clientSel = select('client_id', [{ value: '', label: 'Sem cliente' }, ...boot.clients.filter((c) => c.active || c.id === task?.client_id).map((c) => ({ value: c.id, label: c.name }))], task?.client_id || preset.client_id || '');
     const visible = h('input', { type: 'checkbox', name: 'visible_client', checked: task ? task.visible_client : true });
     const visibleRow = h('label.check', visible, 'Mostrar na agenda do cliente');
-    const assigneeRow = field('Responsável na Florêncio', select('assignee_id', [{ value: '', label: 'Sem responsável' }, ...boot.team.map((u) => ({ value: u.id, label: u.name }))], task ? task.assignee_id || '' : (preset.side === 'cliente' ? '' : state.user.id)));
+    const assigneeRow = field(`Responsável ${na()}`, select('assignee_id', [{ value: '', label: 'Sem responsável' }, ...boot.team.map((u) => ({ value: u.id, label: u.name }))], task ? task.assignee_id || '' : (preset.side === 'cliente' ? '' : state.user.id)));
     const sync = () => {
       const isClient = sideSel.value === 'cliente';
       visibleRow.hidden = sideSel.value !== 'equipe' || !clientSel.value;

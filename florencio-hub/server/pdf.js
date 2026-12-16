@@ -89,8 +89,8 @@ export function wrap(text, width, size, bold = false) {
 
 // ---------- Documento ----------
 export class PdfDoc {
-  constructor({ title = '', author = 'Florêncio Comunicação', subject = '' } = {}) {
-    this.meta = { title, author, subject };
+  constructor({ title = '', author = '', subject = '', producer = 'Hub' } = {}) {
+    this.meta = { title, author, subject, producer };
     this.pages = [];
   }
 
@@ -118,7 +118,7 @@ export class PdfDoc {
     page.ops.push(`${n(r)} ${n(g)} ${n(b)} RG ${n(width)} w ${n(x1)} ${n(PAGE_H - top1)} m ${n(x2)} ${n(PAGE_H - top2)} l S`);
   }
 
-  // Flor da Florêncio (6 pétalas), centrada em (cx, ctop), com raio r.
+  // Flor de 6 pétalas (símbolo da Florêncio, usado quando a agência escolhe a flor), centrada em (cx, ctop), com raio r.
   flower(page, cx, ctop, r, color) {
     const [cr, cg, cb] = rgb(color);
     const s = r / 100;
@@ -170,7 +170,7 @@ export class PdfDoc {
     objs[pagesObj - 1] = `<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(' ')}] /Count ${kids.length} >>`;
     const d = new Date();
     const stamp = `D:${d.toISOString().replace(/[-:T]/g, '').slice(0, 14)}Z`;
-    const info = add(`<< /Title ${pdfString(this.meta.title)} /Author ${pdfString(this.meta.author)} /Subject ${pdfString(this.meta.subject)} /Producer ${pdfString('Florêncio Hub')} /CreationDate (${stamp}) >>`);
+    const info = add(`<< /Title ${pdfString(this.meta.title)} /Author ${pdfString(this.meta.author)} /Subject ${pdfString(this.meta.subject)} /Producer ${pdfString(this.meta.producer || 'Hub')} /CreationDate (${stamp}) >>`);
 
     // Todo o conteúdo é ASCII (o texto vai em hexadecimal), então 1 caractere = 1 byte.
     let out = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';
@@ -190,8 +190,10 @@ export class PdfDoc {
 export const COLORS = { green: '#123d36', ink: '#19201e', muted: '#64706a', line: '#dcded8', paper: '#f7f6f2', mint: '#b9cebc', off: '#f7f5f1' };
 
 export class Flow {
-  constructor(doc, { headerTitle = '', footer = '' } = {}) {
+  // agency: { nome, slogan, simbolo, cor, destaque } da agência dona do Hub (cabeçalho da primeira página).
+  constructor(doc, { headerTitle = '', footer = '', agency = null } = {}) {
     this.doc = doc;
+    this.agency = agency || { nome: '', slogan: '', simbolo: '', cor: COLORS.green, destaque: COLORS.mint };
     this.headerTitle = headerTitle;
     this.footer = footer;
     this.left = 56;
@@ -205,14 +207,17 @@ export class Flow {
     const d = this.doc;
     this.page = d.addPage();
     if (first) {
-      d.rect(this.page, 0, 0, PAGE_W, 92, COLORS.green);
-      d.flower(this.page, this.left + 16, 46, 16, COLORS.mint);
-      d.text(this.page, 'Florêncio Comunicação', this.left + 42, 33, { size: 15, bold: true, color: COLORS.off });
-      d.text(this.page, 'A comunicação que vende. A comunicação que transforma.', this.left + 42, 53, { size: 8, color: COLORS.mint });
+      const ag = this.agency;
+      const flor = ag.simbolo === 'flor';
+      const x = this.left + (flor ? 42 : 0);
+      d.rect(this.page, 0, 0, PAGE_W, 92, ag.cor);
+      if (flor) d.flower(this.page, this.left + 16, 46, 16, ag.destaque);
+      d.text(this.page, ag.nome, x, ag.slogan ? 33 : 41, { size: 15, bold: true, color: COLORS.off });
+      if (ag.slogan) d.text(this.page, ag.slogan, x, 53, { size: 8, color: ag.destaque });
       this.y = 122;
     } else {
-      d.flower(this.page, this.left + 6, 34, 6, COLORS.green);
-      d.text(this.page, this.headerTitle, this.left + 18, 29, { size: 8, color: COLORS.muted });
+      if (this.agency.simbolo === 'flor') d.flower(this.page, this.left + 6, 34, 6, this.agency.cor);
+      d.text(this.page, this.headerTitle, this.left + (this.agency.simbolo === 'flor' ? 18 : 0), 29, { size: 8, color: COLORS.muted });
       d.line(this.page, this.left, 46, this.right, 46);
       this.y = 66;
     }
