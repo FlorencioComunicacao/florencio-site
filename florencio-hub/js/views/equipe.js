@@ -14,18 +14,26 @@ import { resultsPanel } from './resultados.js';
 // ----- Cliente escolhido (vale para todas as telas e fica lembrado no aparelho) -----
 const activeClients = () => state.boot.clients.filter((c) => c.active);
 // '' = todos os clientes. Feed e Resultados são sempre de um cliente só.
+// Início e Agenda lembram a escolha deles ('cliente-inicio'); Feed e Resultados, que pedem um cliente só,
+// lembram a própria ('cliente-um'). Assim escolher um cliente em Resultados não filtra o Início sem querer.
 function currentClient({ one = false } = {}) {
   const list = activeClients();
   if (list.length === 1) return one ? list[0].id : '';
-  const saved = remember('cliente-atual') || '';
-  if (list.some((c) => c.id === saved)) return saved;
-  return one ? list[0]?.id || '' : '';
+  const ok = (id) => list.some((c) => c.id === id);
+  const saved = remember('cliente-inicio') || '';
+  if (!one) return ok(saved) ? saved : '';
+  const single = remember('cliente-um') || '';
+  return ok(single) ? single : ok(saved) ? saved : list[0]?.id || '';
 }
 function clientPicker(value, onChange, { one = false } = {}) {
   const list = activeClients();
   if (list.length < 2) return h('div.eyebrow', list[0]?.name || 'Florêncio');
   const sel = select('cliente', [...(one ? [] : [{ value: '', label: 'Todos os clientes' }]), ...list.map((c) => ({ value: c.id, label: c.name }))], value, { 'aria-label': 'Cliente' });
-  sel.addEventListener('change', () => { remember('cliente-atual', sel.value); onChange(sel.value); });
+  sel.addEventListener('change', () => {
+    if (one) remember('cliente-um', sel.value);
+    else { remember('cliente-inicio', sel.value); if (sel.value) remember('cliente-um', sel.value); }
+    onChange(sel.value);
+  });
   return h('div.eq-client', sel);
 }
 const noClients = (main) => clear(main, h('div.appr-head', h('h1', `Olá, ${firstName(state.user.name)}`)),
@@ -78,7 +86,10 @@ export async function home(main) {
     const posts = [...buckets.atrasadas, ...buckets.ajustes, ...buckets.hoje].filter((x) => x.type === 'conteudo');
     const wait = buckets.aguardando;
     const n = (x, one, many) => (x ? `${x} ${x === 1 ? one : many}` : null);
-    sub.textContent = [n(todo.length, 'tarefa para hoje', 'tarefas para hoje'), n(late.length, 'atrasada', 'atrasadas'), n(posts.length, 'post para resolver', 'posts para resolver')].filter(Boolean).join(' · ') || 'Tudo em dia por aqui.';
+    const summary = [n(todo.length, 'tarefa para hoje', 'tarefas para hoje'), n(late.length, 'atrasada', 'atrasadas'), n(posts.length, 'post para resolver', 'posts para resolver')].filter(Boolean).join(' · ');
+    // Com um cliente escolhido, deixa claro que o resumo é só dele e oferece voltar para todos.
+    clear(sub, summary || (client ? `Tudo em dia em ${clientName(client)}.` : 'Tudo em dia por aqui.'),
+      client ? h('span', ' · ', h('button.link-btn', { type: 'button', onclick: () => { remember('cliente-inicio', ''); home(main); } }, 'Ver todos os clientes')) : null);
 
     const block = (title, rows, box) => (rows.length ? h('section.eq-att',
       h('h2.section-title', title, h('span.count', rows.length)),
