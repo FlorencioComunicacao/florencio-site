@@ -207,7 +207,7 @@ export async function fileRoutes(ctx) {
   return null;
 }
 
-async function serveObject(env, request, media, download) {
+export async function serveObject(env, request, media, download) {
   const size = media.size;
   const headers = new Headers({
     'content-type': media.mime || 'application/octet-stream',

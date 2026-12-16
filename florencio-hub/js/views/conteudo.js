@@ -344,9 +344,90 @@ export default async function conteudo(main, { id }) {
         c.published_url ? h('a', { href: c.published_url, target: '_blank', rel: 'noopener' }, 'Abrir publicação') : h('span.muted', 'Sem link registrado.'),
         ' ', h('button.link-btn', { type: 'button', onclick: () => publishModal() }, c.published_url ? 'editar link' : 'registrar link')) : null,
       h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '.5rem' } }, btns),
+      igBox(approvedCurrent),
       !['aprovado', 'programado', 'publicado'].includes(c.status)
         ? h('p.small.muted', { style: { marginTop: '.8rem' } }, 'Já foi publicado por outro caminho? ', h('button.link-btn', { type: 'button', onclick: () => publishModal() }, 'Registrar publicação'))
         : null);
+  };
+
+  // ---------- Instagram: programar e publicar pelo Hub ----------
+  const igBox = (approvedCurrent) => {
+    const box = h('div.ig-pub', { hidden: true });
+    api(`/contents/${id}/instagram`).then((ig) => {
+      const c = data.content;
+      const p = ig.post;
+      const who = ig.account ? `@${ig.account.username}` : '';
+      const head = (text) => h('div.ig-pub-h', icon('grid', 18), h('b', text));
+      let inner = null;
+      if (p && ['agendado', 'preparando'].includes(p.status)) {
+        inner = [head(`Programado no Instagram ${who}`),
+          h('p', `${p.kind_label} · ${fmtDateTime(p.publish_at)}`, p.status === 'preparando' ? h('span.ig-pub-s', ' · a Meta está preparando') : null),
+          p.error ? h('p.small.muted', `Última tentativa: ${p.error} O Hub tenta de novo sozinho.`) : null,
+          h('p.small.muted', 'Sai sozinho em até 10 minutos depois do horário, com a mídia e a legenda aprovadas pelo cliente.'),
+          h('div.ig-pub-a',
+            h('button.btn.btn-primary.btn-sm', { type: 'button', onclick: (e) => igNow(e.currentTarget) }, 'Publicar agora'),
+            p.status === 'agendado' ? h('button.btn.btn-ghost.btn-sm', { type: 'button', onclick: (e) => igCancel(e.currentTarget) }, 'Cancelar publicação') : null)];
+      } else if (p && p.status === 'erro') {
+        inner = [head(`Não publicado no Instagram ${who}`), h('p.ig-pub-err', p.error),
+          h('div.ig-pub-a',
+            h('button.btn.btn-primary.btn-sm', { type: 'button', onclick: (e) => igNow(e.currentTarget) }, 'Tentar de novo agora'),
+            h('button.btn.btn-ghost.btn-sm', { type: 'button', onclick: (e) => igCancel(e.currentTarget) }, 'Cancelar publicação'))];
+      } else if (p && p.status === 'publicado') {
+        inner = [head(`Publicado no Instagram ${who} pelo Hub`),
+          p.permalink ? h('p', h('a', { href: p.permalink, target: '_blank', rel: 'noopener' }, 'Ver no Instagram')) : null];
+      } else if (c.status === 'aprovado' && approvedCurrent) {
+        if (!ig.account) inner = [head('Publicar no Instagram pelo Hub'), h('p.small.muted', 'Conecte o Instagram deste cliente em Resultados para programar daqui.')];
+        else {
+          const probs = ig.check.problems;
+          inner = [head(`Publicar no Instagram ${who}`),
+            probs.length ? h('ul.ig-pub-err', probs.map((x) => h('li', x))) : h('p.small.muted', `${ig.check.kind_label}: sai com a mídia e a legenda que o cliente aprovou.`),
+            h('div.ig-pub-a', h('button.btn.btn-primary.btn-sm', { type: 'button', disabled: probs.length > 0, onclick: () => igModal(ig) }, icon('clock', 16), 'Programar no Instagram'))];
+        }
+      }
+      if (inner) { box.hidden = false; box.append(...inner.filter(Boolean)); }
+    }).catch(() => {});
+    return box;
+  };
+
+  const igModal = (ig) => modal('Programar no Instagram', (close) => {
+    const now = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(Date.now() + 3600e3)).replace(' ', 'T');
+    const at = data.content.publish_at && data.content.publish_at > now.slice(0, 16) ? data.content.publish_at : now;
+    const form = h('form',
+      h('p', h('b', `@${ig.account.username}`), ` · ${ig.check.kind_label}`),
+      h('ol.ig-pub-list', ig.check.items.map((m) => h('li', `${m.kind === 'video' ? 'Vídeo' : 'Foto'}: ${m.filename}`))),
+      field('Dia e hora da publicação', h('input', { type: 'datetime-local', name: 'publish_at', value: at, required: true }), 'Horário de Brasília. Sai em até 10 minutos depois.'),
+      h('p.small.muted', 'Vai a legenda aprovada pelo cliente. Se o post mudar depois da aprovação, ele não é publicado e você recebe um aviso.'),
+      h('div.actions', h('button.btn.btn-ghost', { type: 'button', onclick: close }, 'Voltar'), h('button.btn.btn-primary', { type: 'submit' }, 'Programar')));
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      busy(form.querySelector('[type=submit]'), async () => {
+        try {
+          const r = await api(`/contents/${id}/instagram`, { method: 'POST', body: formData(form) });
+          close(); toast(`Programado para ${fmtDateTime(r.post.publish_at)}.`); await refresh({ form: !dirty });
+        } catch (x) { toast(x.message, 'erro'); }
+      });
+    });
+    return form;
+  });
+
+  const igNow = async (btn) => {
+    if (!(await confirmDialog('Publicar agora no Instagram?', 'O post sai na conta do cliente em instantes, com a mídia e a legenda aprovadas.', 'Publicar agora'))) return;
+    busy(btn, async () => {
+      btn.textContent = 'Publicando…';
+      try {
+        const r = await api(`/contents/${id}/instagram/agora`, { method: 'POST' });
+        const st = r.post?.status;
+        toast(st === 'publicado' ? 'Publicado no Instagram.' : st === 'erro' ? 'Não foi publicado. Veja o motivo no post.' : 'A Meta ainda está processando. Sai em alguns minutos.', st === 'erro' ? 'erro' : 'ok');
+        await refresh({ form: !dirty });
+      } catch (x) { toast(x.message, 'erro'); }
+    });
+  };
+
+  const igCancel = async (btn) => {
+    if (!(await confirmDialog('Cancelar a publicação?', 'O post sai da fila do Instagram e volta para "Aprovado".', 'Cancelar publicação', true))) return;
+    busy(btn, async () => {
+      try { await api(`/contents/${id}/instagram/cancelar`, { method: 'POST' }); toast('Publicação cancelada.'); await refresh({ form: !dirty }); } catch (x) { toast(x.message, 'erro'); }
+    });
   };
 
   const setStep = async (s) => {

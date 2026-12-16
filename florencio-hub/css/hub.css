@@ -1330,3 +1330,13 @@ input::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 1.
   .as-hist { position: sticky; top: 1.5rem; }
 }
 @media (max-width: 759px) { .as-row { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } .as-row > :nth-child(-n+2) { grid-column: 1 / -1; } }
+
+/* ---------- Publicar no Instagram pelo Hub ---------- */
+.ig-pub { margin-top: 1rem; padding: .85rem 1rem; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--mint-soft); display: grid; gap: .4rem; }
+.ig-pub p { margin: 0; }
+.ig-pub-h { display: flex; align-items: center; gap: .45rem; color: var(--petroleo); }
+.ig-pub-a { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .3rem; }
+.ig-pub-s { color: var(--warn); font-weight: 600; }
+.ig-pub-err { color: var(--danger); font-size: .9rem; margin: 0; padding-left: 1.1rem; }
+p.ig-pub-err { padding-left: 0; }
+.ig-pub-list { margin: .5rem 0 1rem; padding-left: 1.2rem; font-size: .9rem; color: var(--muted); }

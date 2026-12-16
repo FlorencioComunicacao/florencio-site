@@ -29,7 +29,7 @@ async function clientForTeam(env, user, id) {
   return c;
 }
 
-async function activeMedia(env, contentId) {
+export async function activeMedia(env, contentId) {
   const { results } = await env.DB.prepare(
     "SELECT * FROM media WHERE content_id = ? AND removed_at IS NULL ORDER BY position, created_at"
   ).bind(contentId).all();
@@ -84,6 +84,9 @@ export async function afterChange(env, contentId, userId) {
   if (fingerprint !== v.fingerprint) {
     await env.DB.prepare("UPDATE contents SET status = 'revisao', scheduled_at = NULL, updated_at = ? WHERE id = ?").bind(nowIso(), contentId).run();
     await logHistory(env, contentId, userId, 'Alterado depois da aprovação', 'Precisa de nova aprovação do cliente');
+    // Se estava na fila do Instagram, sai da fila: só publica o que o cliente aprovou.
+    const q = await env.DB.prepare("UPDATE ig_posts SET status = 'cancelado', updated_at = ? WHERE content_id = ? AND status = 'agendado'").bind(nowIso(), contentId).run();
+    if (q.meta?.changes) await logHistory(env, contentId, userId, 'Saiu da fila do Instagram', 'Mudou depois da aprovação');
   }
 }
 
@@ -668,6 +671,7 @@ export async function dataRoutes(ctx) {
     if (link && !/^https?:\/\//i.test(link)) fail(400, 'O link precisa começar com https://');
     const ok = await approvedAndCurrent(env, c) || c.status === 'programado';
     if (!ok && !b.sem_aprovacao) fail(409, 'A versão atual ainda não foi aprovada pelo cliente.', { needs_override: true });
+    await dropInstagramQueue(env, c.id);
     const { date, time } = localParts(env);
     await DB.prepare("UPDATE contents SET status = 'publicado', published_url = ?, published_at = ?, updated_at = ? WHERE id = ?")
       .bind(link, optDateTime(b.published_at, 'publicação') || `${date}T${time}`, nowIso(), c.id).run();
@@ -679,6 +683,7 @@ export async function dataRoutes(ctx) {
   if ((m = path.match(/^\/contents\/([\w-]+)\/reopen$/)) && method === 'POST') {
     const c = await contentForTeam(env, user, m[1]);
     if (!['programado', 'publicado'].includes(c.status)) fail(400, 'Nada para desfazer.');
+    await dropInstagramQueue(env, c.id);
     const next = (await approvedAndCurrent(env, c)) ? 'aprovado' : 'revisao';
     await DB.prepare('UPDATE contents SET status = ?, scheduled_at = NULL, published_at = NULL, updated_at = ? WHERE id = ?').bind(next, nowIso(), c.id).run();
     await logHistory(env, c.id, user.id, `Desfez ${STATUS_LABEL[c.status].toLowerCase()}`);
@@ -809,7 +814,14 @@ export async function dataRoutes(ctx) {
   return null;
 }
 
-async function approvedAndCurrent(env, c) {
+// Tirou o post de "programado" à mão (desfez ou registrou outra publicação): sai da fila do Instagram.
+async function dropInstagramQueue(env, contentId) {
+  const busy = await env.DB.prepare("SELECT 1 FROM ig_posts WHERE content_id = ? AND status = 'preparando'").bind(contentId).first();
+  if (busy) fail(409, 'A Meta está preparando a publicação deste post agora. Espere alguns minutos ou veja o resultado no Instagram.');
+  await env.DB.prepare("UPDATE ig_posts SET status = 'cancelado', updated_at = ? WHERE content_id = ? AND status IN ('agendado','erro')").bind(nowIso(), contentId).run();
+}
+
+export async function approvedAndCurrent(env, c) {
   const last = await lastVersion(env, c.id);
   if (!last || last.status !== 'aprovado') return false;
   const { fingerprint } = await buildSnapshot(env, c);

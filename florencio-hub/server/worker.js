@@ -17,6 +17,7 @@ import { importRoutes } from './importar.js';
 import { noticeRoutes, dailyNotices } from './avisos.js';
 import { presentationRoutes, servePresentation } from './apresentacoes.js';
 import { assistantRoutes } from './assistente.js';
+import { publishRoutes, publishDue } from './publicar.js';
 
 const SECURITY_HEADERS = {
   'x-frame-options': 'DENY',
@@ -51,7 +52,10 @@ export default {
 
   // A cada 10 minutos: resumo do dia no celular. De hora em hora: números do Instagram (uma conta por rodada) e, às segundas, a análise da IA.
   async scheduled(event, env, ctx) {
-    if (event.cron !== '17 * * * *') return ctx.waitUntil(dailyNotices(env, new Date(event.scheduledTime || Date.now())).catch((e) => console.error('Avisos', e && e.stack)));
+    if (event.cron !== '17 * * * *') {
+      ctx.waitUntil(publishDue(env, ctx).catch((e) => console.error('Publicação', e && e.stack)));
+      return ctx.waitUntil(dailyNotices(env, new Date(event.scheduledTime || Date.now())).catch((e) => console.error('Avisos', e && e.stack)));
+    }
     ctx.waitUntil(syncDue(env).then(() => weeklyAnalyses(env)));
   },
 };
@@ -69,7 +73,7 @@ async function handleApi(request, env, url, exec) {
     }
     const user = await loadUser(request, env);
     const ctx = { request, env, url, path, method, user, exec };
-    for (const routes of [publicRoutes, authRoutes, noticeRoutes, proposalRoutes, planRoutes, agendaRoutes, tokenRoutes, editRoutes, importRoutes, presentationRoutes, analysisRoutes, instagramRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes, assistantRoutes]) {
+    for (const routes of [publicRoutes, publishRoutes, authRoutes, noticeRoutes, proposalRoutes, planRoutes, agendaRoutes, tokenRoutes, editRoutes, importRoutes, presentationRoutes, analysisRoutes, instagramRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes, assistantRoutes]) {
       const res = await routes(ctx);
       if (res) return res;
     }

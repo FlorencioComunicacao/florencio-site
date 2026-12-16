@@ -14,12 +14,12 @@ const PROFILE_FIELDS = 'id,username,name,profile_picture_url,followers_count,fol
 const MEDIA_FIELDS = 'id,caption,media_type,media_product_type,permalink,thumbnail_url,media_url,timestamp,like_count,comments_count';
 const STATE_DAYS = 7;
 
-const isMock = (env) => env.IG_MOCK === '1';
+export const isMock = (env) => env.IG_MOCK === '1';
 export const igConfigured = (env) => isMock(env) || !!(env.IG_APP_ID && env.IG_CONFIG_ID && env.IG_APP_SECRET);
 const version = (env) => env.IG_API_VERSION || 'v24.0';
 const redirectUri = (env, url) => `${appOrigin(env, url)}${BASE}/api/instagram/callback`;
 
-class IgError extends Error {
+export class IgError extends Error {
   constructor(message, code) { super(message); this.code = code; }
 }
 
@@ -35,7 +35,7 @@ async function encrypt(env, text) {
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await tokenKey(env), new TextEncoder().encode(text)));
   return b64(iv) + '.' + b64(ct);
 }
-async function decrypt(env, enc) {
+export async function decrypt(env, enc) {
   const [iv, ct] = String(enc).split('.');
   try {
     return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(iv) }, await tokenKey(env), unb64(ct)));
@@ -43,7 +43,7 @@ async function decrypt(env, enc) {
 }
 
 // ---------- Chamadas à Meta ----------
-async function igGet(env, path, params) {
+export async function igGet(env, path, params) {
   if (isMock(env)) return mockApi(path, params);
   const q = new URLSearchParams(params);
   const res = await fetch(`https://graph.facebook.com/${version(env)}${path}?${q}`);
@@ -52,6 +52,18 @@ async function igGet(env, path, params) {
     const e = data.error || {};
     const expired = e.code === 190;
     throw new IgError(expired ? 'A conexão com o Instagram foi removida ou expirou. Conecte de novo.' : (e.message || `Instagram respondeu ${res.status}.`), expired ? 'token' : (e.code || res.status));
+  }
+  return data;
+}
+
+// Publicação (criar contêiner e publicar). A Meta recebe os parâmetros no corpo do POST.
+export async function igPost(env, path, params) {
+  if (isMock(env)) return mockApi(path, params, 'POST');
+  const res = await fetch(`https://graph.facebook.com/${version(env)}${path}`, { method: 'POST', body: new URLSearchParams(params) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.error) {
+    const e = data.error || {};
+    throw new IgError(e.error_user_msg || e.message || `Instagram respondeu ${res.status}.`, e.code === 190 ? 'token' : (e.code || res.status));
   }
   return data;
 }
@@ -499,9 +511,15 @@ export async function results(env, clientId, url, team) {
 }
 
 // ---------- Dados simulados (IG_MOCK=1, só para desenvolvimento) ----------
-function mockApi(path, params) {
-  if (path === '/me/assigned_instagram_accounts') return { data: [{ id: 'mock-ig', username: 'catanho.engenharia' }] };
-  path = path.replace(/^\/mock-ig(?=\/|$)/, '/me');
+function mockApi(path, params, method = 'GET') {
+  // Publicação simulada: contêiner pronto na hora, publica e devolve um link de teste.
+  if (method === 'POST' && /\/media$/.test(path)) return { id: 'mock_c_' + Math.random().toString(36).slice(2, 10) };
+  if (method === 'POST' && /\/media_publish$/.test(path)) return { id: 'mock_p_' + String(params.creation_id).slice(7) };
+  if (/^\/mock_c_/.test(path)) return { id: path.slice(1), status_code: 'FINISHED' };
+  if (/^\/mock_p_/.test(path)) return { id: path.slice(1), permalink: `https://www.instagram.com/p/${path.slice(8)}/` };
+  // Simula um portfólio com a conta de sempre e mais uma nova a cada conexão (testa a escolha da conta livre).
+  if (path === '/me/assigned_instagram_accounts') return { data: [{ id: 'mock-ig', username: 'catanho.engenharia' }, { id: 'mock-ig-' + Math.random().toString(36).slice(2, 8), username: 'conta.teste' }] };
+  path = path.replace(/^\/mock-ig[\w-]*(?=\/|$)/, '/me');
   const day = 86400e3;
   const seed = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
   if (path === '/me') return { id: 'mock-ig', username: 'catanho.engenharia', name: 'Catanho Engenharia', account_type: 'BUSINESS', profile_picture_url: '', followers_count: 1840 + Math.floor((Date.now() / day) % 7) * 3, follows_count: 312, media_count: 48 };
