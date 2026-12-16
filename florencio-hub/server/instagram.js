@@ -122,8 +122,12 @@ export async function instagramRoutes(ctx) {
     if (!code) return page('Conexão não concluída', 'O Instagram não enviou a autorização. Tente de novo.', false);
     try {
       const tok = await exchangeCode(env, url, code);
-      const accounts = await grantedAccounts(env, tok.access_token);
-      if (!accounts.length) return page('Nenhuma conta liberada', 'Na autorização, marque a conta do Instagram da empresa (perfil profissional) e conclua de novo.', false);
+      const granted = await grantedAccounts(env, tok.access_token);
+      if (!granted.length) return page('Nenhuma conta liberada', 'Na autorização, marque a conta do Instagram da empresa (perfil profissional) e conclua de novo.', false);
+      // Um mesmo portfólio pode liberar várias contas (ex.: a da agência e a de um cliente): usa a que ainda não é de outro cliente.
+      const { results: taken } = await DB.prepare('SELECT ig_user_id FROM ig_accounts WHERE client_id != ?').bind(st.client_id).all();
+      const accounts = granted.filter((a) => !taken.some((t) => t.ig_user_id === String(a.id)));
+      if (!accounts.length) return page('Conta já ligada a outro cliente', 'A conta marcada já está conectada a outro cliente do Hub. Abra o link de novo e marque também a conta deste cliente.', false);
       const me = await igGet(env, `/${accounts[0].id}`, { fields: PROFILE_FIELDS, access_token: tok.access_token });
       me.account_type = 'BUSINESS';
       const enc = await encrypt(env, tok.access_token);
