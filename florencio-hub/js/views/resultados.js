@@ -223,6 +223,7 @@ export async function resultsPanel(clientId, { team = true } = {}) {
           h('tbody', d.media.map((x) => h('tr', h('td', ddmm(x.date)), h('td', TYPE[x.type] || x.type), h('td', h('a', { href: x.permalink, target: '_blank', rel: 'noopener' }, (x.content_title || x.caption || '—').slice(0, 60))),
             ...['views', 'reach', 'likes', 'comments', 'saved', 'shares'].map((k) => h('td', fmt(x[k]))))))))) : null,
       team ? h('p.small.muted', { style: { marginTop: '1rem' } }, 'Os números se atualizam sozinhos ao longo do dia. Posts do Hub são ligados ao post do Instagram pelo link publicado ou pela data. ',
+        h('button.link-btn', { type: 'button', onclick: async () => clear(box, await connectBox(clientId, draw, true)) }, 'Conectar de novo (atualizar permissões)'), ' · ',
         h('button.link-btn', { type: 'button', onclick: async () => {
           if (!(await confirmDialog('Desconectar o Instagram?', 'Os números guardados deste cliente serão apagados do Hub. Dá para conectar de novo depois.', 'Desconectar', true))) return;
           try { await api(`/clients/${clientId}/instagram`, { method: 'DELETE' }); toast('Instagram desconectado.'); draw(); } catch (x) { toast(x.message, 'erro'); }
@@ -254,7 +255,7 @@ async function connectBox(clientId, onDone, reconnect = false) {
     h('div.actions', { style: { justifyContent: 'flex-start' } },
       h('button.btn.btn-primary', { type: 'button', onclick: (e) => gen(e.currentTarget, true) }, icon('link', 18), 'Conectar agora (tenho a senha)'),
       h('button.btn.btn-light', { type: 'button', onclick: (e) => gen(e.currentTarget, false) }, icon('copy', 18), 'Copiar link para o cliente autorizar')),
-    h('p.small.muted', 'A Florêncio só lê os números. O Hub não publica, não comenta e não vê mensagens. A conexão pode ser removida a qualquer momento.'),
+    h('p.small.muted', 'O Hub lê os números e publica só os posts que o cliente aprovou e a Florêncio programou. Não comenta e não vê mensagens. A conexão pode ser removida a qualquer momento.'),
     st.mock ? h('p.small.muted', '(Ambiente de teste: usa dados simulados.)') : null);
 }
 
