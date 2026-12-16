@@ -128,7 +128,7 @@ function geral({ d, mes, reload }) {
 // Barras agrupadas: entradas e saídas por mês (realizado; previsão nos meses que ainda não chegaram).
 function barChart(meses, sel) {
   const val = (m, k) => (m.futuro ? m[k + '_prevista'] : m[k]);
-  const max = Math.max(1, ...meses.flatMap((m) => [val(m, 'entrada'), val(m, 'saida'), m.entrada_prevista, m.saida_prevista]));
+  const max = Math.max(100000, ...meses.flatMap((m) => [val(m, 'entrada'), val(m, 'saida'), m.entrada_prevista, m.saida_prevista]));
   const stepRaw = max / 4, pow = 10 ** Math.floor(Math.log10(stepRaw)), step = [1, 2, 2.5, 5, 10].map((k) => k * pow).find((s) => s >= stepRaw), top = step * 4;
   const H = 230, Lp = 58, R = 8, T = 12, B = 34;
   const ns = 'http://www.w3.org/2000/svg';
