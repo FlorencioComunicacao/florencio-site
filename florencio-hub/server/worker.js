@@ -16,12 +16,14 @@ import { editRoutes } from './edicao.js';
 import { importRoutes } from './importar.js';
 import { noticeRoutes, dailyNotices } from './avisos.js';
 import { presentationRoutes, servePresentation } from './apresentacoes.js';
+import { assistantRoutes } from './assistente.js';
 
 const SECURITY_HEADERS = {
   'x-frame-options': 'DENY',
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'same-origin',
-  'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+  // Microfone só no próprio Hub (gestor de projetos IA por áudio).
+  'permissions-policy': 'camera=(), microphone=(self), geolocation=()',
 };
 
 export default {
@@ -67,7 +69,7 @@ async function handleApi(request, env, url, exec) {
     }
     const user = await loadUser(request, env);
     const ctx = { request, env, url, path, method, user, exec };
-    for (const routes of [publicRoutes, authRoutes, noticeRoutes, proposalRoutes, planRoutes, agendaRoutes, tokenRoutes, editRoutes, importRoutes, presentationRoutes, analysisRoutes, instagramRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes]) {
+    for (const routes of [publicRoutes, authRoutes, noticeRoutes, proposalRoutes, planRoutes, agendaRoutes, tokenRoutes, editRoutes, importRoutes, presentationRoutes, analysisRoutes, instagramRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes, assistantRoutes]) {
       const res = await routes(ctx);
       if (res) return res;
     }

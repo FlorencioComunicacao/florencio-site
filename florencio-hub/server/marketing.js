@@ -71,6 +71,11 @@ const POST_SCHEMA = {
   required: ['answer', 'note', 'posts'],
 };
 
+// Usada também pelo gestor de projetos IA: pede um JSON ao provedor configurado.
+export function askAI(env, messages, schema, model) {
+  return env.OPENAI_API_KEY && env.MARKETING_AI_MODEL ? askOpenAI(env, messages) : askWorkersAI(env, messages, schema, model);
+}
+
 async function generate(env, context) {
   const messages = [{ role: 'system', content: SYSTEM }, { role: 'user', content: JSON.stringify(context) }];
   const generated = env.OPENAI_API_KEY && env.MARKETING_AI_MODEL ? await askOpenAI(env, messages) : await askWorkersAI(env, messages);
@@ -107,12 +112,12 @@ async function saveDrafts(db, actor, turn) {
   await db.batch([...statements, db.prepare('UPDATE marketing_turns SET drafts_created_at = ? WHERE id = ? AND drafts_created_at IS NULL').bind(now, turn.id)]);
 }
 
-async function askWorkersAI(env, messages) {
+async function askWorkersAI(env, messages, schema = POST_SCHEMA, model) {
   let result;
   try {
-    result = await env.AI.run(env.WORKERS_AI_MODEL || WORKERS_MODEL, {
+    result = await env.AI.run(model || env.WORKERS_AI_MODEL || WORKERS_MODEL, {
       messages, max_tokens: 5000, temperature: 0.6,
-      response_format: { type: 'json_schema', json_schema: POST_SCHEMA },
+      response_format: { type: 'json_schema', json_schema: schema },
     });
   } catch (error) {
     const limit = /neuron|limit|quota|429|4006/i.test(String(error?.message));

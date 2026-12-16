@@ -64,7 +64,7 @@ async function userFromToken(env, token) {
 }
 
 // Chama as rotas internas da API com as permissões do usuário da chave.
-async function callApi(env, url, user, method, path, query, payload) {
+export async function callApi(env, url, user, method, path, query, payload) {
   query = query || {};
   const q = new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined && v !== null && v !== ''));
   const u = new URL(`${url.origin}${BASE}/api${path}${q.toString() ? '?' + q : ''}`);

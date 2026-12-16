@@ -98,6 +98,8 @@ export async function home(main) {
   await loadAttention();
   clear(main,
     h('div.appr-head', clientPicker(client, () => home(main)), h('h1', `Olá, ${firstName(state.user.name)}`), sub),
+    isAdmin() ? h('a.as-cta', { href: href('assistente') }, h('span.as-cta-i', icon('mic', 22)),
+      h('span', h('b', 'Gestor de projetos IA'), h('small', 'Fale o que precisa: ele monta as tarefas e os posts para você conferir.')), icon('right', 18)) : null,
     noticeCard(state.user.role),
     h('div.eq-home',
       h('section.eq-agenda', h('h2.section-title', 'Sua agenda'), agenda.el),
@@ -176,6 +178,7 @@ export async function mais(main) {
       item('entregas', 'check', 'Entregas do mês', 'Quantas peças foram entregues'),
       admin ? item('propostas', 'propostas', 'Propostas e contratos', 'Criar, enviar e acompanhar o aceite') : null),
     group('Configurações',
+      admin ? item('assistente', 'mic', 'Gestor de projetos IA', 'Peça por áudio: tarefas e posts prontos para conferir') : null,
       admin ? item('ia', 'marketing', 'IA Florêncio', 'Ideias e orientações com a IA') : null,
       admin ? item('usuarios', 'usuarios', 'Usuários e acessos', 'Quem pode entrar no Hub') : null,
       item(accountModal, 'sino', 'Minha conta', 'Avisos no celular e senha'),

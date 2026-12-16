@@ -24,6 +24,7 @@ const views = {
   conectores: () => import('./views/conectores.js'),
   edicao: () => import('./views/edicao.js'),
   resultados: () => import('./views/resultados.js'),
+  assistente: () => import('./views/assistente.js'),
 };
 
 const ROUTES = [
@@ -39,6 +40,7 @@ const ROUTES = [
   { re: /^edicao$/, team: 'edicao' },
   { re: /^usuarios$/, team: 'usuarios', admin: true },
   { re: /^ia(?:\/([\w-]+))?$/, team: 'marketing', admin: true, keys: ['id'] },
+  { re: /^assistente$/, team: 'assistente', admin: true },
   { re: /^propostas$/, team: 'propostas', admin: true },
   { re: /^propostas\/([\w-]+)$/, team: 'propostas:detail', admin: true, keys: ['id'] },
   { re: /^agenda$/, team: 'equipe:agenda', client: 'agenda' },
