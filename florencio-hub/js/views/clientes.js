@@ -164,12 +164,19 @@ export async function detail(main, { id }) {
   const renderBrand = () => {
     const c = d.client;
     const form = h('form',
-      field('Identidade visual', h('textarea', { name: 'brand_notes', rows: 3, placeholder: 'Cores, fontes, estilo de foto…' }, c.brand_notes)),
+      field('Observações da marca', h('textarea', { name: 'brand_notes', rows: 3, placeholder: 'Estilo de foto, o que evitar, posicionamento…' }, c.brand_notes)),
       field('Referências', h('textarea', { name: 'references_text', rows: 3, placeholder: 'Perfis, links, ideias…' }, c.references_text)),
       field('Orientações de linguagem', h('textarea', { name: 'language_notes', rows: 3, placeholder: 'Tom de voz, palavras a evitar…' }, c.language_notes)),
       h('div.actions', h('button.btn.btn-light.btn-sm', { type: 'submit' }, 'Salvar')));
     form.addEventListener('submit', (e) => { e.preventDefault(); save(formData(form), form.querySelector('[type=submit]')); });
-    clear(S.brand, h('h3', 'Identidade, referências e linguagem'), form);
+    let kit = null;
+    try { kit = c.brand_kit ? JSON.parse(c.brand_kit) : null; } catch { /* */ }
+    const visual = h('a.mk-summary', { href: href(`clientes/${id}/marca`) },
+      kit ? h('span.mk-sw', Object.values(kit.cores || {}).map((v) => h('i', { style: { background: v } }))) : icon('paleta', 22),
+      h('span', h('b', 'Identidade visual e modelos de post'),
+        h('small', kit ? `${kit.modelos?.length || 0} modelo(s) validado(s) · ${kit.fonte_titulo?.nome || ''}` : 'Cadastre cores, fontes, logo e pelo menos 3 modelos de post')),
+      icon('right', 18));
+    clear(S.brand, h('h3', 'Identidade, referências e linguagem'), visual, form);
   };
 
   const renderFiles = () => {

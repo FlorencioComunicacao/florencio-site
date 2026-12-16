@@ -25,6 +25,8 @@ const views = {
   edicao: () => import('./views/edicao.js'),
   resultados: () => import('./views/resultados.js'),
   assistente: () => import('./views/assistente.js'),
+  arte: () => import('./views/arte.js'),
+  marca: () => import('./views/marca.js'),
 };
 
 const ROUTES = [
@@ -34,6 +36,8 @@ const ROUTES = [
   { re: /^calendario$/, team: 'calendario' },
   { re: /^producao$/, team: 'producao' },
   { re: /^conteudo\/([\w-]+)$/, team: 'conteudo', keys: ['id'] },
+  { re: /^conteudo\/([\w-]+)\/arte$/, team: 'arte', keys: ['id'] },
+  { re: /^clientes\/([\w-]+)\/marca$/, team: 'marca', keys: ['id'] },
   { re: /^clientes$/, team: 'clientes' },
   { re: /^clientes\/([\w-]+)$/, team: 'clientes:detail', keys: ['id'] },
   { re: /^entregas$/, team: 'entregas' },
@@ -152,7 +156,7 @@ async function render() {
   } else {
     const [mod, fn] = target.split(':');
     if (mod === 'equipe' && fn !== 'mais') main.classList.add('simple');
-    clear(app, shell(main, mod === 'equipe' ? fn : mod === 'conteudo' ? 'agenda' : 'mais'));
+    clear(app, shell(main, mod === 'equipe' ? fn : mod === 'conteudo' || mod === 'arte' ? 'agenda' : 'mais'));
   }
   main.append(loading());
   document.title = 'Florêncio Hub';

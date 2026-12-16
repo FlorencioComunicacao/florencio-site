@@ -145,7 +145,8 @@ function createdList(items) {
   return h('ul.as-done', items.map((c) => h(`li${c.erro ? '.err' : ''}`,
     icon(c.erro ? 'alert' : 'check', 16),
     h('span', h('b', c.tipo === 'post' ? 'Post' : 'Tarefa'), ' ', c.id && c.tipo === 'post' ? h('a', { href: href(`conteudo/${c.id}`) }, c.titulo) : c.titulo,
-      c.data ? ` · ${fmtDay(c.data)}` : '', c.erro ? h('small', c.erro) : null))));
+      c.data ? ` · ${fmtDay(c.data)}` : '', c.erro ? h('small', c.erro) : null,
+      c.id && c.tipo === 'post' ? h('a.as-art', { href: href(`conteudo/${c.id}/arte`) }, 'Criar arte') : null))));
 }
 
 // Um item do plano, editável antes de criar.

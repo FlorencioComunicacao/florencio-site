@@ -18,6 +18,7 @@ import { noticeRoutes, dailyNotices } from './avisos.js';
 import { presentationRoutes, servePresentation } from './apresentacoes.js';
 import { assistantRoutes } from './assistente.js';
 import { publishRoutes, publishDue } from './publicar.js';
+import { artRoutes } from './arte.js';
 
 const SECURITY_HEADERS = {
   'x-frame-options': 'DENY',
@@ -73,7 +74,7 @@ async function handleApi(request, env, url, exec) {
     }
     const user = await loadUser(request, env);
     const ctx = { request, env, url, path, method, user, exec };
-    for (const routes of [publicRoutes, publishRoutes, authRoutes, noticeRoutes, proposalRoutes, planRoutes, agendaRoutes, tokenRoutes, editRoutes, importRoutes, presentationRoutes, analysisRoutes, instagramRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes, assistantRoutes]) {
+    for (const routes of [publicRoutes, publishRoutes, authRoutes, noticeRoutes, proposalRoutes, planRoutes, agendaRoutes, tokenRoutes, editRoutes, importRoutes, presentationRoutes, analysisRoutes, instagramRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes, assistantRoutes, artRoutes]) {
       const res = await routes(ctx);
       if (res) return res;
     }

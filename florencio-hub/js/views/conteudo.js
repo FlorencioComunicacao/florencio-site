@@ -242,6 +242,7 @@ export default async function conteudo(main, { id }) {
     clear(S.media, isVideoFormat
       ? [h('h3', 'Vídeo', data.content.media_link ? h('span.badge.st-aguardando', 'O cliente vê') : null), linkBox(true), main.length ? listed : null]
       : [h('h3', data.content.format === 'carrossel' ? 'Imagens do carrossel (em ordem)' : 'Imagens', h('span.muted.small', main.length ? `${main.length} arquivo(s)` : '')),
+        h('a.btn.btn-light.art-cta', { href: href(`conteudo/${id}/arte`) }, icon('paleta', 18), data.content.art_json ? 'Editar arte com a marca' : 'Criar arte com a marca do cliente'),
         listed, h('div', { style: { marginTop: '.8rem' } }, drop), linkBox(false)]);
 
     // Capa
