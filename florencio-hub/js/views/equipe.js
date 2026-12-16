@@ -64,7 +64,7 @@ export async function home(main) {
   if (!activeClients().length) return noClients(main);
   const client = currentClient();
   const sub = h('p.muted', { style: { marginTop: '.3rem' } });
-  const attention = h('div');
+  const attention = h('div.eq-attention');
   let agenda;
 
   const loadAttention = async () => {
@@ -80,14 +80,17 @@ export async function home(main) {
     const n = (x, one, many) => (x ? `${x} ${x === 1 ? one : many}` : null);
     sub.textContent = [n(todo.length, 'tarefa para hoje', 'tarefas para hoje'), n(late.length, 'atrasada', 'atrasadas'), n(posts.length, 'post para resolver', 'posts para resolver')].filter(Boolean).join(' · ') || 'Tudo em dia por aqui.';
 
-    const block = (title, rows, box) => (rows.length ? h('section',
-      h('h2.section-title', { style: { margin: '1.6rem 0 .6rem' } }, title, h('span.count', rows.length)),
+    const block = (title, rows, box) => (rows.length ? h('section.eq-att',
+      h('h2.section-title', title, h('span.count', rows.length)),
       h(box, rows.slice(0, SHOW).map((fn) => fn())),
       rows.length > SHOW ? h('a.btn.btn-light.btn-sm', { href: href('pendencias'), style: { marginTop: '.6rem' } }, `Ver todas (${rows.length})`) : null) : null);
-    clear(attention,
+    const blocks = [
       block('Tarefas atrasadas', late.map((t) => () => teamTaskRow(t, agenda.team, agenda.changed)), 'div.ag-list'),
       block('Posts para resolver', posts.map((p) => () => contentRow(p, { reason: p.reason, hot: buckets.atrasadas.includes(p) })), 'div.items'),
-      block('Aguardando o cliente aprovar', wait.map((p) => () => contentRow(p, { reason: p.reason })), 'div.items'));
+      block('Aguardando o cliente aprovar', wait.map((p) => () => contentRow(p, { reason: p.reason })), 'div.items')].filter(Boolean);
+    // No computador esta coluna fica ao lado da agenda; vazia, diz que está tudo em dia.
+    clear(attention, blocks.length ? blocks : h('section.eq-att.eq-calm', h('h2.section-title', 'Precisa de atenção'),
+      h('div.ad-empty', h('p', 'Nada atrasado, nenhum post para resolver e nada esperando o cliente.'))));
   };
   const reloadAttention = () => loadAttention().catch((x) => toast(x.message, 'erro'));
 
@@ -96,8 +99,9 @@ export async function home(main) {
   clear(main,
     h('div.appr-head', clientPicker(client, () => home(main)), h('h1', `Olá, ${firstName(state.user.name)}`), sub),
     noticeCard(state.user.role),
-    h('section', h('h2.section-title', { style: { margin: '1rem 0 .2rem' } }, 'Sua agenda'), agenda.el),
-    attention);
+    h('div.eq-home',
+      h('section.eq-agenda', h('h2.section-title', 'Sua agenda'), agenda.el),
+      attention));
 
   onNewDay(attention, reloadAttention);
   // Ao voltar para o aplicativo, mostra o que mudou (aprovações, tarefas do cliente).
@@ -119,7 +123,7 @@ export async function agenda(main) {
   const client = currentClient();
   const { el } = await teamAgenda(client);
   clear(main,
-    h('div.appr-head', clientPicker(client, () => agenda(main)), h('h1', 'Agenda'), h('p.muted', 'Um dia por vez. Deslize as datas para ver outros dias e toque num item para abrir.')),
+    h('div.appr-head', clientPicker(client, () => agenda(main)), h('h1', 'Agenda'), h('p.muted', 'Um dia por vez. Escolha a data na barra e toque num item para abrir.')),
     el,
     h('p.eq-alt', h('a', { href: href('calendario') }, 'Ver o mês inteiro no calendário')));
 }

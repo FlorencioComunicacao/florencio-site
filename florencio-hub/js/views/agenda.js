@@ -210,6 +210,8 @@ export async function dayAgenda(getData, { readOnly = false, team = null } = {})
   }, { passive: true });
 
   const section = (title, rows) => (rows.length ? h('section.ad-sec', h('h3', title), h('div.ag-list', rows)) : null);
+  // Duas colunas quando há espaço (computador): o que é seu à esquerda, posts e cliente à direita.
+  // No celular as colunas somem e tudo fica numa lista só, com os botões de adicionar no fim.
 
   const render = () => {
     const today = todaySP();
@@ -226,14 +228,16 @@ export async function dayAgenda(getData, { readOnly = false, team = null } = {})
         h('div', h('h2', name || date), name ? h('p.small.muted', date) : null),
         x.total ? h('span.ad-count', { class: x.open ? '' : 'ok' }, x.open ? `${made} de ${x.total} ${x.total === 1 ? 'feita' : 'feitas'}` : 'Tudo feito') : null),
       x.total ? h('div.ac-bar', h('i', { style: { width: `${Math.round((made / x.total) * 100)}%` } })) : null,
+      h('div.ad-cols', h('div.ad-col',
       section('Para você fazer', [...x.approve.map(postRow), ...x.mine.map((t) => (team ? teamTaskRow(t, team, async () => { await refresh(); team.onChange?.(); }) : taskRow(t, readOnly ? null : refresh)))]),
       !x.total ? h('div.ad-empty', h('p', sel < today ? 'Você não tinha tarefas neste dia.' : `Nada para você fazer ${name ? name.toLowerCase() : 'neste dia'}.`),
         next ? h('button.btn.btn-light.btn-sm', { type: 'button', onclick: () => pick(next) }, `Ver ${next === today ? 'hoje' : next === addDays(today, 1) ? 'amanhã' : `${WD_LONG[weekdayOf(next)]}, ${Number(next.slice(8))}/${next.slice(5, 7)}`}`) : null) : null,
-      section('Posts do dia', x.posts.map((p) => (team ? teamPostRow(p, team) : postRow(p)))),
-      section(team ? 'O cliente vai fazer' : 'A Florêncio está cuidando de', x.ours.map((t) => (team ? teamTaskRow(t, team) : taskRow(t, null)))),
       team ? h('div.ad-add',
         h('button.btn.btn-light', { type: 'button', onclick: () => team.addTask(sel) }, icon('plus', 18), 'Tarefa'),
-        h('button.btn.btn-light', { type: 'button', onclick: () => team.addPost(sel) }, icon('plus', 18), 'Post')) : null);
+        h('button.btn.btn-light', { type: 'button', onclick: () => team.addPost(sel) }, icon('plus', 18), 'Post')) : null),
+      h('div.ad-col',
+      section('Posts do dia', x.posts.map((p) => (team ? teamPostRow(p, team) : postRow(p)))),
+      section(team ? 'O cliente vai fazer' : 'A Florêncio está cuidando de', x.ours.map((t) => (team ? teamTaskRow(t, team) : taskRow(t, null)))))));
   };
 
   onNewDay(el, toToday);

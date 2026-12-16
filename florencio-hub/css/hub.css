@@ -1220,3 +1220,30 @@ input::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 1.
 .eq-tool b { display: block; font-weight: 600; font-size: .95rem; }
 .eq-tool small { display: block; color: var(--muted); font-size: .82rem; }
 @media (hover: hover) { .eq-tool:hover { border-color: var(--petroleo-light); } }
+
+/* ---------- Computador: telas da equipe usam a largura toda ---------- */
+/* Agenda por dia: responde à largura do próprio bloco (cabe tanto no Início quanto na tela Agenda). */
+.ad { max-width: none; container: ad / inline-size; }
+.ad-cols { display: flex; flex-direction: column; }
+.ad-col { display: contents; }
+.ad-cols .ad-add { order: 1; } /* no celular, os botões de adicionar ficam no fim da lista */
+@container ad (min-width: 760px) {
+  .ad-strip .ad-day { flex-basis: calc((100% - 13 * .35rem) / 14); } /* duas semanas à vista */
+  .ad-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 1.6rem; align-items: start; }
+  .ad-cols:has(> .ad-col:empty) { grid-template-columns: minmax(0, 1fr); }
+  .ad-col { display: block; min-width: 0; }
+  .ad-col:empty { display: none; }
+  .ad-cols .ad-add { order: 0; }
+}
+.eq-agenda > .section-title { margin: 1rem 0 .2rem; }
+.eq-att > .section-title { margin: 1.6rem 0 .6rem; }
+.eq-calm { display: none; }
+@media (min-width: 1100px) {
+  .main.simple { max-width: calc(1320px + var(--side)); }
+  /* Início: agenda à esquerda, o que precisa de atenção à direita */
+  .eq-home { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(300px, 1fr); gap: 0 2.4rem; align-items: start; }
+  .eq-attention { position: sticky; top: 1rem; }
+  .eq-attention > .eq-att:first-child > .section-title { margin-top: 1rem; }
+  .eq-calm { display: block; }
+  .main.simple .feed-phone { max-width: 540px; }
+}
