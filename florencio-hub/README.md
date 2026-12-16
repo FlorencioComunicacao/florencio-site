@@ -302,3 +302,19 @@ Testar as duas áreas: com `npm run dev` ligado, `node florencio-hub/tests/plane
 - O resumo do dia sai pelo cron `*/10 * * * *`, na hora que a pessoa escolheu (padrão 8h), uma vez por dia e só se houver algo. Envio para aprovação, decisão e comentário avisam na hora.
 - As chaves são geradas no primeiro uso e ficam na tabela `app_keys`. A parte privada nunca sai do servidor. Apagar essa linha obriga todos a ativar de novo.
 - Teste: `PUSH_TEST=1` em `.dev.vars` e `node florencio-hub/tests/avisos.mjs`. Nunca use `PUSH_TEST` em produção.
+
+## Vender o Hub: cópia para outra agência
+
+Cada agência recebe a própria cópia do Hub, com o próprio Worker, banco e domínio (modelo A). Para montar uma cópia:
+
+```powershell
+node florencio-hub/scripts/nova-agencia.mjs --destino "C:/Agencias/nome-da-agencia" --id nome-da-agencia --nome "Nome da Agência" --curto Nome --genero a --whatsapp 5511999999999 --cor "#0F3D3E"
+```
+
+O script só monta a pasta, sem criar nada na Cloudflare:
+
+- copia o Hub com endereço `/hub/`, sem os testes, o vídeo de exemplo e os dados da Florêncio;
+- gera ícones provisórios na cor da agência;
+- cria `wrangler.jsonc`, `package.json`, `agencia.sql` (dados iniciais) e um `LEIA-ME.md` com os comandos para publicar.
+
+A agência termina o resto em **Mais › Configurações da agência**.
