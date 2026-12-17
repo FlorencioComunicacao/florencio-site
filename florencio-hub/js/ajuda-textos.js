@@ -170,7 +170,8 @@ export const GUIAS = {
     { titulo: 'Acompanhar as etapas', passos: [
       ['Filtre', 'Cliente, perfil, responsável e formato.', CLI],
       ['Uma coluna por etapa', 'Cada post fica na etapa em que está, da ideia até programado. Os prazos em risco aparecem marcados.', '.board'],
-      ['Abra o post', 'Toque no cartão para editar e mudar a etapa.', '.kcard'],
+      ['Arraste para mudar a etapa', 'No computador, clique e arraste o card até outra coluna (Ideia, Em produção ou Revisão interna). No celular e no iPad, segure o card um instante e arraste até a etapa. Aprovação, ajustes e publicação continuam pelos botões do post.', '.kmove || .kcard'],
+      ['Abra o post', 'Toque no card para editar tudo.', '.kcard'],
       ['Novo conteúdo', 'Cria um post novo já na produção.', '#main button|Novo conteúdo'],
     ] },
   ] },

@@ -1795,3 +1795,18 @@ p.ig-pub-err { padding-left: 0; }
   .tour-next { justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) { .tour-hole, .tour-tip { transition: none; } .tour-hole::after, .tour-tip.in .tour-body { animation: none; } }
+
+/* Produção: arrastar cards entre etapas */
+.kcard.kmove { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.kcard.kpress { transform: scale(.98); box-shadow: 0 0 0 2px var(--mint, #9fd9c9); transition: transform .3s; }
+.kcard.kdragging { opacity: .35; }
+.kghost { position: fixed; z-index: 75; margin: 0; pointer-events: none; cursor: grabbing; box-shadow: 0 16px 40px rgba(4, 19, 20, .28); }
+body.kdrag-on, body.kdrag-on * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+.column { transition: background .15s, box-shadow .15s; }
+.column.kdrop { background: var(--mint-soft, #e3f1ec); box-shadow: inset 0 0 0 2px var(--petroleo); }
+.column.kdrop-no { box-shadow: inset 0 0 0 2px var(--line-2); opacity: .8; }
+.status-tabs button.kdrop { background: var(--petroleo); color: var(--off); border-color: var(--petroleo); transform: scale(1.06); }
+.status-tabs button.kdrop-no { border-style: dashed; }
+.kmove-hint { text-align: center; margin-top: .4rem; }
+@media (prefers-reduced-motion: reduce) { .kcard.kpress, .column { transition: none; } }
+body.kdrag-on .board { align-items: stretch; } /* durante o arrasto, a coluna inteira recebe o card */
