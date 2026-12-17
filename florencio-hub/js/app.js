@@ -225,7 +225,9 @@ function masthead({ links, active, side }) {
 
 // Parte aberta da tela, para a ajuda abrir já no assunto certo (hoje só o financeiro tem partes).
 const helpPart = () => new URLSearchParams(location.search).get('aba') || localStorage.getItem('fh:fin-aba') || '';
-const helpFor = (target) => helpButton(target, { client: state.user?.role === 'cliente', admin: isAdmin(), current: target === 'financeiro' ? helpPart : null });
+// No financeiro, um assunto de outra aba troca a aba antes de mostrar os passos.
+const finPart = (aba) => { try { localStorage.setItem('fh:fin-aba', aba); } catch { /* */ } navigate(`${location.pathname}?aba=${aba}`); };
+const helpFor = (target) => helpButton(target, { client: state.user?.role === 'cliente', admin: isAdmin(), current: target === 'financeiro' ? helpPart : null, goPart: target === 'financeiro' ? finPart : null });
 
 function shell(main, active, target = '') {
   const navLink = (size) => ([p, key, ic, label]) => h(`a${key === active ? '.active' : ''}`, { href: href(p), 'aria-current': key === active ? 'page' : null }, icon(ic, size), label);

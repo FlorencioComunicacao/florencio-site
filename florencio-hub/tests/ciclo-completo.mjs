@@ -246,7 +246,8 @@ async function main() {
   const ed = await admin.req('/edits', { method: 'POST', body: { title: 'Reel obra', content_id: cid, source: 'Cliente A/Brutos/IMG_1.MOV', instructions: 'Cortar o final', speed: '1.2' } });
   ok(ed.status === 201 && ed.data.status === 'pendente' && ed.data.client_id === cA, 'pedido criado na fila, ligado ao post e ao cliente');
   ok((await ca.req('/edits')).status === 403, 'cliente não vê os pedidos de edição');
-  const key = (await admin.req('/tokens', { method: 'POST', body: { name: 'Claude teste', scope: 'tarefas' } })).data.token;
+  const keyRes = (await admin.req('/tokens', { method: 'POST', body: { name: 'Claude teste', scope: 'tarefas' } })).data;
+  const key = keyRes.token;
   const mcp = async (name, args) => {
     const r = await fetch(`${BASE}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) });
     const j = await r.json();
@@ -257,6 +258,7 @@ async function main() {
   ok((await mcp('iniciar_edicao', { id: ed.data.id })).data?.situacao === 'Editando', 'Claude marca como editando');
   const fim = await mcp('concluir_edicao', { id: ed.data.id, ok: true, arquivo_final: 'Cliente A/Brutos/Editados/IMG_1_final_com_legendas.mp4', relatorio: 'Cortes e 1.2x.' });
   ok(fim.data?.situacao === 'Pronto' && fim.data.arquivo_final.includes('Editados'), 'Claude registra o vídeo final e o relatório');
+  await admin.req(`/tokens/${keyRes.id}`, { method: 'DELETE' }); // não acumula chaves (limite de 10) entre rodadas
   const badRes = await admin.req(`/edits/${ed.data.id}`, { method: 'PATCH', body: { result_link: 'javascript:alert(1)' } });
   ok(badRes.status === 400, 'link do vídeo final precisa ser https');
   await admin.req(`/edits/${ed.data.id}`, { method: 'PATCH', body: { result_link: 'https://www.icloud.com/iclouddrive/0final#IMG_1' } });
