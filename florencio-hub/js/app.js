@@ -4,6 +4,7 @@ import { h, clear, icon, flower, href, BASE, field, toast, formData, busy, modal
 import { state, setNavigate, go, isAdmin } from './state.js';
 import { noticePanel, disableNotices, refreshNotices, startNotices } from './avisos.js';
 import { agency, art, com } from './agencia.js';
+import { helpButton } from './ajuda.js';
 
 const views = {
   equipe: () => import('./views/equipe.js'),
@@ -159,11 +160,11 @@ async function render() {
   const main = h('main.main', { id: 'main' });
   if (isClient || target.startsWith('cliente:')) {
     if (isClient) clear(app, h('div.client-shell', clientTop(target), main, target === 'cliente:approval' ? null : clientTabs(target)));
-    else clear(app, shell(main, 'agenda'));
+    else clear(app, shell(main, 'agenda', target));
   } else {
     const [mod, fn] = target.split(':');
     if (mod === 'equipe' && fn !== 'mais') main.classList.add('simple');
-    clear(app, shell(main, mod === 'equipe' ? fn : mod === 'conteudo' || mod === 'arte' ? 'agenda' : 'mais'));
+    clear(app, shell(main, mod === 'equipe' ? fn : mod === 'conteudo' || mod === 'arte' ? 'agenda' : 'mais', target));
   }
   main.append(loading());
   document.title = `${agency.hub}`;
@@ -222,13 +223,17 @@ function masthead({ links, active, side }) {
         side)));
 }
 
-function shell(main, active) {
+// Parte aberta da tela, para a ajuda abrir já no assunto certo (hoje só o financeiro tem partes).
+const helpPart = () => new URLSearchParams(location.search).get('aba') || localStorage.getItem('fh:fin-aba') || '';
+const helpFor = (target) => helpButton(target, { client: state.user?.role === 'cliente', admin: isAdmin(), current: target === 'financeiro' ? helpPart : null });
+
+function shell(main, active, target = '') {
   const navLink = (size) => ([p, key, ic, label]) => h(`a${key === active ? '.active' : ''}`, { href: href(p), 'aria-current': key === active ? 'page' : null }, icon(ic, size), label);
   const u = state.user;
   const initials = u.name.split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase();
   return h('div.shell',
     masthead({ links: TEAM_LINKS, active,
-      side: h('button.mh-me', { type: 'button', title: `${u.name} · Minha conta`, 'aria-label': 'Minha conta', onclick: accountModal }, h('span.avatar', initials)) }),
+      side: [target ? helpFor(target) : null, h('button.mh-me', { type: 'button', title: `${u.name} · Minha conta`, 'aria-label': 'Minha conta', onclick: accountModal }, h('span.avatar', initials))] }),
     main,
     h('nav.tabbar', { 'aria-label': 'Principal' }, TEAM_LINKS.map(navLink(22))));
 }
@@ -240,7 +245,7 @@ const clientActive = (target) => (target === 'cliente:approval' || target.starts
 
 function clientTop(target) {
   return masthead({ links: clientLinks(), active: clientActive(target),
-    side: h('span.mh-client', h('span.company', state.client?.name || ''),
+    side: h('span.mh-client', h('span.company', state.client?.name || ''), helpFor(target),
       h('button.mh-me', { type: 'button', 'aria-label': 'Minha conta', onclick: accountModal }, icon('usuarios', 20))) });
 }
 
@@ -285,6 +290,8 @@ export async function logout() {
   await disableNotices();
   try { await api('/auth/logout', { method: 'POST' }); } catch { /* */ }
   state.user = null; state.client = null; state.boot = null;
+  // Preferências do financeiro ficam só enquanto a pessoa está logada.
+  try { Object.keys(localStorage).filter((k) => k.startsWith('fh:fin-')).forEach((k) => localStorage.removeItem(k)); } catch { /* */ }
   document.querySelectorAll('.overlay').forEach((o) => o.remove());
   document.body.classList.remove('has-modal');
   go('entrar', { replace: true });
@@ -292,9 +299,10 @@ export async function logout() {
 
 // ---------- Telas de acesso ----------
 function authBox(...children) {
+  const page = relPath().split('/')[0] || 'entrar';
   clear(app, h('div.auth',
     h('div',
-      h('div.auth-box',
+      h('div.auth-box', helpButton(page),
         h('div.auth-brand', flower(46), h('b', agency.curto), h('small', 'Hub de conteúdo')),
         ...children),
       agency.site ? h('p.auth-foot', h('a', { href: agency.site, rel: 'noopener' }, agency.site.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, ''))) : null)));

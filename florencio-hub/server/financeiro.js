@@ -7,6 +7,8 @@
 // - Toda mudança fica registrada em fin_events (quem, o quê, quando), que não pode ser alterado nem apagado.
 import { json, body, fail, notFound, forbidden, uid, nowIso, todayLocal, isDate, str } from './lib.js';
 import { requireAdmin, requireUser } from './auth.js';
+import { syncLedger, settle, undoEntry, defaultCashAccount } from './fin-ledger.js';
+import { gestaoRoutes } from './fin-gestao.js';
 
 const KINDS = ['receita', 'despesa'];
 const METHODS = ['pix', 'transferencia', 'dinheiro', 'cartao', 'boleto', 'outro'];
@@ -89,6 +91,7 @@ function entryOut(e, today) {
     description: e.description, category: e.category, competence: e.competence, due_date: e.due_date,
     amount_cents: e.amount_cents, paid_at: e.paid_at, paid_cents: e.paid_cents, method: e.method, note: e.note,
     canceled_at: e.canceled_at, status: statusOf(e, today),
+    parcial: !e.paid_at && !e.canceled_at && (e.paid_cents || 0) > 0,
   };
 }
 
@@ -136,13 +139,15 @@ export async function financeRoutes(ctx) {
       today,
       faturas: results.map((e) => {
         const o = entryOut(e, today);
-        return { id: o.id, description: o.description, competence: o.competence, due_date: o.due_date, amount_cents: o.amount_cents, paid_at: o.paid_at, paid_cents: o.paid_cents, status: o.status };
+        return { id: o.id, description: o.description, competence: o.competence, due_date: o.due_date, amount_cents: o.amount_cents, paid_at: o.paid_at, paid_cents: o.paid_cents, status: o.status, parcial: o.parcial };
       }),
       pix: pix || { pix_key: '', pix_name: '', note: '' },
     });
   }
 
   requireAdmin(user);
+  const g = await gestaoRoutes(ctx);
+  if (g) return g;
 
   // Painel completo de um mês
   if (path === '/fin' && method === 'GET') {
@@ -153,6 +158,7 @@ export async function financeRoutes(ctx) {
     const want = addMonths(mes, 3);
     if (want > through) through = want > far ? far : want;
     await ensureEntries(env, through);
+    await syncLedger(env);
     const first = addMonths(mes, -5), last = addMonths(mes, 3);
     const [entries, overdue, series, recurring, clients, pix] = await Promise.all([
       DB.prepare(`SELECT e.*, c.name AS client_name FROM fin_entries e LEFT JOIN clients c ON c.id = e.client_id
@@ -224,7 +230,7 @@ export async function financeRoutes(ctx) {
         .bind(r.client_id, r.description, r.category, r.amount_cents, r.due_day, r.interval_months, r.note, r.start_month, r.end_month, now, old.id),
       // Fora do período: cancela o que ainda não foi pago.
       DB.prepare(`UPDATE fin_entries SET canceled_at = ?, cancel_reason = 'fora_do_periodo', updated_at = ?
-                  WHERE recurring_id = ? AND paid_at IS NULL AND canceled_at IS NULL AND (competence < ? OR competence > ?)`)
+                  WHERE recurring_id = ? AND paid_at IS NULL AND COALESCE(paid_cents, 0) = 0 AND canceled_at IS NULL AND (competence < ? OR competence > ?)`)
         .bind(now, now, old.id, r.start_month, end),
       // De volta ao período (ex.: término adiado): reativa o que foi cancelado por estar fora.
       DB.prepare(`UPDATE fin_entries SET canceled_at = NULL, cancel_reason = NULL, updated_at = ?
@@ -233,13 +239,13 @@ export async function financeRoutes(ctx) {
       // Meses que não têm cobrança nessa periodicidade (ex.: anual) e ainda não foram pagos saem.
       DB.prepare(
         `UPDATE fin_entries SET canceled_at = ?, cancel_reason = 'fora_do_periodo', updated_at = ?
-         WHERE recurring_id = ? AND paid_at IS NULL AND canceled_at IS NULL AND competence >= ?
+         WHERE recurring_id = ? AND paid_at IS NULL AND COALESCE(paid_cents, 0) = 0 AND canceled_at IS NULL AND competence >= ?
            AND ((CAST(substr(competence,1,4) AS INTEGER) * 12 + CAST(substr(competence,6,2) AS INTEGER)) - (? * 12 + ?)) % ? != 0`)
         .bind(now, now, old.id, today.slice(0, 7), Number(r.start_month.slice(0, 4)), Number(r.start_month.slice(5, 7)), r.interval_months),
     ]);
     // Do mês atual em diante, o que está em aberto passa a seguir o novo valor, dia e descrição.
     const { results: open } = await DB.prepare(
-      `SELECT id, competence FROM fin_entries WHERE recurring_id = ? AND paid_at IS NULL AND canceled_at IS NULL AND competence >= ?`
+      `SELECT id, competence FROM fin_entries WHERE recurring_id = ? AND paid_at IS NULL AND COALESCE(paid_cents, 0) = 0 AND canceled_at IS NULL AND competence >= ?`
     ).bind(old.id, cur).all();
     const ups = open.map((e) => DB.prepare(`UPDATE fin_entries SET client_id = ?, description = ?, category = ?, amount_cents = ?, due_date = ?, updated_at = ? WHERE id = ?`)
       .bind(r.client_id, r.description, r.category, r.amount_cents, dueFor(e.competence, r.due_day), now, e.id));
@@ -279,11 +285,12 @@ export async function financeRoutes(ctx) {
     if (!action && method === 'PUT') {
       const b = await body(request);
       const f = { description: text(b.description ?? e.description, 160, 'a descrição'), category: text(b.category ?? e.category, 60), note: text(b.note ?? e.note, 600) };
-      if (!e.paid_at) {
+      if (b.versao && b.versao !== e.updated_at) fail(409, 'Este lançamento foi alterado em outra tela. Recarregue antes de salvar.');
+      if (!e.paid_at && !(e.paid_cents > 0)) {
         f.amount_cents = cents(b.amount_cents ?? e.amount_cents);
         f.due_date = isDate(b.due_date) ? b.due_date : e.due_date;
       } else if ((b.amount_cents !== undefined && Number(b.amount_cents) !== e.amount_cents) || (b.due_date && b.due_date !== e.due_date)) {
-        fail(409, 'Este lançamento já foi pago. Desfaça o pagamento para mudar valor ou vencimento.');
+        fail(409, e.paid_at ? 'Este lançamento já foi pago. Desfaça o pagamento para mudar valor ou vencimento.' : 'Este lançamento já tem pagamento parcial. Desfaça o pagamento para mudar valor ou vencimento.');
       }
       if (!e.recurring_id && b.client_id !== undefined) f.client_id = await clientExists(env, b.client_id || null);
       const sets = Object.keys(f).map((k) => `${k} = ?`).join(', ');
@@ -297,13 +304,14 @@ export async function financeRoutes(ctx) {
       return json({ ok: true });
     }
     if (action === 'desfazer') {
-      if (!e.paid_at) fail(409, 'Este lançamento não está pago.');
-      await DB.prepare('UPDATE fin_entries SET paid_at = NULL, paid_cents = NULL, method = \'\', updated_at = ? WHERE id = ?').bind(now, e.id).run();
-      await log(env, user, 'lancamento', e.id, 'desfez pagamento', { paid_at: e.paid_at, paid_cents: e.paid_cents });
-      return json({ ok: true });
+      if (!e.paid_at && !(e.paid_cents > 0)) fail(409, 'Este lançamento não está pago.');
+      await syncLedger(env); // pagamentos antigos entram no livro antes de serem estornados
+      const r = await undoEntry(env, user, e.id);
+      await log(env, user, 'lancamento', e.id, 'desfez pagamento', { paid_at: e.paid_at, paid_cents: e.paid_cents, liquidacoes: r.settlements, outros: r.entries.filter((x) => x !== e.id) });
+      return json({ ok: true, outros: r.entries.filter((x) => x !== e.id) });
     }
     if (action === 'cancelar') {
-      if (e.paid_at) fail(409, 'Este lançamento já foi pago. Desfaça o pagamento antes de cancelar.');
+      if (e.paid_at || e.paid_cents > 0) fail(409, 'Este lançamento já tem pagamento. Desfaça o pagamento antes de cancelar.');
       if (e.canceled_at) return json({ ok: true });
       await DB.prepare("UPDATE fin_entries SET canceled_at = ?, cancel_reason = 'manual', updated_at = ? WHERE id = ?").bind(now, now, e.id).run();
       await log(env, user, 'lancamento', e.id, 'cancelou');
@@ -329,6 +337,8 @@ export async function financeRoutes(ctx) {
   return null;
 }
 
+// "Recebi" / "Paguei" de uma cobrança: vira uma liquidação no livro. Valor menor que o aberto quita com desconto;
+// maior entra como juros. Sem conta escolhida, usa a primeira conta bancária (ou a Conta a identificar).
 async function pay(env, user, id, b, today) {
   const e = await env.DB.prepare('SELECT * FROM fin_entries WHERE id = ?').bind(id).first();
   if (!e) notFound();
@@ -336,11 +346,17 @@ async function pay(env, user, id, b, today) {
   if (e.paid_at) fail(409, 'Este lançamento já está pago.');
   const paidAt = isDate(b.paid_at) ? b.paid_at : today;
   if (paidAt > today) fail(400, 'A data do pagamento não pode ser no futuro.');
-  const paid = b.paid_cents === undefined || b.paid_cents === null || b.paid_cents === '' ? e.amount_cents : cents(b.paid_cents, 'o valor pago');
+  await syncLedger(env);
+  const open = e.amount_cents - (e.paid_cents || 0);
+  const paid = b.paid_cents === undefined || b.paid_cents === null || b.paid_cents === '' ? open : cents(b.paid_cents, 'o valor pago');
   const methodName = METHODS.includes(b.method) ? b.method : 'pix';
-  await env.DB.prepare('UPDATE fin_entries SET paid_at = ?, paid_cents = ?, method = ?, updated_at = ? WHERE id = ?')
-    .bind(paidAt, paid, methodName, nowIso(), e.id).run();
-  await log(env, user, 'lancamento', e.id, 'marcou como pago', { paid_at: paidAt, paid_cents: paid, method: methodName });
+  const account = b.account_id || await defaultCashAccount(env.DB, paidAt);
+  const r = await settle(env, user, {
+    kind: e.kind === 'receita' ? 'recebimento' : 'pagamento', account_id: account, date: paidAt, cash: paid, method: methodName,
+    event_key: /^[\w:-]{8,100}$/.test(String(b.chave || '')) ? String(b.chave) : uid(),
+    allocs: [{ entry_id: e.id, amount_cents: Math.min(paid, open), quitar: b.quitar !== false, interest_cents: Math.max(0, paid - open) }],
+  });
+  if (!r.repetido) await log(env, user, 'lancamento', e.id, 'marcou como pago', { paid_at: paidAt, paid_cents: paid, method: methodName, account_id: account });
 }
 
 // O cliente tem cobranças? (mostra o item "Faturas" no menu dele)

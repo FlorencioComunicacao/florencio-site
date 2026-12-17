@@ -3,6 +3,7 @@
 import { api } from '../api.js';
 import { h, clear, icon, field, select, busy, toast, modal, confirmDialog, copyText, monthName, todaySP, fmtStamp } from '../ui.js';
 import { agency } from '../agencia.js';
+import * as G from './fin-gestao.js';
 
 // ---------- Dinheiro e datas ----------
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -39,17 +40,28 @@ const APP_SUGGESTIONS = ['Canva', 'CapCut', 'ChatGPT', 'Claude', 'Adobe', 'Googl
 // Cores do gráfico (validadas para daltonismo e contraste no fundo branco)
 const C_IN = '#00928A', C_OUT = '#C0672A';
 
-const TABS = [['geral', 'Visão geral'], ['receber', 'A receber'], ['despesas', 'Despesas'], ['apps', 'Apps e ferramentas'], ['fixos', 'Mensalidades e fixos'], ['simulador', 'Simulador de preço']];
+// Cinco áreas; cada uma com suas partes. Os endereços antigos (?aba=geral, receber...) continuam valendo.
+const AREAS = [
+  ['hoje', 'Hoje', [['hoje', 'Hoje']]],
+  ['mov', 'Movimentações', [['contas', 'Contas e extrato'], ['receber', 'A receber'], ['despesas', 'Despesas']]],
+  ['gestao', 'Gestão', [['geral', 'Visão do mês'], ['resultado', 'Resultado x caixa'], ['semanas', '13 semanas'], ['fixos', 'Mensalidades e fixos'], ['apps', 'Apps e ferramentas'], ['simulador', 'Simulador de preço']]],
+  ['jornada', 'Jornada', [['jornada', 'Jornada']]],
+  ['config', 'Configurações', [['config', 'Configurações']]],
+];
+const TABS = AREAS.flatMap(([, , subs]) => subs);
+const areaOf = (tab) => AREAS.find(([, , subs]) => subs.some(([k]) => k === tab));
+const WITH_MONTH = ['geral', 'receber', 'despesas', 'resultado'];
 
 // ---------- Tela principal ----------
 export default async function financeiro(main, params, query) {
   let mes = /^\d{4}-\d{2}$/.test(query?.get?.('mes') || '') ? query.get('mes') : null;
-  let tab = TABS.some(([k]) => k === query?.get?.('aba')) ? query.get('aba') : (localStorage.getItem('fh:fin-aba') || 'geral');
-  if (!TABS.some(([k]) => k === tab)) tab = 'geral';
+  let tab = TABS.some(([k]) => k === query?.get?.('aba')) ? query.get('aba') : (localStorage.getItem('fh:fin-aba') || 'hoje');
+  if (!TABS.some(([k]) => k === tab)) tab = 'hoje';
   let d = null;
   const body = h('div.fin-body');
   const monthBox = h('div.fin-month');
-  const tabsBox = h('div.seg.fin-tabs', { role: 'tablist', 'aria-label': 'Partes do financeiro' });
+  const tabsBox = h('div.seg.fin-tabs', { role: 'tablist', 'aria-label': 'Áreas do financeiro' });
+  const subBox = h('div.fin-subtabs', { role: 'tablist', 'aria-label': 'Partes da área' });
 
   async function load() {
     d = await api(`/fin${mes ? '?mes=' + mes : ''}`);
@@ -57,7 +69,7 @@ export default async function financeiro(main, params, query) {
     draw();
   }
   const reload = () => load().catch((x) => toast(x.message, 'erro'));
-  const go = (m) => { mes = m; history.replaceState(null, '', `?aba=${tab}&mes=${m}`); body.classList.add('is-loading'); load().finally(() => body.classList.remove('is-loading')); };
+  const go = (m) => { mes = m; history.replaceState(null, '', `${location.pathname}?aba=${tab}&mes=${m}`); body.classList.add('is-loading'); load().finally(() => body.classList.remove('is-loading')); };
 
   function draw() {
     clear(monthBox,
@@ -65,21 +77,33 @@ export default async function financeiro(main, params, query) {
       h('b', cap(monthLabel(mes))),
       h('button.icon-btn', { type: 'button', 'aria-label': 'Próximo mês', onclick: () => go(addMonths(mes, 1)) }, icon('right')),
       mes !== d.atual ? h('button.btn.btn-ghost.btn-sm', { type: 'button', onclick: () => go(d.atual) }, 'Mês atual') : null);
-    monthBox.hidden = tab === 'apps' || tab === 'fixos' || tab === 'simulador';
-    clear(tabsBox, TABS.map(([k, label]) => h(`button${k === tab ? '.on' : ''}`, { type: 'button', role: 'tab', 'aria-selected': k === tab ? 'true' : 'false', onclick: () => {
-      tab = k; localStorage.setItem('fh:fin-aba', k); history.replaceState(null, '', `?aba=${k}&mes=${mes}`); draw();
+    monthBox.hidden = !WITH_MONTH.includes(tab);
+    const area = areaOf(tab);
+    clear(tabsBox, AREAS.map(([k, label, subs]) => h(`button${k === area[0] ? '.on' : ''}`, { type: 'button', role: 'tab', 'aria-selected': k === area[0] ? 'true' : 'false', onclick: () => {
+      const last = localStorage.getItem('fh:fin-sub-' + k);
+      setTab(subs.some(([s]) => s === last) ? last : subs[0][0]);
     } }, label)));
-    const ctx = { d, mes, reload };
-    clear(body, ({ geral, receber, despesas, apps, fixos, simulador })[tab](ctx));
+    clear(subBox, area[2].length > 1 ? area[2].map(([k, label]) => h(`button${k === tab ? '.on' : ''}`, { type: 'button', role: 'tab', 'aria-selected': k === tab ? 'true' : 'false', onclick: () => setTab(k) }, label)) : null);
+    subBox.hidden = area[2].length < 2;
+    const ctx = { d, mes, reload, go: setTab, newEntry: (kind, preset) => newEntryModal(kind, d, reload, preset) };
+    clear(body, ({ geral, receber, despesas, apps, fixos, simulador, hoje: G.hoje, contas: G.contas, resultado: G.resultado, semanas: G.semanas, jornada: G.jornada, config: G.config })[tab](ctx));
     tabsBox.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    subBox.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
+  function setTab(k) {
+    tab = k; localStorage.setItem('fh:fin-aba', k); localStorage.setItem('fh:fin-sub-' + areaOf(k)[0], k);
+    history.replaceState(null, '', `${location.pathname}?aba=${k}&mes=${mes}`); draw();
+    window.scrollTo({ top: 0 });
+  }
+  const lancar = () => G.lancar({ d, mes, reload, go: setTab, newEntry: (kind, preset) => newEntryModal(kind, d, reload, preset) });
   clear(main,
     h('div.appr-head.fin-head',
       h('div', h('div.eyebrow', 'Gestão'), h('h1', 'Financeiro'),
-        h('p.muted', 'Mensalidades, despesas e o resultado do mês. Só administradoras veem esta área.')),
-      monthBox),
-    tabsBox, body);
+        h('p.muted', 'Caixa, resultado, metas e lançamentos. Só administradoras veem esta área.')),
+      h('div.fin-head-side', monthBox, h('button.btn.btn-primary.hide-mobile', { type: 'button', onclick: lancar }, icon('plus', 18), 'Lançar'))),
+    tabsBox, subBox, body,
+    h('button.fab', { type: 'button', 'aria-label': 'Lançar', onclick: lancar }, icon('plus', 26)));
   document.title = `Financeiro · ${agency.hub}`;
   await load();
 }
@@ -196,14 +220,16 @@ function entryRow(e, d, reload, { showMonth = false } = {}) {
   const title = e.kind === 'receita' ? (e.client_name || e.description) : e.description;
   const sub = [
     e.kind === 'receita' && e.client_name ? e.description : e.category,
+    e.kind === 'despesa' && e.recurring_id && e.category !== APPS ? 'todo mês' : null,
     showMonth ? `ref. ${monthLabel(e.competence, true)}` : null,
     e.paid_at ? `pago em ${ddmm(e.paid_at)}` : `vence ${ddmm(e.due_date)}${e.status === 'atrasado' ? ` · ${daysBetween(e.due_date, d.today)} dia(s) de atraso` : ''}`,
+    e.parcial ? `parcial: ${money(e.paid_cents)} de ${money(e.amount_cents)}` : null,
     e.note || null,
   ].filter(Boolean).join(' · ');
   const wa = e.kind === 'receita' && !e.paid_at && e.status !== 'cancelado' ? waReminder(e, client, d.pix) : null;
   return h(`div.fin-row${e.status === 'cancelado' ? '.is-canceled' : ''}`,
     h('button.r-main.fin-open', { type: 'button', onclick: () => entryModal(e, d, reload) }, h('b', title), h('small', sub)),
-    h('span.fin-val', money(e.paid_cents ?? e.amount_cents)),
+    h('span.fin-val', money(e.paid_at ? e.paid_cents ?? e.amount_cents : e.amount_cents - (e.paid_cents || 0))),
     statusBadge(e),
     h('span.row-actions',
       wa ? (wa.href ? h('a.btn.btn-light.btn-sm', { href: wa.href, target: '_blank', rel: 'noopener', title: 'Lembrar o cliente no WhatsApp' }, icon('chat', 16), 'Lembrar')
@@ -227,26 +253,33 @@ function waReminder(e, client, pix) {
   return { text, href: phone.length >= 12 ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}` : null };
 }
 
-function payModal(e, reload) {
+async function payModal(e, reload) {
   const today = todaySP();
+  let contas = [];
+  try { contas = (await api('/fin/contas')).contas.filter((a) => (a.role === 'banco' && a.active) || a.role === 'transito'); } catch { /* sem contas: usa a padrão do servidor */ }
+  const open = e.amount_cents - (e.paid_cents || 0);
   modal(e.kind === 'receita' ? 'Registrar recebimento' : 'Registrar pagamento', (close) => {
     const f = h('form',
-      h('p.muted', `${e.client_name || e.description} · ${money(e.amount_cents)} · vence ${ddmmyy(e.due_date)}`),
+      h('p.muted', `${e.client_name || e.description} · ${money(e.amount_cents)} · vence ${ddmmyy(e.due_date)}${e.paid_cents ? ` · já pago ${money(e.paid_cents)}` : ''}`),
       h('div.grid-2',
         field(e.kind === 'receita' ? 'Recebido em' : 'Pago em', h('input', { type: 'date', name: 'paid_at', value: today, max: today, required: true })),
-        field('Valor', centsInput('valor', e.amount_cents, { required: true }), 'Mude se veio com desconto ou juros.')),
-      field('Forma', select('method', METHODS.map(([value, label]) => ({ value, label })), e.kind === 'receita' ? 'pix' : 'cartao')),
+        field('Valor', centsInput('valor', open, { required: true }), 'Mude se veio com desconto, juros ou só uma parte.')),
+      h('div.grid-2',
+        field('Forma', select('method', METHODS.map(([value, label]) => ({ value, label })), e.kind === 'receita' ? 'pix' : 'cartao')),
+        contas.length ? field(e.kind === 'receita' ? 'Entrou em' : 'Saiu de', select('account', contas.map((a) => ({ value: a.id, label: a.role === 'transito' ? 'Conta a identificar' : a.name })), contas[0].id)) : h('span')),
+      h('label.check', h('input', { type: 'checkbox', name: 'quitar', checked: true }), ' Quitar (se o valor for menor, a diferença vira desconto). Desmarque para pagamento parcial.'),
       h('div.actions', h('button.btn.btn-ghost', { type: 'button', onclick: close }, 'Voltar'),
         h('button.btn.btn-ok', { type: 'submit' }, icon('check', 18), 'Confirmar')));
+    const chave = crypto.randomUUID ? crypto.randomUUID() : `k${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
     f.addEventListener('submit', (ev) => {
       ev.preventDefault();
       const paid = toCents(f.valor.value);
       if (!(paid > 0)) { toast('Informe o valor.', 'erro'); return; }
       busy(f.querySelector('[type=submit]'), async () => {
         try {
-          await api(`/fin/lancamentos/${e.id}/pagar`, { method: 'POST', body: { paid_at: f.paid_at.value, paid_cents: paid, method: f.method.value } });
+          await api(`/fin/lancamentos/${e.id}/pagar`, { method: 'POST', body: { paid_at: f.paid_at.value, paid_cents: paid, method: f.method.value, account_id: f.account?.value, quitar: f.quitar.checked, chave } });
           close(); toast(e.kind === 'receita' ? 'Recebimento registrado.' : 'Pagamento registrado.'); reload();
-        } catch (x) { toast(x.message, 'erro'); }
+        } catch (x) { toast(x.status === 0 ? 'Sem conexão: nada foi confirmado. Tente de novo (o Hub não registra duas vezes).' : x.message, 'erro'); }
       });
     });
     return f;
@@ -255,10 +288,11 @@ function payModal(e, reload) {
 
 function entryModal(e, d, reload) {
   modal(e.kind === 'receita' ? 'Cobrança' : 'Despesa', (close) => {
-    const locked = !!e.paid_at;
+    const locked = !!e.paid_at || !!e.parcial;
     const cats = e.kind === 'receita' ? CAT_RECEITA : CAT_DESPESA;
     const f = h('form',
       h('div.fin-modal-status', statusBadge(e), e.recurring_id ? h('span.small.muted', 'Gerada por um fixo: mudanças de valor para os próximos meses ficam em "Mensalidades e fixos" ou "Apps e ferramentas".') : null),
+      e.parcial ? h('p.small', `Pagamento parcial: ${money(e.paid_cents)} de ${money(e.amount_cents)}. Falta ${money(e.amount_cents - e.paid_cents)}.`) : null,
       e.paid_at ? h('p.small', `${e.kind === 'receita' ? 'Recebido' : 'Pago'} em ${ddmmyy(e.paid_at)}: ${money(e.paid_cents)}${e.method ? ' · ' + (METHODS.find(([k]) => k === e.method)?.[1] || e.method) : ''}`) : null,
       e.kind === 'receita' && !e.recurring_id ? field('Cliente', clientSelect(d, e.client_id, true)) : null,
       field('Descrição', h('input', { type: 'text', name: 'description', value: e.description, maxLength: 160, required: true })),
@@ -269,8 +303,8 @@ function entryModal(e, d, reload) {
       field('Observação', h('input', { type: 'text', name: 'note', value: e.note, maxLength: 600 })),
       locked ? h('p.small.muted', 'Já pago: para mudar valor ou vencimento, desfaça o pagamento.') : null,
       h('div.actions.fin-modal-actions',
-        e.paid_at ? h('button.btn.btn-ghost', { type: 'button', onclick: (ev) => act(ev.currentTarget, 'desfazer', 'Pagamento desfeito.') }, 'Desfazer pagamento') : null,
-        !e.paid_at && e.status !== 'cancelado' ? h('button.btn.btn-ghost', { type: 'button', onclick: async (ev) => {
+        e.paid_at || e.parcial ? h('button.btn.btn-ghost', { type: 'button', onclick: (ev) => act(ev.currentTarget, 'desfazer', 'Pagamento desfeito.') }, e.parcial ? 'Desfazer pagamentos' : 'Desfazer pagamento') : null,
+        !e.paid_at && !e.parcial && e.status !== 'cancelado' ? h('button.btn.btn-ghost', { type: 'button', onclick: async (ev) => {
           const btn = ev.currentTarget;
           if (await confirmDialog('Cancelar lançamento?', 'Ele sai das contas do mês e não aparece mais para o cliente. Dá para reativar depois.', 'Cancelar lançamento', true)) act(btn, 'cancelar', 'Lançamento cancelado.');
         } }, 'Cancelar lançamento') : null,
@@ -312,24 +346,52 @@ function clientSelect(d, value, optional = false) {
 function newEntryModal(kind, d, reload, preset = {}) {
   const today = todaySP();
   const due = d.mes === today.slice(0, 7) ? today : `${d.mes}-${String(Math.min(10, lastDay(d.mes))).padStart(2, '0')}`;
-  modal(kind === 'receita' ? 'Nova cobrança avulsa' : 'Nova despesa', (close) => {
+  const cur = today.slice(0, 7);
+  modal(kind === 'receita' ? 'Nova cobrança avulsa' : preset.repete ? 'Nova despesa recorrente' : 'Nova despesa', (close) => {
     const cats = kind === 'receita' ? CAT_RECEITA : CAT_DESPESA;
+    // Despesa que se repete: vira um fixo e o Hub coloca a despesa em todos os meses, sozinho.
+    const endMonths = [{ value: '', label: 'Sem data para acabar' }];
+    for (let i = 0; i <= 36; i++) endMonths.push({ value: addMonths(cur, i), label: cap(monthLabel(addMonths(cur, i))) });
+    const repete = kind === 'despesa' ? h('input', { type: 'checkbox', name: 'repete', checked: !!preset.repete }) : null;
+    const endBox = kind === 'despesa' ? field('Até quando', select('end_month', endMonths, ''), 'Deixe sem data se não tem previsão de acabar.') : null;
+    const pagoBox = h('label.check', h('input', { type: 'checkbox', name: 'pago' }), kind === 'receita' ? ' Já recebi' : ' Já paguei');
+    const repeteNote = kind === 'despesa' ? h('p.small.muted.fin-rep-note', 'Ela aparece sozinha em Despesas todo mês, no mesmo dia. Quando pagar, toque em "Paguei" no mês.') : null;
+    const syncRep = () => {
+      if (!repete) return;
+      endBox.hidden = !repete.checked; repeteNote.hidden = !repete.checked; pagoBox.hidden = repete.checked;
+      dueLabel.textContent = repete.checked ? 'Primeiro vencimento' : 'Vencimento';
+      submitBtn.textContent = repete.checked ? 'Cadastrar recorrente' : 'Lançar';
+    };
+    const dueField = field('Vencimento', h('input', { type: 'date', name: 'due_date', value: due, required: true }));
+    const dueLabel = dueField.querySelector('.field-label');
+    const submitBtn = h('button.btn.btn-primary', { type: 'submit' }, 'Lançar');
     const f = h('form',
+      repete ? h('label.check.fin-rep', repete, h('span', h('b', 'Repete todo mês'), h('small', 'Aluguel, contador, internet, salário...'))) : null,
       kind === 'receita' ? field('Cliente', clientSelect(d, preset.client_id, true)) : null,
       field('Descrição', h('input', { type: 'text', name: 'description', maxLength: 160, required: true, value: preset.description || '', placeholder: kind === 'receita' ? 'Ex.: Gravação extra de 14/12' : 'Ex.: Freela de edição (Will)' })),
       h('div.grid-2',
         field('Valor', centsInput('valor', preset.amount_cents, { required: true })),
-        field('Vencimento', h('input', { type: 'date', name: 'due_date', value: due, required: true }))),
+        dueField),
+      endBox,
       field('Categoria', select('category', cats.map((c) => ({ value: c, label: c })), preset.category || (kind === 'receita' ? 'Projeto avulso' : 'Outros'))),
       field('Observação', h('input', { type: 'text', name: 'note', maxLength: 600 })),
-      h('label.check', h('input', { type: 'checkbox', name: 'pago' }), kind === 'receita' ? ' Já recebi' : ' Já paguei'),
-      h('div.actions', h('button.btn.btn-ghost', { type: 'button', onclick: close }, 'Cancelar'), h('button.btn.btn-primary', { type: 'submit' }, 'Lançar')));
+      pagoBox, repeteNote,
+      h('div.actions', h('button.btn.btn-ghost', { type: 'button', onclick: close }, 'Cancelar'), submitBtn));
+    repete?.addEventListener('change', syncRep);
+    syncRep();
     f.addEventListener('submit', (ev) => {
       ev.preventDefault();
       const amount = toCents(f.valor.value);
       if (!(amount > 0)) { toast('Informe o valor.', 'erro'); return; }
       busy(f.querySelector('[type=submit]'), async () => {
         try {
+          if (repete?.checked) {
+            const dd = f.due_date.value;
+            if (f.end_month.value && f.end_month.value < dd.slice(0, 7)) { toast('"Até quando" precisa ser depois do primeiro vencimento.', 'erro'); return; }
+            await api('/fin/fixos', { method: 'POST', body: { kind: 'despesa', description: f.description.value, amount_cents: amount, due_day: Number(dd.slice(8, 10)), start_month: dd.slice(0, 7), end_month: f.end_month.value || null, category: f.category.value, interval_months: 1, note: f.note.value } });
+            close(); toast('Despesa recorrente cadastrada. Ela aparece todo mês em Despesas.'); reload();
+            return;
+          }
           await api('/fin/lancamentos', { method: 'POST', body: { kind, client_id: f.client_id?.value || null, description: f.description.value, amount_cents: amount, due_date: f.due_date.value, category: f.category.value, note: f.note.value, pago: f.pago.checked, paid_at: f.pago.checked ? (f.due_date.value <= today ? f.due_date.value : today) : undefined, method: kind === 'receita' ? 'pix' : 'cartao' } });
           close(); toast('Lançado.'); reload();
         } catch (x) { toast(x.message, 'erro'); }
@@ -383,11 +445,24 @@ function despesas({ d, mes, reload }) {
   return h('div',
     h('div.fin-bar',
       h('p.small.muted', `${cap(monthLabel(mes))}: ${money(total)} em despesas · pago ${money(ativos.filter((e) => e.paid_at).reduce((s, e) => s + (e.paid_cents ?? e.amount_cents), 0))}`),
-      h('button.btn.btn-primary.btn-sm', { type: 'button', onclick: () => newEntryModal('despesa', d, reload) }, icon('plus', 16), 'Nova despesa')),
+      h('span.fin-bar-btns',
+        h('button.btn.btn-light.btn-sm', { type: 'button', onclick: () => newEntryModal('despesa', d, reload, { repete: true }) }, icon('refresh', 16), 'Despesa recorrente'),
+        h('button.btn.btn-primary.btn-sm', { type: 'button', onclick: () => newEntryModal('despesa', d, reload) }, icon('plus', 16), 'Nova despesa'))),
+    recorrentesCard(d, reload),
     cats.length ? h('section.card.fin-cats', h('h2.section-title', 'Por categoria'),
       cats.map(([c, v]) => h('div.fin-cat', h('span', c), h('span.fin-cat-bar', h('i', { style: { width: Math.max(2, (v / cats[0][1]) * 100) + '%' } })), h('b', money(v))))) : null,
     h('section.card', desp.length ? h('div.rowlist', desp.map((e) => entryRow(e, d, reload)))
       : h('p.empty-line', 'Nenhuma despesa neste mês. As assinaturas cadastradas em "Apps e ferramentas" entram aqui sozinhas.')));
+}
+
+// Despesas que se repetem (sem os apps, que têm aba própria): ficam à vista na aba Despesas.
+function recorrentesCard(d, reload) {
+  const list = d.fixos.filter((r) => r.kind === 'despesa' && r.category !== APPS && !r.encerrado);
+  if (!list.length) return null;
+  const mensal = list.reduce((s, r) => s + monthlyEq(r), 0);
+  return h('details.card.fin-recs',
+    h('summary', h('span', h('b', 'Despesas recorrentes'), h('small', ` ${list.length} · ${money(mensal)} por mês`)), h('span.small.muted', 'ver')),
+    h('div.rowlist', list.map((r) => recurringRow(r, d, reload, 'despesa recorrente'))));
 }
 
 // ---------- Fixos (mensalidades, despesas fixas e apps) ----------
@@ -445,7 +520,7 @@ function endModal(r, d, reload, kindLabel) {
 function recurringModal(kind, d, reload, r = null, opts = {}) {
   const isApp = opts.app || (r && r.kind === 'despesa' && r.category === APPS);
   const cur = d.today.slice(0, 7);
-  const title = r ? 'Editar' : kind === 'receita' ? 'Nova mensalidade' : isApp ? 'Novo app ou ferramenta' : 'Nova despesa fixa';
+  const title = r ? 'Editar' : kind === 'receita' ? 'Nova mensalidade' : isApp ? 'Novo app ou ferramenta' : 'Nova despesa recorrente';
   modal(title, (close) => {
     const months = [];
     for (let i = -12; i <= 12; i++) months.push(addMonths(cur, i));
@@ -467,8 +542,8 @@ function recurringModal(kind, d, reload, r = null, opts = {}) {
         field(kind === 'despesa' ? 'Primeira cobrança em' : 'Começa em', startSel),
         kind === 'receita' ? field('Termina em', select('end_month', endMonths, r?.end_month || ''), 'Ex.: fim do contrato.') : null),
       kind === 'despesa' && !isApp ? field('Categoria', select('category', CAT_DESPESA.filter((c) => c !== APPS).map((c) => ({ value: c, label: c })), r?.category || 'Outros')) : null,
-      kind === 'despesa' ? field('Observação', h('input', { type: 'text', name: 'note', maxLength: 300, value: r?.note || '', placeholder: isApp ? 'Ex.: cartão Nubank final 1234' : '' })) : null,
-      kind === 'despesa' && r?.end_month ? field('Termina em', select('end_month', endMonths, r.end_month)) : null,
+      kind === 'despesa' ? field('Observação', h('input', { type: 'text', name: 'note', maxLength: 300, value: r?.note || '', placeholder: isApp ? 'Ex.: cartão final 1234' : '' })) : null,
+      kind === 'despesa' && (r?.end_month || !isApp) ? field(r ? 'Termina em' : 'Até quando', select('end_month', endMonths, r?.end_month || '')) : null,
       h('p.small.muted', kind === 'receita'
         ? 'O Hub cria a cobrança de cada mês sozinho. Mudar o valor vale para as cobranças em aberto deste mês em diante.'
         : 'A despesa entra sozinha nos meses da cobrança. Mudar o valor vale para o que está em aberto deste mês em diante.'),
@@ -540,7 +615,7 @@ function fixos({ d, reload }) {
       rec.length ? h('div.rowlist', rec.map((r) => recurringRow(r, d, reload, 'mensalidade'))) : h('p.empty-line', 'Nenhuma mensalidade. Cadastre a de cada cliente: o Hub cria as cobranças de todo mês.')),
     h('section.card',
       h('div.fin-card-head', h('h2.section-title', 'Despesas fixas'),
-        h('button.btn.btn-light.btn-sm', { type: 'button', onclick: () => recurringModal('despesa', d, reload) }, icon('plus', 16), 'Nova despesa fixa')),
+        h('button.btn.btn-light.btn-sm', { type: 'button', onclick: () => recurringModal('despesa', d, reload) }, icon('plus', 16), 'Nova despesa recorrente')),
       h('p.small.muted', 'Contador, freelas fixos, impostos, aluguel... Apps e ferramentas ficam na aba própria.'),
       desp.length ? h('div.rowlist', desp.map((r) => recurringRow(r, d, reload, 'despesa fixa'))) : h('p.empty-line', 'Nenhuma despesa fixa cadastrada.')));
 }
