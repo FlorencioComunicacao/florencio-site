@@ -21,6 +21,7 @@ import { publishRoutes, publishDue } from './publicar.js';
 import { artRoutes } from './arte.js';
 import { financeRoutes } from './financeiro.js';
 import { agencyRoutes, getAgency, faviconData, themeCss, inkOf, escHtml } from './agencia.js';
+import { marketRoutes, marketDaily } from './mercado.js';
 
 const SECURITY_HEADERS = {
   'x-frame-options': 'DENY',
@@ -53,13 +54,15 @@ export default {
     return env.ASSETS.fetch(request);
   },
 
-  // A cada 10 minutos: resumo do dia no celular. De hora em hora: números do Instagram (uma conta por rodada) e, às segundas, a análise da IA.
+  // A cada 10 minutos: resumo do dia no celular. De hora em hora: números do Instagram (uma conta por rodada), às segundas a análise da IA
+  // e, às 9h e às 14h, o radar do mercado.
   async scheduled(event, env, ctx) {
     if (event.cron !== '17 * * * *') {
       ctx.waitUntil(publishDue(env, ctx).catch((e) => console.error('Publicação', e && e.stack)));
       return ctx.waitUntil(dailyNotices(env, new Date(event.scheduledTime || Date.now())).catch((e) => console.error('Avisos', e && e.stack)));
     }
     ctx.waitUntil(syncDue(env).then(() => weeklyAnalyses(env)));
+    ctx.waitUntil(marketDaily(env).catch((e) => console.error('Radar', e && e.stack)));
   },
 };
 
@@ -76,7 +79,7 @@ async function handleApi(request, env, url, exec) {
     }
     const user = await loadUser(request, env);
     const ctx = { request, env, url, path, method, user, exec };
-    for (const routes of [agencyRoutes, financeRoutes, publicRoutes, publishRoutes, authRoutes, noticeRoutes, proposalRoutes, planRoutes, agendaRoutes, tokenRoutes, editRoutes, importRoutes, presentationRoutes, analysisRoutes, instagramRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes, assistantRoutes, artRoutes]) {
+    for (const routes of [agencyRoutes, financeRoutes, marketRoutes, publicRoutes, publishRoutes, authRoutes, noticeRoutes, proposalRoutes, planRoutes, agendaRoutes, tokenRoutes, editRoutes, importRoutes, presentationRoutes, analysisRoutes, instagramRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes, assistantRoutes, artRoutes]) {
       const res = await routes(ctx);
       if (res) return res;
     }

@@ -95,6 +95,13 @@ export const GUIAS = {
         ['Marque o que fez', 'Toque no círculo da tarefa para marcar como feita. As do cliente só ele marca.', '.ad-sec .ag-list || .ad-sec'],
         ['Criar tarefa ou post', 'Use "Novo conteúdo" ou "Tarefa" no Calendário ou nas Pendências. Num dia vazio, a agenda mostra "+ Tarefa" e "+ Post".', '.ad-add || .eq-agenda'],
       ] },
+      { titulo: 'Radar do mercado', resumo: 'Notícias do dia às 9h e às 14h', admin: true, passos: [
+        ['O radar', 'Às 9h e às 14h o Hub busca novidades da Meta, do Google, de IA e do mercado de marketing e resume cada uma. A lista é só de hoje: no dia seguinte começa do zero.', '.radar'],
+        ['Panorama e ideias', 'O resumo do dia e ideias práticas para aplicar nesta semana.', '.radar-pan || .radar-empty || .radar'],
+        ['Filtre', 'Lançamento, Atualização, Tecnologia, Estratégia ou Alerta (erros, golpes e mudanças de regra).', '.radar-chips || .radar'],
+        ['Leia a notícia', 'Toque no título para abrir a matéria no site da fonte. "Nova à tarde" marca o que chegou às 14h.', '.radar-item || .radar'],
+        ['Recolher', 'A seta recolhe o painel. O Hub lembra a escolha neste aparelho.', '.radar-tools .icon-btn || .radar'],
+      ] },
       { titulo: 'Gestor de projetos IA', resumo: 'Pedir por áudio tarefas e posts', admin: true, passos: [
         ['Abra o Gestor', 'Toque neste cartão.', '.as-cta'],
         ['Fale ou escreva', 'Toque para gravar e diga o que precisa, ou escreva o pedido.'],

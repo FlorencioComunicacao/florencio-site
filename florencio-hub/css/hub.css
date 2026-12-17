@@ -1810,3 +1810,53 @@ body.kdrag-on, body.kdrag-on * { cursor: grabbing !important; user-select: none;
 .kmove-hint { text-align: center; margin-top: .4rem; }
 @media (prefers-reduced-motion: reduce) { .kcard.kpress, .column { transition: none; } }
 body.kdrag-on .board { align-items: stretch; } /* durante o arrasto, a coluna inteira recebe o card */
+
+/* Radar do mercado (Início, administradoras) */
+.radar { margin-top: 1.4rem; padding: 1.1rem 1.2rem 1rem; }
+.radar-head { display: flex; align-items: center; gap: .7rem; }
+.radar-ic { width: 38px; height: 38px; border-radius: 12px; background: var(--mint-soft); color: var(--petroleo); display: grid; place-items: center; flex: none; }
+.radar-tt { flex: 1; min-width: 0; display: grid; }
+.radar-tt h2 { margin: 0; font-size: 1.05rem; }
+.radar-tt small { color: var(--muted); font-size: .8rem; }
+.radar-tools { display: flex; align-items: center; gap: .4rem; flex: none; }
+.radar-body { margin-top: .9rem; display: grid; gap: .9rem; }
+.radar-pan { margin: 0; font-size: 1rem; line-height: 1.6; }
+.radar-ideas { background: var(--mint-soft); border-radius: 12px; padding: .8rem 1rem; }
+.radar-ideas h3 { margin: 0 0 .4rem; font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; color: var(--petroleo); }
+.radar-ideas ol { margin: 0; padding-left: 1.2rem; display: grid; gap: .35rem; line-height: 1.5; font-size: .95rem; }
+.radar-chips { display: flex; gap: .4rem; overflow-x: auto; scrollbar-width: none; padding-bottom: .1rem; }
+.radar-chips::-webkit-scrollbar { display: none; }
+.radar-chips button { flex: none; border: 1px solid var(--line-2, var(--line)); background: var(--paper); border-radius: 999px; padding: .35rem .8rem; font-size: .82rem; cursor: pointer; color: inherit; }
+.radar-chips button.on { background: var(--petroleo); color: var(--off); border-color: var(--petroleo); }
+.radar-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: .8rem; }
+.radar-item { border: 1px solid var(--line); border-radius: 12px; padding: .85rem .95rem; background: var(--paper); display: grid; gap: .35rem; align-content: start; }
+.radar-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .6rem; font-size: .76rem; color: var(--muted); }
+.radar-cat { border-radius: 999px; padding: .1rem .55rem; font-weight: 600; background: var(--mint-soft); color: var(--petroleo); }
+.radar-cat.rc-alerta { background: #F6E2DD; color: var(--danger); }
+.radar-cat.rc-lancamento { background: #E4ECF8; color: #2B4E86; }
+.radar-cat.rc-estrategia { background: var(--warn-soft); color: var(--warn); }
+.radar-new { border: 1px solid var(--petroleo); color: var(--petroleo); border-radius: 999px; padding: 0 .45rem; font-weight: 600; }
+.radar-item h3 { margin: .1rem 0 0; font-size: 1rem; line-height: 1.35; font-weight: 600; }
+.radar-item h3 a { color: inherit; text-decoration: none; }
+.radar-item h3 a:hover, .radar-item h3 a:focus-visible { text-decoration: underline; }
+.radar-ext { color: var(--muted); font-weight: 400; }
+.radar-item p { margin: 0; line-height: 1.55; font-size: .93rem; }
+.radar-why { color: var(--muted); }
+.radar-why b { color: var(--text); font-weight: 600; }
+.radar-more { justify-self: center; }
+.radar-empty p { margin: 0 0 .3rem; line-height: 1.55; }
+.radar-note, .radar-src { margin: 0; }
+@media (max-width: 600px) {
+  .radar { padding: 1rem .95rem .9rem; border-radius: 16px; }
+  .radar-list { grid-template-columns: 1fr; }
+  .radar-chips { margin: 0 -.95rem; padding: 0 .95rem .1rem; }
+  .radar-chips button { min-height: 38px; font-size: .86rem; }
+  .radar-item { padding: .95rem 1rem; }
+  .radar-item h3 { font-size: 1.06rem; }
+  .radar-item h3 a { display: block; padding: .1rem 0; }
+  .radar-item p, .radar-pan, .radar-ideas ol { font-size: 1rem; line-height: 1.6; }
+  .radar-tools .btn-sm { padding-inline: .6rem; }
+}
+.radar-head { flex-wrap: wrap; }
+.radar-tt { flex: 1 1 11rem; }
+@media (max-width: 600px) { .radar-tools { margin-left: auto; } }

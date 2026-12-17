@@ -11,6 +11,7 @@ import { taskEditor } from './tarefas.js';
 import { teamFeed } from './feed.js';
 import { resultsPanel } from './resultados.js';
 import { agency } from '../agencia.js';
+import { radarPanel } from './radar.js';
 
 // ----- Cliente escolhido (vale para todas as telas e fica lembrado no aparelho) -----
 const activeClients = () => state.boot.clients.filter((c) => c.active);
@@ -115,7 +116,8 @@ export async function home(main) {
     noticeCard(state.user.role),
     h('div.eq-home',
       h('section.eq-agenda', h('h2.section-title', 'Sua agenda'), agenda.el),
-      attention));
+      attention),
+    isAdmin() ? radarPanel() : null);
 
   onNewDay(attention, reloadAttention);
   // Ao voltar para o aplicativo, mostra o que mudou (aprovações, tarefas do cliente).
