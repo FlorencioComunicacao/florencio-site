@@ -2,6 +2,7 @@
 import { api, mediaUrl } from '../api.js';
 import { h, clear, href, isMobile, profileTag, FORMAT, STATUS, STATUS_ORDER, fmtDateTime, fmtDay, todaySP, toast, confirmDialog } from '../ui.js';
 import { loadBoot, remember } from '../state.js';
+import { dragger } from '../arrastar.js';
 import { filterBar, qs, newButton, fab } from './common.js';
 
 // Etapas que a equipe muda à mão (o servidor aceita só estas). As outras dependem do cliente ou de ações do post.
@@ -62,7 +63,7 @@ export default async function producao(main) {
       c.due_production && ['ideia', 'producao', 'revisao', 'ajustes'].includes(c.status) ? h('span', { style: c.due_production < todaySP() ? { color: 'var(--danger)', fontWeight: 600 } : null }, (c.due_production < todaySP() ? 'Em risco · prazo ' : 'Prazo ') + fmtDay(c.due_production))
         : c.due_approval && c.status === 'aguardando' ? h('span', { style: c.due_approval < todaySP() ? { color: 'var(--danger)', fontWeight: 600 } : null }, 'Aprovar até ' + fmtDay(c.due_approval)) : null,
       c.is_demo ? h('span.badge.demo-tag', 'Exemplo') : null));
-    if (movable) dragCard(el, c);
+    if (movable) arrastar.enable(el, c);
     return el;
   };
 
@@ -90,104 +91,13 @@ export default async function producao(main) {
     render();
   };
 
-  // ---- Arrastar: mouse (depois de mexer um pouco) e dedo (segurando ~0,3 s) ----
-  let drag = null;
-  function dragCard(el, c) {
-    el.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0 || drag) return;
-      const start = { x: e.clientX, y: e.clientY };
-      const touch = e.pointerType !== 'mouse';
-      let timer = null;
-      const pending = { el, c, id: e.pointerId, x: e.clientX, y: e.clientY };
-      const cancel = () => { clearTimeout(timer); el.classList.remove('kpress'); off(); };
-      const onMove = (ev) => {
-        pending.x = ev.clientX; pending.y = ev.clientY;
-        const dist = Math.hypot(ev.clientX - start.x, ev.clientY - start.y);
-        if (touch) { if (dist > 10) cancel(); } // mexeu antes de segurar: é rolagem
-        else if (dist > 6) { off(); begin(pending); }
-      };
-      const off = () => { removeEventListener('pointermove', onMove); removeEventListener('pointerup', cancel); removeEventListener('pointercancel', cancel); };
-      addEventListener('pointermove', onMove);
-      addEventListener('pointerup', cancel);
-      addEventListener('pointercancel', cancel);
-      if (touch) {
-        el.classList.add('kpress');
-        timer = setTimeout(() => { off(); el.classList.remove('kpress'); navigator.vibrate?.(15); begin(pending); }, 320);
-      }
-    });
-    el.addEventListener('contextmenu', (e) => { if (drag || el.classList.contains('kpress')) e.preventDefault(); });
-  }
-
-  function begin(p) {
-    const r = p.el.getBoundingClientRect();
-    const ghost = p.el.cloneNode(true);
-    ghost.className = 'kcard kghost';
-    Object.assign(ghost.style, { width: `${r.width}px`, left: `${r.left}px`, top: `${r.top}px` });
-    document.body.append(ghost);
-    p.el.classList.add('kdragging');
-    document.body.classList.add('kdrag-on');
-    drag = { ...p, ghost, dx: p.x - r.left, dy: p.y - r.top, over: null, raf: 0 };
-    addEventListener('pointermove', dragMove);
-    addEventListener('pointerup', dragEnd);
-    addEventListener('pointercancel', dragEnd);
-    addEventListener('touchmove', stopScroll, { passive: false });
-    addEventListener('keydown', dragKey);
-    dragMove({ clientX: p.x, clientY: p.y });
-    autoScroll();
-  }
-  const stopScroll = (e) => { if (drag) e.preventDefault(); };
-  const dragKey = (e) => { if (e.key === 'Escape') dragEnd(null); };
-
-  function dragMove(e) {
-    if (!drag) return;
-    drag.x = e.clientX; drag.y = e.clientY;
-    drag.ghost.style.transform = `translate(${e.clientX - drag.dx - parseFloat(drag.ghost.style.left)}px, ${e.clientY - drag.dy - parseFloat(drag.ghost.style.top)}px) rotate(2deg)`;
-    const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-drop]');
-    const over = target && body.contains(target) ? target : null;
-    if (over !== drag.over) {
-      drag.over?.classList.remove('kdrop', 'kdrop-no');
-      drag.over = over;
-      if (over) over.classList.add(MANUAL.includes(over.dataset.drop) || over.dataset.drop === drag.c.status ? 'kdrop' : 'kdrop-no');
-    }
-  }
-
-  // Perto da borda, rola o quadro (para os lados) e a página (para cima e para baixo).
-  function autoScroll() {
-    if (!drag) return;
-    const board = body.querySelector('.board, .status-tabs');
-    if (board) {
-      const b = board.getBoundingClientRect();
-      const edge = 60;
-      if (drag.y > b.top - 40 && drag.y < b.bottom + 40) {
-        if (drag.x > b.right - edge) board.scrollLeft += 14;
-        else if (drag.x < b.left + edge) board.scrollLeft -= 14;
-      }
-    }
-    if (drag.y < 90) scrollBy(0, -12);
-    else if (drag.y > innerHeight - 70) scrollBy(0, 12);
-    drag.raf = requestAnimationFrame(autoScroll);
-  }
-
-  function dragEnd(e) {
-    if (!drag) return;
-    const d = drag;
-    drag = null;
-    cancelAnimationFrame(d.raf);
-    removeEventListener('pointermove', dragMove);
-    removeEventListener('pointerup', dragEnd);
-    removeEventListener('pointercancel', dragEnd);
-    removeEventListener('touchmove', stopScroll);
-    removeEventListener('keydown', dragKey);
-    d.ghost.remove();
-    d.el.classList.remove('kdragging');
-    d.over?.classList.remove('kdrop', 'kdrop-no');
-    document.body.classList.remove('kdrag-on');
-    // O soltar não abre o post (o clique que vem depois do arrasto é ignorado).
-    const eat = (ev) => { ev.preventDefault(); ev.stopPropagation(); };
-    d.el.addEventListener('click', eat, { capture: true, once: true });
-    setTimeout(() => d.el.removeEventListener('click', eat, { capture: true }), 400);
-    if (e && e.type === 'pointerup' && d.over) moveTo(d.c.id, d.over.dataset.drop);
-  }
+  const arrastar = dragger({
+    ghost: 'kcard',
+    target: (el) => { const t = el.closest('[data-drop]'); return t && body.contains(t) ? t : null; },
+    mark: (t, c) => (MANUAL.includes(t.dataset.drop) || t.dataset.drop === c.status ? 'kdrop' : 'kdrop-no'),
+    scroller: () => body.querySelector('.board, .status-tabs'),
+    drop: (c, t) => moveTo(c.id, t.dataset.drop),
+  });
 
   clear(main,
     h('div.page-head',
@@ -202,5 +112,5 @@ export default async function producao(main) {
   const onResize = () => render();
   const mq = matchMedia('(max-width: 899px)');
   mq.addEventListener('change', onResize);
-  return () => { mq.removeEventListener('change', onResize); dragEnd(null); };
+  return () => { mq.removeEventListener('change', onResize); arrastar.stop(); };
 }

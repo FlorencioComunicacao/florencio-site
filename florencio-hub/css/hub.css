@@ -1860,3 +1860,14 @@ body.kdrag-on .board { align-items: stretch; } /* durante o arrasto, a coluna in
 .radar-head { flex-wrap: wrap; }
 .radar-tt { flex: 1 1 11rem; }
 @media (max-width: 600px) { .radar-tools { margin-left: auto; } }
+
+/* Feed: arrastar um post para cima de outro troca as datas */
+.feed-cell.kmove { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.feed-cell.kmove img { -webkit-user-drag: none; }
+.feed-cell.kpress { transform: scale(.96); transition: transform .3s; }
+.feed-cell.kdragging { opacity: .35; }
+.feed-cell.kdrop { outline: 4px solid var(--petroleo); outline-offset: -4px; z-index: 1; }
+.feed-cell.kdrop::after { content: 'Trocar'; position: absolute; inset: 0; display: grid; place-items: center; background: rgba(4, 19, 20, .55); color: #fff; font-weight: 700; font-size: .85rem; }
+.feed-cell.kghost { position: fixed; }
+@media (prefers-reduced-motion: reduce) { .feed-cell.kpress { transition: none; } }
+.feed-hint { background: var(--mint-soft); border-radius: 10px; padding: .55rem .8rem; margin: 0 0 .8rem; }

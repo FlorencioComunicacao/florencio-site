@@ -125,6 +125,7 @@ export const GUIAS = {
       ['Escolha o cliente', 'O feed é sempre de um cliente só.', CLI],
       ['A grade do perfil', 'Os posts planejados aparecem primeiro, na ordem em que vão ficar no Instagram. Abaixo, o que já está publicado.', '.feed-grid || .feed-wrap || #main .empty'],
       ['Abra um post', 'Toque num post para editar, trocar a capa ou ver a situação (Para aprovar, Aprovado, Em ajuste).', '.feed-grid > * || .feed-grid'],
+      ['Mude a ordem', 'Arraste um post para cima de outro (no celular, segure e arraste): os dois trocam de data. Programados e publicados não se movem.', '.feed-cell.kmove || .feed-grid || .feed-wrap'],
     ] },
   ] },
   'equipe:resultados': { titulo: 'Resultados', temas: [

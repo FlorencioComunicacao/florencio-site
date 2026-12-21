@@ -589,6 +589,28 @@ export async function dataRoutes(ctx) {
     return json({ ok: true });
   }
 
+  // Trocar as datas de dois posts (arrastar no Feed). As duas mudam juntas, ou nenhuma muda.
+  if ((m = path.match(/^\/contents\/([\w-]+)\/trocar-data$/)) && method === 'POST') {
+    const b = await body(request);
+    const a = await contentForTeam(env, user, m[1]);
+    const o = await contentForTeam(env, user, str(b.com, 60));
+    if (a.id === o.id || a.client_id !== o.client_id) fail(400, 'Escolha dois posts do mesmo cliente.');
+    for (const x of [a, o]) {
+      if (!x.publish_at) fail(400, `"${x.title}" ainda não tem data de publicação.`);
+      if (['programado', 'publicado'].includes(x.status)) fail(409, `"${x.title}" já está ${x.status}. A data dele só muda dentro do post.`);
+    }
+    // A tela manda as datas que mostrou: se alguém mudou uma delas (ou programou o post) antes, nada é trocado.
+    const r = await DB.prepare(`UPDATE contents SET updated_at = ?1,
+        publish_at = CASE id WHEN ?2 THEN ?5 ELSE ?3 END, publish_end = CASE id WHEN ?2 THEN ?7 ELSE ?6 END
+      WHERE id IN (?2, ?4) AND (SELECT COUNT(*) FROM contents
+        WHERE ((id = ?2 AND publish_at = ?3) OR (id = ?4 AND publish_at = ?5)) AND deleted_at IS NULL AND status NOT IN ('programado', 'publicado')) = 2`)
+      .bind(nowIso(), a.id, str(b.data, 30), o.id, str(b.data_com, 30), a.publish_end || '', o.publish_end || '').run();
+    if (!r.meta?.changes) fail(409, 'As datas mudaram enquanto você arrastava. Confira o feed e tente de novo.');
+    await logHistory(env, a.id, user.id, 'Editou data de publicação', `Trocou de data com "${o.title}": ${fmtDateBr(a.publish_at)} → ${fmtDateBr(o.publish_at)}`);
+    await logHistory(env, o.id, user.id, 'Editou data de publicação', `Trocou de data com "${a.title}": ${fmtDateBr(o.publish_at)} → ${fmtDateBr(a.publish_at)}`);
+    return json({ ok: true });
+  }
+
   if ((m = path.match(/^\/contents\/([\w-]+)$/)) && method === 'DELETE') {
     const c = await contentForTeam(env, user, m[1]);
     await DB.prepare('UPDATE contents SET deleted_at = ? WHERE id = ?').bind(nowIso(), c.id).run();
