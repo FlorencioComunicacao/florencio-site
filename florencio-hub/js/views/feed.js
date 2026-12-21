@@ -50,7 +50,10 @@ function mergedFeed(planned, live, note) {
 export async function teamFeed(clientId, { STATUS }) {
   const box = h('div');
   const profiles = (state.boot?.profiles || []).filter((p) => p.client_id === clientId && p.network !== 'tiktok');
-  let profile = profiles.length === 1 ? profiles[0].id : '';
+  // O perfil escolhido fica no histórico: ao voltar de um post, o feed reabre com o mesmo filtro.
+  const kept = history.state?.perfil;
+  let profile = profiles.length === 1 ? profiles[0].id : profiles.some((p) => p.id === kept) ? kept : '';
+  const pick = (id) => { profile = id; history.replaceState({ ...history.state, perfil: id }, ''); draw(); };
   let live = null;
   try { const r = await api(`/clients/${clientId}/instagram/feed`); if (r.connected) live = r; } catch { /* sem Instagram */ }
   const draw = async () => {
@@ -61,8 +64,8 @@ export async function teamFeed(clientId, { STATUS }) {
         label: STATUS[c.status] || c.status, tone: toneFor(c.status), link: href(`conteudo/${c.id}`), pillar: c.pillar, published: c.status === 'publicado' }));
     clear(box,
       profiles.length > 1 ? h('div.seg.no-print', { style: { marginBottom: '.8rem' } },
-        h(`button${!profile ? '.on' : ''}`, { type: 'button', onclick: () => { profile = ''; draw(); } }, 'Todos os perfis'),
-        profiles.map((p) => h(`button${profile === p.id ? '.on' : ''}`, { type: 'button', onclick: () => { profile = p.id; draw(); } }, p.name))) : null,
+        h(`button${!profile ? '.on' : ''}`, { type: 'button', onclick: () => pick('') }, 'Todos os perfis'),
+        profiles.map((p) => h(`button${profile === p.id ? '.on' : ''}`, { type: 'button', onclick: () => pick(p.id) }, p.name))) : null,
       mergedFeed(items, live, live
         ? 'Como o perfil vai ficar: no topo, os próximos posts planejados; abaixo, os posts que já estão no Instagram (com as visualizações). Clique para abrir.'
         : 'Como o perfil vai ficar, do post mais novo para o mais antigo. Stories não entram no feed. Conecte o Instagram (aba Resultados) para ver também os posts que já estão no perfil.'));

@@ -4,10 +4,11 @@ import {
   h, clear, icon, href, field, select, formData, busy, modal, toast, confirmDialog, copyText,
   FORMAT, STATUS, VERSION_STATUS, PILLAR, FUNNEL, statusBadge, fmtDay, fmtStamp, fmtDateTime, fmtSize, todaySP,
 } from '../ui.js';
-import { state, loadBoot, go, profilesOf } from '../state.js';
+import { state, loadBoot, profilesOf } from '../state.js';
 import { viewer, videoLink } from './viewer.js';
 import { deadlines } from '../prazos.js';
 import { agency } from '../agencia.js';
+import { leavePost } from '../app.js';
 
 const EDITABLE = ['title', 'profile_id', 'format', 'pillar', 'funnel', 'assignee_id', 'due_production', 'due_approval', 'publish_at', 'briefing', 'caption', 'internal_notes'];
 const CAPTION_LIMIT = 2200;
@@ -570,7 +571,7 @@ export default async function conteudo(main, { id }) {
 
   async function archive() {
     if (!(await confirmDialog('Arquivar conteúdo?', 'Ele sai do calendário e das listas. Os arquivos continuam guardados.', 'Arquivar', true))) return;
-    try { await api(`/contents/${id}`, { method: 'DELETE' }); toast('Conteúdo arquivado.'); go('producao'); } catch (x) { toast(x.message, 'erro'); }
+    try { await api(`/contents/${id}`, { method: 'DELETE' }); toast('Conteúdo arquivado.'); leavePost(); } catch (x) { toast(x.message, 'erro'); }
   }
 
   const onLeave = (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } };

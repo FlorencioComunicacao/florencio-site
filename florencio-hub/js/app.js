@@ -75,11 +75,29 @@ function relPath() {
 
 export function navigate(url, { replace = false } = {}) {
   if (url === location.pathname + location.search) return render();
-  if (!replace) history.replaceState({ y: scrollY }, '');
-  history[replace ? 'replaceState' : 'pushState'](null, '', url);
+  const steps = postSteps(url, replace);
+  if (!replace) history.replaceState({ ...history.state, y: scrollY }, '');
+  history[replace ? 'replaceState' : 'pushState'](steps ? { steps } : null, '', url);
   render();
 }
 setNavigate(navigate);
+
+// Dentro de um post (e da arte dele), guarda quantas páginas voltar para chegar à tela de onde a pessoa veio.
+const postId = (path) => path.match(/\/conteudo\/([\w-]+)/)?.[1];
+function postSteps(url, replace) {
+  const id = postId(url.split('?')[0]);
+  if (!id) return 0;
+  const same = postId(location.pathname) === id;
+  if (same && !history.state?.steps) return 0; // post aberto direto pelo link: não há tela anterior no Hub
+  const now = same ? history.state.steps : 0;
+  return replace ? now : now + 1;
+}
+// Sai do post e volta à tela de origem, no mesmo ponto da lista. Sem origem (link direto), vai para o Feed.
+export function leavePost() {
+  const steps = history.state?.steps;
+  if (steps) history.go(-steps);
+  else navigate(href('feed'), { replace: true });
+}
 
 // Voltar (botão ou gesto): fecha janelas abertas e devolve a pessoa ao ponto em que estava na lista.
 history.scrollRestoration = 'manual';
@@ -87,7 +105,7 @@ window.addEventListener('popstate', async (e) => {
   closeModals();
   const y = e.state?.y || 0;
   await render();
-  if (y) requestAnimationFrame(() => window.scrollTo(0, y));
+  if (y) window.scrollTo(0, y);
 });
 // Teclado aberto no iPhone/iPad: as janelas sobem e cabem no espaço que sobrou.
 if (window.visualViewport) {
