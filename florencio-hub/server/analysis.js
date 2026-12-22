@@ -2,12 +2,12 @@
 // os posts que mais e menos performaram, formatos, dias e horários, e devolve um parecer de agência:
 // nota, posicionamento, prós e contras, oportunidades, recomendações, metas e ideias de posts.
 // Gera sozinha toda segunda de manhã (cron) e também pelo botão "Gerar análise agora". Só a equipe vê.
+import { askAI, hasAI } from './ia.js';
 import { json, body, uid, nowIso, fail, notFound, addDays, todayLocal, localParts, FORMATS } from './lib.js';
 import { requireTeam, canSeeClient } from './auth.js';
 import { results } from './instagram.js';
 import { brandPrompt } from './agencia.js';
 
-const WORKERS_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const PILLARS = ['autoridade', 'educacao', 'prova_social', 'bastidores', 'relacionamento', 'oferta'];
 const clip = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
 const list = (v, n, each = 400) => (Array.isArray(v) ? v.map((x) => clip(String(x ?? ''), each)).filter(Boolean).slice(0, n) : []);
@@ -30,7 +30,7 @@ export async function analysisRoutes({ path, method, request, env, user }) {
   if (method === 'GET') {
     const { results: rows } = await DB.prepare('SELECT id, week_start, period_from, period_to, report, metrics, created_by, drafts_created_at, created_at FROM ig_analyses WHERE client_id = ? ORDER BY created_at DESC LIMIT 12').bind(clientId).all();
     const acc = await DB.prepare('SELECT id FROM ig_accounts WHERE client_id = ?').bind(clientId).first();
-    return json({ connected: !!acc, configured: !!env.AI || !!(env.OPENAI_API_KEY && env.MARKETING_AI_MODEL), analyses: rows.map((r) => ({ ...r, report: JSON.parse(r.report), metrics: JSON.parse(r.metrics) })) });
+    return json({ connected: !!acc, configured: hasAI(env), analyses: rows.map((r) => ({ ...r, report: JSON.parse(r.report), metrics: JSON.parse(r.metrics) })) });
   }
   if (method === 'POST') {
     const extra = clip((await body(request).catch(() => ({}))).focus, 600);
@@ -42,7 +42,7 @@ export async function analysisRoutes({ path, method, request, env, user }) {
 
 // Cron: toda segunda a partir das 8h (São Paulo), uma conta por rodada, para quem ainda não tem a análise da semana.
 export async function weeklyAnalyses(env) {
-  if (!env.AI && !(env.OPENAI_API_KEY && env.MARKETING_AI_MODEL)) return;
+  if (!hasAI(env)) return;
   const now = localParts(env);
   const today = now.date;
   if (new Date(today + 'T12:00:00Z').getUTCDay() !== 1 || Number(now.time.slice(0, 2)) < 8) return;
@@ -55,7 +55,7 @@ export async function weeklyAnalyses(env) {
 
 async function generateAnalysis(env, clientId, userId, focus) {
   const DB = env.DB;
-  if (!env.AI && !(env.OPENAI_API_KEY && env.MARKETING_AI_MODEL)) fail(503, 'A IA não está configurada no servidor.');
+  if (!hasAI(env)) fail(503, 'A IA não está configurada no servidor.');
   const client = await DB.prepare('SELECT name, scope_type, monthly_quota, scope_notes, brand_notes, references_text, language_notes FROM clients WHERE id = ?').bind(clientId).first();
   if (!client) notFound();
   const today = todayLocal(env);
@@ -177,29 +177,7 @@ function normalize(g) {
   };
 }
 
-async function ask(env, messages) {
-  if (env.OPENAI_API_KEY && env.MARKETING_AI_MODEL) {
-    let res;
-    try {
-      res = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST', headers: { Authorization: 'Bearer ' + env.OPENAI_API_KEY, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(55000),
-        body: JSON.stringify({ model: env.MARKETING_AI_MODEL, store: false, max_completion_tokens: 6000, response_format: { type: 'json_object' }, messages }),
-      });
-    } catch { fail(503, 'A IA demorou para responder. Tente novamente.'); }
-    if (!res.ok) fail(502, 'O provedor de IA não respondeu. Confira a chave e o saldo.');
-    try { return JSON.parse((await res.json()).choices[0].message.content); } catch { fail(502, 'A resposta da IA veio incompleta. Tente de novo.'); }
-  }
-  let r;
-  try {
-    r = await env.AI.run(env.WORKERS_AI_MODEL || WORKERS_MODEL, { messages, max_tokens: 6000, temperature: 0.5, response_format: { type: 'json_schema', json_schema: SCHEMA } });
-  } catch (e) {
-    const limit = /neuron|limit|quota|429|4006/i.test(String(e?.message));
-    fail(limit ? 429 : 502, limit ? 'A cota gratuita de IA de hoje acabou. Tente de novo amanhã.' : 'A IA não conseguiu responder agora. Tente novamente.');
-  }
-  const v = r?.response;
-  if (v && typeof v === 'object') return v;
-  try { return JSON.parse(v); } catch { fail(502, 'A resposta da IA veio incompleta. Tente de novo.'); }
-}
+const ask = (env, messages) => askAI(env, messages, SCHEMA);
 
 // Cria as ideias da análise como posts "Ideia" na produção (uma vez por análise).
 async function createDrafts(env, a, actor) {

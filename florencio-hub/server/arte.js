@@ -4,7 +4,7 @@ import { fail, notFound, json, body, nowIso } from './lib.js';
 import { requireTeam, canSeeClient } from './auth.js';
 import { contentForTeam, logHistory } from './data.js';
 import { mediaOut } from './files.js';
-import { askAI } from './marketing.js';
+import { askAI } from './ia.js';
 import { brandPrompt } from './agencia.js';
 
 const HEX = /^#[0-9a-f]{6}$/i;

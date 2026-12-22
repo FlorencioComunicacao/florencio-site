@@ -22,6 +22,9 @@ import { artRoutes } from './arte.js';
 import { financeRoutes } from './financeiro.js';
 import { agencyRoutes, getAgency, faviconData, themeCss, inkOf, escHtml } from './agencia.js';
 import { marketRoutes, marketDaily } from './mercado.js';
+import { agentRoutes } from './colaboradores.js';
+import { memoryRoutes } from './memoria.js';
+import { aiAccessRoutes } from './ia.js';
 
 const SECURITY_HEADERS = {
   'x-frame-options': 'DENY',
@@ -78,8 +81,10 @@ async function handleApi(request, env, url, exec) {
       }
     }
     const user = await loadUser(request, env);
+    // Quem fez o pedido: a conta paga de IA vale só para a dona dela (server/ia.js).
+    if (user?.role === 'admin') env = Object.assign(Object.create(env), { AI_USER: user.id });
     const ctx = { request, env, url, path, method, user, exec };
-    for (const routes of [agencyRoutes, financeRoutes, marketRoutes, publicRoutes, publishRoutes, authRoutes, noticeRoutes, proposalRoutes, planRoutes, agendaRoutes, tokenRoutes, editRoutes, importRoutes, presentationRoutes, analysisRoutes, instagramRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes, assistantRoutes, artRoutes]) {
+    for (const routes of [agencyRoutes, financeRoutes, marketRoutes, agentRoutes, memoryRoutes, aiAccessRoutes, publicRoutes, publishRoutes, authRoutes, noticeRoutes, proposalRoutes, planRoutes, agendaRoutes, tokenRoutes, editRoutes, importRoutes, presentationRoutes, analysisRoutes, instagramRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes, assistantRoutes, artRoutes]) {
       const res = await routes(ctx);
       if (res) return res;
     }

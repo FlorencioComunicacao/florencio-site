@@ -120,6 +120,35 @@ export const GUIAS = {
       ['Veja o mês', '"Ver o mês inteiro no calendário" abre o Calendário.', 'a|Ver o mês inteiro'],
     ] },
   ] },
+  colaboradores: { titulo: 'Colaboradores', temas: [
+    { titulo: 'Conhecer a equipe de IA', passos: [
+      ['Os profissionais', 'São 11, cada um com a sua função. O cartão mostra a situação de verdade: disponível, trabalhando, esperando você ou com erro.', '.cl-card || .cl-grid'],
+      ['Conversar ou pedir trabalho', 'Conversar tira dúvidas. Pedir trabalho gera uma entrega completa para você aprovar.', '.cl-btns || .cl-card'],
+      ['Esperando a sua aprovação', 'As entregas prontas aparecem no topo até você decidir.', '.cl-wait || .cl-grid'],
+      ['Conhecimento do cliente', 'O que a equipe sabe de cada cliente. Quanto mais completo, melhor o trabalho.', '.cl-know'],
+    ] },
+  ] },
+  'colaboradores:detail': { titulo: 'Colaborador', temas: [
+    { titulo: 'Pedir e aprovar um trabalho', passos: [
+      ['Escolha o cliente', 'O profissional lê só a ficha e a memória do cliente escolhido.', '.cl-client select'],
+      ['Conversar ou Pedir trabalho', 'Marque "Pedir trabalho" quando quiser um material pronto.', '.cl-mode || .cl-tabs'],
+      ['Escreva o pedido', 'Diga o objetivo, a quantidade e o prazo. As sugestões ajudam a começar. Pode colar textos e números.', '.cl-ask textarea || .cl-tabs'],
+      ['Veja em Entregas', 'Aprove, peça ajuste, encaminhe para outro profissional, copie ou baixe. O ajuste gera uma versão nova.', '.cl-tabs button|Entregas'],
+      ['Crie no Hub', 'Posts e tarefas propostos só entram na Produção e na Agenda quando você confere e toca em "Criar selecionados no Hub".', '.cl-items || .cl-tabs button|Entregas'],
+    ] },
+    { titulo: 'Ensinar e configurar', passos: [
+      ['Guarde na memória', 'Embaixo das mensagens, "Guardar na memória" faz todos lembrarem daquilo neste cliente.', '.cl-meta || .cl-tabs button|Memória'],
+      ['Sobre e configurar', 'Veja o que ele já faz e o que ainda não faz, dê instruções gerais e escolha a autonomia.', '.cl-tabs button|Sobre'],
+    ] },
+  ] },
+  'colaboradores:memoria': { titulo: 'Conhecimento do cliente', temas: [
+    { titulo: 'Ensinar a equipe sobre o cliente', passos: [
+      ['Escolha o cliente', 'Cada cliente tem a sua memória, sem mistura.', '.cl-client select'],
+      ['Adicione uma informação por vez', 'Ex.: "só grava depois das 18h". Escolha o tipo certo para achar depois.', '.cl-mem .btn'],
+      ['Palavras proibidas', 'Separe por vírgula. O Hub confere cada entrega com esta lista e avisa se alguma escapar.', '.cl-mem h3|Palavras proibidas@.cl-mem'],
+      ['Edite ou exclua', 'Cada linha mostra de onde veio e a data. O lápis edita e a lixeira exclui.', '.cl-mem .rowlist || .cl-mem'],
+    ] },
+  ] },
   'equipe:feed': { titulo: 'Prévia do feed', temas: [
     { titulo: 'Conferir o feed antes de publicar', passos: [
       ['Escolha o cliente', 'O feed é sempre de um cliente só.', CLI],
@@ -335,7 +364,13 @@ export const GUIAS = {
       ['Tela inteira', 'Para apresentar numa reunião.', 'a|Tela inteira'],
     ] },
   ] },
-  conectores: { titulo: 'Conectar assistente de IA', temas: [
+  conectores: { titulo: 'Conectar IA', temas: [
+    { titulo: 'Usar o seu Claude ou ChatGPT no Hub', admin: true, passos: [
+      ['Escolha a IA', 'Vale só para os seus pedidos. O restante da equipe continua na IA gratuita.', '.ia-conta select || h3|Suas chaves@.card'],
+      ['Chave no servidor', 'O aviso mostra se a chave já está cadastrada. Ela nunca aparece na tela nem deve ser enviada por mensagem.', '.ia-key || .ia-conta || h3|Suas chaves@.card'],
+      ['Limite do mês', 'Quando o gasto estimado chega nele, o Hub volta para a IA gratuita.', '.ia-conta input[name=limit_usd] || h3|Suas chaves@.card'],
+      ['Teste', '"Testar ligação" faz um pedido bem pequeno e diz qual IA respondeu.', '.ia-conta button|Testar || h3|Suas chaves@.card'],
+    ] },
     { titulo: 'Criar uma chave', passos: [
       ['Nova chave', 'Dê um nome para lembrar onde vai usar e escolha a permissão. A chave aparece uma única vez.', '#main button|Nova chave'],
       ['Suas chaves', 'Onde cada chave foi usada pela última vez. "Revogar" corta o acesso na hora.', 'h3|Suas chaves@.card'],

@@ -3,7 +3,7 @@
 // O texto das notícias é tratado como dado: a IA só resume, e o link mostrado é sempre o da fonte.
 import { json, fail, uid, nowIso, localParts, addDays } from './lib.js';
 import { requireAdmin } from './auth.js';
-import { askAI } from './marketing.js';
+import { askAI, hasAI } from './ia.js';
 
 export const FEEDS = [
   { name: 'Meta', url: 'https://about.fb.com/news/feed/' },
@@ -107,7 +107,7 @@ const ask = async (env, list, earlier, full) => askAI(env, [
 ], schemaFor(list.length, full));
 
 async function summarize(env, news, earlier = []) {
-  if (!env.AI && !(env.OPENAI_API_KEY && env.MARKETING_AI_MODEL)) return null;
+  if (!hasAI(env)) return null;
   const list = news.map((x, i) => ({ n: i + 1, fonte: x.source, titulo: x.title, trecho: x.excerpt }));
   const by = {};
   const take = (g) => (Array.isArray(g?.itens) ? g.itens : []).forEach((x, i) => {

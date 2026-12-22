@@ -31,6 +31,7 @@ const views = {
   marca: () => import('./views/marca.js'),
   agencia: () => import('./views/agencia.js'),
   financeiro: () => import('./views/financeiro.js'),
+  colaboradores: () => import('./views/colaboradores.js'),
 };
 
 const ROUTES = [
@@ -49,6 +50,9 @@ const ROUTES = [
   { re: /^usuarios$/, team: 'usuarios', admin: true },
   { re: /^ia(?:\/([\w-]+))?$/, team: 'marketing', admin: true, keys: ['id'] },
   { re: /^assistente$/, team: 'assistente', admin: true },
+  { re: /^colaboradores$/, team: 'colaboradores', admin: true },
+  { re: /^colaboradores\/([\w-]+)$/, team: 'colaboradores:detail', admin: true, keys: ['id'] },
+  { re: /^clientes\/([\w-]+)\/memoria$/, team: 'colaboradores:memoria', admin: true, keys: ['id'] },
   { re: /^propostas$/, team: 'propostas', admin: true },
   { re: /^propostas\/([\w-]+)$/, team: 'propostas:detail', admin: true, keys: ['id'] },
   { re: /^agenda$/, team: 'equipe:agenda', client: 'agenda' },
@@ -182,7 +186,7 @@ async function render() {
   } else {
     const [mod, fn] = target.split(':');
     if (mod === 'equipe' && fn !== 'mais') main.classList.add('simple');
-    clear(app, shell(main, mod === 'equipe' ? fn : mod === 'conteudo' || mod === 'arte' ? 'agenda' : 'mais', target));
+    clear(app, shell(main, mod === 'equipe' ? fn : mod === 'conteudo' || mod === 'arte' ? 'agenda' : mod === 'colaboradores' ? mod : 'mais', target));
   }
   main.append(loading());
   document.title = `${agency.hub}`;
@@ -224,6 +228,8 @@ function safeBack(v) {
 // ---------- Estrutura (equipe) ----------
 // Mesma organização da tela do cliente: Início, Agenda, Feed e Resultados. O resto fica em "Mais".
 const TEAM_LINKS = [['', 'home', 'casa', 'Início'], ['agenda', 'agenda', 'calendario', 'Agenda'], ['feed', 'feed', 'grid', 'Feed'], ['resultados', 'resultados', 'entregas', 'Resultados'], ['mais', 'mais', 'mais', 'Mais']];
+// No computador, a direção tem também os Colaboradores no topo. No celular eles ficam em "Mais", para a barra não apertar.
+const topLinks = () => (isAdmin() ? [...TEAM_LINKS.slice(0, 4), ['colaboradores', 'colaboradores', 'clientes', 'Colaboradores'], TEAM_LINKS[4]] : TEAM_LINKS);
 
 // Cabeçalho editorial (no lugar do menu lateral): nome da agência à esquerda, seções como palavras
 // com um traço embaixo da que está aberta, e a data do dia à direita. No celular, as seções ficam na barra de baixo.
@@ -248,11 +254,12 @@ const finPart = (aba) => { try { localStorage.setItem('fh:fin-aba', aba); } catc
 const helpFor = (target) => helpButton(target, { client: state.user?.role === 'cliente', admin: isAdmin(), current: target === 'financeiro' ? helpPart : null, goPart: target === 'financeiro' ? finPart : null });
 
 function shell(main, active, target = '') {
-  const navLink = (size) => ([p, key, ic, label]) => h(`a${key === active ? '.active' : ''}`, { href: href(p), 'aria-current': key === active ? 'page' : null }, icon(ic, size), label);
+  const bar = active === 'colaboradores' ? 'mais' : active;
+  const navLink = (size) => ([p, key, ic, label]) => h(`a${key === bar ? '.active' : ''}`, { href: href(p), 'aria-current': key === bar ? 'page' : null }, icon(ic, size), label);
   const u = state.user;
   const initials = u.name.split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase();
   return h('div.shell',
-    masthead({ links: TEAM_LINKS, active,
+    masthead({ links: topLinks(), active,
       side: [target ? helpFor(target) : null, h('button.mh-me', { type: 'button', title: `${u.name} · Minha conta`, 'aria-label': 'Minha conta', onclick: accountModal }, h('span.avatar', initials))] }),
     main,
     h('nav.tabbar', { 'aria-label': 'Principal' }, TEAM_LINKS.map(navLink(22))));
@@ -282,7 +289,7 @@ export function accountModal() {
     const err = h('div.form-error', { hidden: true });
     const form = h('form',
       h('p.muted.small', `${u.name} · ${u.email}`),
-      u.role !== 'cliente' ? h('a.btn.btn-light.btn-sm', { href: href('conectores'), onclick: () => close(), style: { marginTop: '.6rem' } }, icon('link', 16), 'Conectar assistente de IA (Muse)') : null,
+      u.role !== 'cliente' ? h('a.btn.btn-light.btn-sm', { href: href('conectores'), onclick: () => close(), style: { marginTop: '.6rem' } }, icon('link', 16), 'Conectar IA (Claude, ChatGPT, Muse)') : null,
       h('h3', { style: { margin: '1rem 0 .6rem', fontSize: '.95rem' } }, 'Avisos no celular'),
       noticePanel(u.role),
       h('h3', { style: { margin: '1.2rem 0 .6rem', fontSize: '.95rem' } }, 'Trocar senha'),

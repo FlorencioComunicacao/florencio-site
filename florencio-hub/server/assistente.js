@@ -1,8 +1,9 @@
 // Gestor de projetos IA: a pessoa fala (ou escreve) o que precisa, a IA monta um plano
 // de tarefas e posts, e nada é criado no Hub antes de ela conferir e tocar em "Criar".
+import { bannedWords, memoryLines } from './memoria.js';
 import { requireAdmin } from './auth.js';
 import { addDays, body, fail, FORMATS, isDate, isTime, json, notFound, nowIso, todayLocal, uid, weekday } from './lib.js';
-import { askAI } from './marketing.js';
+import { askAI, hasAI } from './ia.js';
 import { callApi } from './mcp.js';
 import { brandPrompt } from './agencia.js';
 
@@ -53,7 +54,7 @@ export async function assistantRoutes({ path, method, request, env, url, user })
       'SELECT id, request, answer, actions, created, status, created_at, applied_at FROM assistant_orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 15'
     ).bind(user.id).all();
     return json({
-      configured: Boolean(env.AI || (env.OPENAI_API_KEY && env.MARKETING_AI_MODEL)),
+      configured: hasAI(env),
       orders: results.map(o => ({ ...o, actions: JSON.parse(o.actions || '[]'), created: o.created ? JSON.parse(o.created) : null })),
     });
   }
@@ -118,21 +119,26 @@ async function clientNotes(env, clients, text) {
       env.DB.prepare('SELECT saved_note FROM marketing_turns WHERE client_id = ? AND saved_note IS NOT NULL ORDER BY created_at DESC LIMIT 5').bind(c.id).all(),
     ]);
     const parts = [['Escopo', info?.scope_notes], ['Marca', info?.brand_notes], ['Linguagem', info?.language_notes], ['Referências', info?.references_text],
+      ...(await memoryLines(env, c.id, 25)).map(m => ['Memória', m]), ['Palavras proibidas', (await bannedWords(env, c.id)).join(', ')],
       ...notes.results.map(n => ['Orientação guardada', n.saved_note])].filter(([, v]) => clip(v, 1));
     if (parts.length) out.push(`${c.name}:\n${parts.map(([k, v]) => `- ${k}: ${clip(v, 700)}`).join('\n')}`);
   }
   return out.join('\n\n');
 }
 
-async function makePlan(env, ctx, text, user) {
-  const today = todayLocal(env);
-  // Calendário já resolvido (a IA erra contas de data): cada dia com o nome e a semana a que pertence.
+// Calendário já resolvido (a IA erra contas de data): cada dia com o nome e a semana a que pertence.
+export function calendarText(today) {
   const monday = addDays(today, -((weekday(today) + 6) % 7));
   const semana = (d) => ['esta semana', 'semana que vem', 'daqui a 2 semanas', 'daqui a 3 semanas'][Math.floor((Date.parse(d) - Date.parse(monday)) / 6048e5)];
-  const calendario = Array.from({ length: 21 }, (_, i) => {
+  return Array.from({ length: 21 }, (_, i) => {
     const d = addDays(today, i);
     return `${d} = ${DIAS[weekday(d)]}${i === 0 ? ' (hoje)' : i === 1 ? ' (amanhã)' : ''}, ${semana(d)}`;
   }).join('\n');
+}
+
+async function makePlan(env, ctx, text, user) {
+  const today = todayLocal(env);
+  const calendario = calendarText(today);
   const context = [
     `HOJE: ${today}, ${DIAS[weekday(today)]}. Quem pediu: ${user.name}.`,
     `CALENDÁRIO (use exatamente estas datas):\n${calendario}`,
@@ -151,7 +157,7 @@ async function makePlan(env, ctx, text, user) {
 }
 
 // Limpa e confere cada item: só IDs que existem, datas e horários válidos.
-function sanitize(list, ctx, today) {
+export function sanitize(list, ctx, today) {
   const clients = new Set(ctx.clients.map(c => c.id));
   const team = new Set(ctx.team.map(t => t.id));
   return (Array.isArray(list) ? list : []).slice(0, MAX_ACTIONS).map(a => {

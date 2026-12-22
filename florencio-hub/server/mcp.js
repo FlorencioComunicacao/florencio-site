@@ -9,9 +9,11 @@ import { dataRoutes } from './data.js';
 import { agendaRoutes } from './agenda.js';
 import { editRoutes } from './edicao.js';
 import { getAgency } from './agencia.js';
+import { clientKnowledge, receiveDelivery } from './colaboradores.js';
+import { AGENTS } from './colaboradores-def.js';
 
 const PROTOCOL = '2025-06-18';
-const SCOPES = { leitura: 'Só consultar', tarefas: 'Consultar, mexer em tarefas e editar vídeos' };
+const SCOPES = { leitura: 'Só consultar', tarefas: 'Consultar, mexer em tarefas, editar vídeos e enviar entregas para aprovação' };
 const TOKEN_PREFIX = 'fh_';
 
 // ---------- Rotas de gestão das chaves (na API normal, com login) ----------
@@ -270,9 +272,44 @@ const TOOLS = [
       status: a.ok === false ? 'erro' : 'pronto', result_file: a.arquivo_final || '', report: a.relatorio || '',
     })),
   },
+  {
+    name: 'conhecimento_do_cliente',
+    description: 'O que a agência sabe de um cliente: contrato, linguagem, referências, identidade visual, preferências guardadas e palavras proibidas. Consulte SEMPRE antes de escrever qualquer material para ele.',
+    inputSchema: { type: 'object', properties: { cliente: { type: 'string', description: 'Nome ou id do cliente' } }, required: ['cliente'] },
+    admin: true,
+    annotations: { readOnlyHint: true },
+    run: async (ctx, a) => {
+      if (!a.cliente) fail(400, 'Diga qual é o cliente.');
+      return clientKnowledge(ctx.env, await resolveClient(ctx.env, ctx.url, ctx.user, a.cliente));
+    },
+  },
+  {
+    name: 'enviar_entrega',
+    description: 'Envia um material pronto (estratégia, roteiro, legendas, planejamento) para a tela Colaboradores do Hub, onde a direção aprova. Posts e tarefas ficam só como proposta: nada é criado nem publicado por aqui.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        profissional: { type: 'string', enum: AGENTS.map((x) => x.slug), description: 'De quem é o trabalho' },
+        cliente: { type: 'string', description: 'Nome ou id do cliente' }, titulo: { type: 'string' }, texto: { type: 'string', description: 'O material completo, em texto simples' },
+        posts: { type: 'array', items: { type: 'object', properties: { titulo: { type: 'string' }, formato: { type: 'string', enum: ['reel', 'carrossel', 'post', 'stories', 'video', 'outro'] }, data: { type: 'string', description: 'AAAA-MM-DD' }, hora: { type: 'string', description: 'HH:MM' }, roteiro: { type: 'string' }, legenda: { type: 'string' } }, required: ['titulo'] } },
+        tarefas: { type: 'array', items: { type: 'object', properties: { titulo: { type: 'string' }, data: { type: 'string', description: 'AAAA-MM-DD' }, hora: { type: 'string' }, notas: { type: 'string' } }, required: ['titulo'] } },
+      },
+      required: ['profissional', 'cliente', 'titulo'],
+    },
+    write: true, admin: true,
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    run: async (ctx, a) => {
+      if (!a.cliente) fail(400, 'Diga qual é o cliente.');
+      const clientId = await resolveClient(ctx.env, ctx.url, ctx.user, a.cliente);
+      const r = await receiveDelivery(ctx.env, ctx.user, { agent: a.profissional, clientId, title: a.titulo, text: a.texto, posts: a.posts, tasks: a.tarefas });
+      return { ok: true, mensagem: 'Entrega enviada. Ela está esperando aprovação no Hub.', palavras_proibidas_encontradas: r.alerts, link: `${ctx.url.origin}${BASE}/colaboradores/${a.profissional}?aba=entregas&cliente=${clientId}` };
+    },
+  },
 ];
+// Ferramentas da direção não aparecem (nem funcionam) para a equipe; as de escrita pedem a chave com permissão.
+const allowed = (t, user) => (!t.write || user.scope === 'tarefas') && (!t.admin || user.role === 'admin');
 
-const INSTRUCTIONS = '{{HUB}}: sistema da agência {{AGENCIA}} (social media). Use listar_clientes para achar o cliente; ver_agenda para o que acontece em cada dia (posts e tarefas); resumo_de_hoje para prioridades; relatorio_cliente para números; listar_edicoes, iniciar_edicao e concluir_edicao para os pedidos de edição de vídeo (os vídeos ficam no iCloud Drive, nunca no Hub). Datas em AAAA-MM-DD, fuso de São Paulo. Responda em português.';
+const INSTRUCTIONS = '{{HUB}}: sistema da agência {{AGENCIA}} (social media). Use listar_clientes para achar o cliente; ver_agenda para o que acontece em cada dia (posts e tarefas); resumo_de_hoje para prioridades; relatorio_cliente para números; listar_edicoes, iniciar_edicao e concluir_edicao para os pedidos de edição de vídeo (os vídeos ficam no iCloud Drive, nunca no Hub). Para criar materiais, leia antes conhecimento_do_cliente e, se pedirem, mande o resultado com enviar_entrega: a direção aprova no Hub. Datas em AAAA-MM-DD, fuso de São Paulo. Responda em português.';
 
 async function rpc(msg, ctx) {
   const { id, method, params = {} } = msg || {};
@@ -286,12 +323,12 @@ async function rpc(msg, ctx) {
   }
   if (method === 'ping') return reply({});
   if (method === 'tools/list') {
-    const list = TOOLS.filter((t) => !t.write || ctx.user.scope === 'tarefas');
+    const list = TOOLS.filter((t) => allowed(t, ctx.user));
     return reply({ tools: list.map(({ name, description, inputSchema, annotations }) => ({ name, description, inputSchema, annotations })) });
   }
   if (method === 'tools/call') {
     const tool = TOOLS.find((t) => t.name === params.name);
-    if (!tool) return error(-32602, `Ferramenta desconhecida: ${params.name}`);
+    if (!tool || (tool.admin && ctx.user.role !== 'admin')) return error(-32602, `Ferramenta desconhecida: ${params.name}`);
     if (tool.write && ctx.user.scope !== 'tarefas') return reply({ isError: true, content: [{ type: 'text', text: 'Esta chave só permite consultar. Crie uma chave com permissão de tarefas no Hub.' }] });
     try {
       const data = await tool.run(ctx, params.arguments || {});

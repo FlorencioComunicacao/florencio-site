@@ -180,6 +180,9 @@ export async function mais(main) {
   const admin = isAdmin();
   clear(main,
     h('div.appr-head', h('h1', 'Mais'), h('p.muted', 'As outras ferramentas do Hub.')),
+    admin ? group(`${agency.curto} Intelligence`,
+      item('colaboradores', 'clientes', 'Colaboradores', 'A equipe de IA: peça estratégia, textos, planejamento e roteiros'),
+      client ? item(`clientes/${client}/memoria`, 'memoria', 'Conhecimento do cliente', 'O que a equipe de IA sabe e deve lembrar de cada cliente') : null) : null,
     group('Conteúdo',
       item('pendencias', 'alert', 'Pendências', 'Tudo que está atrasado, para hoje ou esperando o cliente'),
       item('calendario', 'calendario', 'Calendário', 'O mês e a semana de todos os posts'),
@@ -195,6 +198,7 @@ export async function mais(main) {
     group('Configurações',
       admin ? item('assistente', 'mic', 'Gestor de projetos IA', 'Peça por áudio: tarefas e posts prontos para conferir') : null,
       admin ? item('ia', 'marketing', `IA ${agency.curto}`, 'Ideias e orientações com a IA') : null,
+      admin ? item('conectores', 'link', 'Conectar IA', 'Seu Claude ou ChatGPT dentro do Hub, e o Hub dentro deles') : null,
       admin ? item('usuarios', 'usuarios', 'Usuários e acessos', 'Quem pode entrar no Hub') : null,
       admin ? item('configuracoes', 'paleta', 'Configurações da agência', 'Nome, contato, cores e símbolo do Hub') : null,
       item(accountModal, 'sino', 'Minha conta', 'Avisos no celular e senha'),

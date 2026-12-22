@@ -177,7 +177,9 @@ export async function detail(main, { id }) {
       h('span', h('b', 'Identidade visual e modelos de post'),
         h('small', kit ? `${kit.modelos?.length || 0} modelo(s) validado(s) · ${kit.fonte_titulo?.nome || ''}` : 'Cadastre cores, fontes, logo e pelo menos 3 modelos de post')),
       icon('right', 18));
-    clear(S.brand, h('h3', 'Identidade, referências e linguagem'), visual, form);
+    const memory = admin ? h('a.mk-summary', { href: href(`clientes/${id}/memoria`) }, icon('memoria', 22),
+      h('span', h('b', 'Conhecimento do cliente'), h('small', 'Preferências, palavras proibidas e fatos que os colaboradores IA lembram')), icon('right', 18)) : null;
+    clear(S.brand, h('h3', 'Identidade, referências e linguagem'), visual, memory, form);
   };
 
   const renderFiles = () => {

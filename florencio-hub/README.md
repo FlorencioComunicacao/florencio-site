@@ -196,7 +196,7 @@ A guia **IA Florêncio**, disponível para administradoras, tem uma conversa por
 
 A IA usa o **Workers AI** da Cloudflare (binding `AI` no `wrangler.jsonc`, modelo Llama 3.3 70B). Não precisa de chave: a conta já está conectada. No plano gratuito de Workers há uma cota diária gratuita; quando ela acaba, a IA avisa e volta a responder no dia seguinte, sem cobrança. Para trocar o modelo, defina `WORKERS_AI_MODEL` nas `vars`. O contexto textual do cliente é enviado ao Workers AI; o Hub não lê conversas externas nem o conteúdo dos anexos.
 
-Opcional: para usar a OpenAI (pago), cadastre os segredos `OPENAI_API_KEY` e `MARKETING_AI_MODEL`. Com os dois presentes, o Hub passa a usar a OpenAI.
+Opcional: uma administradora pode ligar a conta paga dela no Claude ou no ChatGPT, em **Conectar IA**. Cadastre o segredo `ANTHROPIC_API_KEY` ou `OPENAI_API_KEY` (`npx wrangler secret put …`) e escolha a IA na tela. Vale só para os pedidos dela, com limite por mês; os outros usuários e as rotinas automáticas continuam na gratuita. A assinatura do ChatGPT ou do Claude não paga essa chave: o uso é cobrado à parte.
 
 ## Propostas e contratos
 

@@ -141,7 +141,7 @@ export default async function assistente(main) {
   renderHistory();
 }
 
-function createdList(items) {
+export function createdList(items) {
   return h('ul.as-done', items.map((c) => h(`li${c.erro ? '.err' : ''}`,
     icon(c.erro ? 'alert' : 'check', 16),
     h('span', h('b', c.tipo === 'post' ? 'Post' : 'Tarefa'), ' ', c.id && c.tipo === 'post' ? h('a', { href: href(`conteudo/${c.id}`) }, c.titulo) : c.titulo,
@@ -150,7 +150,7 @@ function createdList(items) {
 }
 
 // Um item do plano, editável antes de criar.
-function actionRow(a, clients, team) {
+export function actionRow(a, clients, team, { fixedClient = false } = {}) {
   const isPost = a.tipo === 'post';
   const check = h('input', { type: 'checkbox', checked: true, 'aria-label': 'Criar este item' });
   const title = h('input.as-title', { type: 'text', value: a.titulo, maxLength: 200, 'aria-label': 'Título' });
@@ -165,7 +165,7 @@ function actionRow(a, clients, team) {
   const el = h('div.as-item',
     h('label.as-check', check, h(`span.as-kind.${isPost ? 'post' : 'task'}`, isPost ? 'Post' : 'Tarefa')),
     h('div.as-fields', title,
-      h('div.as-row', client, isPost ? extra.formato : extra.responsavel, date, time),
+      h('div.as-row', fixedClient ? null : client, isPost ? extra.formato : extra.responsavel, date, time),
       h('details', h('summary', isPost ? 'Roteiro e legenda' : 'Observações'),
         isPost ? [h('label.field', h('span.field-label', 'Roteiro'), extra.roteiro), h('label.field', h('span.field-label', 'Legenda'), extra.legenda)]
           : h('label.field', h('span.field-label', 'Observações'), extra.notas))));
@@ -173,7 +173,7 @@ function actionRow(a, clients, team) {
   return {
     el, checked: () => check.checked,
     value: () => ({
-      tipo: a.tipo, titulo: title.value.trim() || a.titulo, cliente_id: client.value || null, data: date.value || null, hora: time.value || null,
+      tipo: a.tipo, titulo: title.value.trim() || a.titulo, cliente_id: fixedClient ? a.cliente_id : client.value || null, data: date.value || null, hora: time.value || null,
       ...(isPost ? { formato: extra.formato.value, roteiro: extra.roteiro.value, legenda: extra.legenda.value }
         : { hora_fim: a.hora_fim && time.value === a.hora ? a.hora_fim : null, responsavel_id: extra.responsavel.value || null, para_cliente: a.para_cliente, notas: extra.notas.value }),
     }),
