@@ -84,6 +84,18 @@ async function main() {
   env = make(row()); meta = {}; out = await askAI(env, MSGS, SCHEMA, undefined, meta);
   ok(out.resposta === 'gratis' && meta.aviso, 'resposta cortada não é aproveitada pela metade', meta);
 
+  step('IA gratuita da equipe');
+  const G = '@cf/google/gemma-4-26b-a4b-it';
+  const flaky = (bad) => { const st = { chat: 0, spare: 0 }; return { st, AI: { run: async (m) => { if (m === G) { if (++st.chat <= bad) throw new Error('falhou'); return { choices: [{ message: { content: '{"resposta":"boa"}' } }], usage: { total_tokens: 9 } }; } st.spare++; return { response: { resposta: 'reserva' } }; } } }; };
+  let f = flaky(1); meta = {}; out = await askAI(make(null, { AI: f.AI }), MSGS, SCHEMA, G, meta);
+  ok(out.resposta === 'boa' && f.st.chat === 2 && !f.st.spare && meta.tokens === 9, 'uma falha: tenta a mesma IA de novo');
+  f = flaky(9); out = await askAI(make(null, { AI: f.AI }), MSGS, SCHEMA, G, {});
+  ok(out.resposta === 'reserva' && f.st.chat === 2, 'duas falhas em um pedido seu: usa a de reserva');
+  f = flaky(9); out = await askAI(make(null, { AI: f.AI }), MSGS, SCHEMA, G, { exigente: true }).catch((e) => e);
+  ok(out.status === 502 && !f.st.spare, 'na rotina, espera e tenta mais tarde em vez de trazer texto fraco');
+  f = { run: async () => { throw new Error('4006: you have used up your daily free allocation of 10,000 neurons'); } }; out = await askAI(make(null, { AI: f }), MSGS, SCHEMA, G, {}).catch((e) => e);
+  ok(out.status === 429 && /21h/.test(out.message), 'cota acabou: diz quando volta', out?.message);
+
   step('A tela nunca mostra a chave');
   const res = await aiAccessRoutes({ path: '/ia-conta', method: 'GET', env: make(row()), user: { id: 'thanize', role: 'admin' } });
   const text = await res.text();

@@ -25,6 +25,9 @@ import { marketRoutes, marketDaily } from './mercado.js';
 import { agentRoutes } from './colaboradores.js';
 import { memoryRoutes } from './memoria.js';
 import { aiAccessRoutes } from './ia.js';
+import { dailyRoutine, routineRoutes } from './rotina.js';
+import { intelRoutes } from './inteligencia.js';
+import { radarTick } from './intel-motor.js';
 
 const SECURITY_HEADERS = {
   'x-frame-options': 'DENY',
@@ -33,6 +36,8 @@ const SECURITY_HEADERS = {
   // Microfone só no próprio Hub (gestor de projetos IA por áudio).
   'permissions-policy': 'camera=(), microphone=(self), geolocation=()',
 };
+
+const RADAR_CRONS = ['0 11,17 * * *', '*/2 * * * *'];
 
 export default {
   async fetch(request, env, exec) {
@@ -59,9 +64,12 @@ export default {
 
   // A cada 10 minutos: resumo do dia no celular. De hora em hora: números do Instagram (uma conta por rodada), às segundas a análise da IA
   // e, às 9h e às 14h, o radar do mercado.
+  // Radar de Inteligência: 11h e 17h UTC (8h e 14h em Brasília) e a cada 2 minutos, para terminar o que começou e respeitar horários mudados na tela.
   async scheduled(event, env, ctx) {
+    if (RADAR_CRONS.includes(event.cron)) return ctx.waitUntil(radarTick(env, new Date(event.scheduledTime || Date.now())).catch((e) => console.error('Radar de Inteligência', e && e.stack)));
     if (event.cron !== '17 * * * *') {
       ctx.waitUntil(publishDue(env, ctx).catch((e) => console.error('Publicação', e && e.stack)));
+      ctx.waitUntil(dailyRoutine(env, new Date(event.scheduledTime || Date.now())).catch((e) => console.error('Rotina da equipe', e && e.stack)));
       return ctx.waitUntil(dailyNotices(env, new Date(event.scheduledTime || Date.now())).catch((e) => console.error('Avisos', e && e.stack)));
     }
     ctx.waitUntil(syncDue(env).then(() => weeklyAnalyses(env)));
@@ -84,7 +92,7 @@ async function handleApi(request, env, url, exec) {
     // Quem fez o pedido: a conta paga de IA vale só para a dona dela (server/ia.js).
     if (user?.role === 'admin') env = Object.assign(Object.create(env), { AI_USER: user.id });
     const ctx = { request, env, url, path, method, user, exec };
-    for (const routes of [agencyRoutes, financeRoutes, marketRoutes, agentRoutes, memoryRoutes, aiAccessRoutes, publicRoutes, publishRoutes, authRoutes, noticeRoutes, proposalRoutes, planRoutes, agendaRoutes, tokenRoutes, editRoutes, importRoutes, presentationRoutes, analysisRoutes, instagramRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes, assistantRoutes, artRoutes]) {
+    for (const routes of [agencyRoutes, financeRoutes, marketRoutes, intelRoutes, agentRoutes, routineRoutes, memoryRoutes, aiAccessRoutes, publicRoutes, publishRoutes, authRoutes, noticeRoutes, proposalRoutes, planRoutes, agendaRoutes, tokenRoutes, editRoutes, importRoutes, presentationRoutes, analysisRoutes, instagramRoutes, fileRoutes, dataRoutes, demoRoutes, marketingRoutes, assistantRoutes, artRoutes]) {
       const res = await routes(ctx);
       if (res) return res;
     }

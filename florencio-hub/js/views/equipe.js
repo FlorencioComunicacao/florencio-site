@@ -12,6 +12,8 @@ import { teamFeed } from './feed.js';
 import { resultsPanel } from './resultados.js';
 import { agency } from '../agencia.js';
 import { radarPanel } from './radar.js';
+import { dayPanel } from './colaboradores.js';
+import { intelPanel } from './inteligencia.js';
 
 // ----- Cliente escolhido (vale para todas as telas e fica lembrado no aparelho) -----
 const activeClients = () => state.boot.clients.filter((c) => c.active);
@@ -113,6 +115,8 @@ export async function home(main) {
     h('div.appr-head', clientPicker(client, () => home(main)), h('h1', `Olá, ${firstName(state.user.name)}`), sub),
     isAdmin() ? h('a.as-cta', { href: href('assistente') }, h('span.as-cta-i', icon('mic', 22)),
       h('span', h('b', 'Gestor de projetos IA'), h('small', 'Fale o que precisa: ele monta as tarefas e os posts para você conferir.')), icon('right', 18)) : null,
+    isAdmin() ? intelPanel() : null,
+    isAdmin() ? dayPanel() : null,
     noticeCard(state.user.role),
     h('div.eq-home',
       h('section.eq-agenda', h('h2.section-title', 'Sua agenda'), agenda.el),
@@ -181,7 +185,8 @@ export async function mais(main) {
   clear(main,
     h('div.appr-head', h('h1', 'Mais'), h('p.muted', 'As outras ferramentas do Hub.')),
     admin ? group(`${agency.curto} Intelligence`,
-      item('colaboradores', 'clientes', 'Colaboradores', 'A equipe de IA: peça estratégia, textos, planejamento e roteiros'),
+      item('radar', 'alvo', 'Radar de Inteligência', 'O plano da manhã e o da tarde: notícias, prioridades e ideias por cliente'),
+      item('colaboradores', 'clientes', 'Colaboradores', 'Peça um trabalho específico a alguém da equipe de IA'),
       client ? item(`clientes/${client}/memoria`, 'memoria', 'Conhecimento do cliente', 'O que a equipe de IA sabe e deve lembrar de cada cliente') : null) : null,
     group('Conteúdo',
       item('pendencias', 'alert', 'Pendências', 'Tudo que está atrasado, para hoje ou esperando o cliente'),

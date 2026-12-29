@@ -83,8 +83,35 @@ async function askOpenAI(env, messages, schema, model) {
   return { data: JSON.parse(data.choices[0].message.content), input: data.usage?.prompt_tokens || 0, output: data.usage?.completion_tokens || 0 };
 }
 
+// Modelos novos da Cloudflare falam no formato da OpenAI: o esquema vai com nome e a resposta vem em "choices".
+const CHAT_STYLE = /gemma-4/;
+function inTime(ms, promise) {
+  let t;
+  return Promise.race([promise, new Promise((_, no) => { t = setTimeout(() => no(new Error('demorou demais')), ms); })]).finally(() => clearTimeout(t));
+}
+async function askChat(env, messages, schema, model, meta) {
+  // Sem a etapa de raciocínio ela responde em uns 25 s com a mesma qualidade.
+  const r = await inTime(meta.prazo || 60000, env.AI.run(model, { messages, max_completion_tokens: meta.maximo || 8000, temperature: 0.7, chat_template_kwargs: { enable_thinking: false }, response_format: { type: 'json_schema', json_schema: { name: 'resposta', schema } } }));
+  const text = r?.choices?.[0]?.message?.content ?? r?.response;
+  const out = typeof text === 'string' ? JSON.parse(text.replace(/^\s*```(?:json)?|```\s*$/g, '')) : text;
+  if (!out || typeof out !== 'object') throw new Error('resposta vazia');
+  meta.tokens = Number(r?.usage?.total_tokens) || 0;
+  return out;
+}
 async function askWorkersAI(env, messages, schema, model, meta) {
   if (!env.AI) fail(503, 'A IA precisa estar ativada no servidor.');
+  if (CHAT_STYLE.test(model || '')) {
+    // Com prazo maior, uma tentativa por vez: quem pediu repete mais tarde.
+    for (let go = 1; go <= (meta.prazo ? 1 : 2); go++) {
+      try { return await askChat(env, messages, schema, model, meta); } catch (e) {
+        if (/neuron|quota|4006/i.test(String(e?.message))) fail(429, 'A cota gratuita de IA de hoje acabou. Ela volta às 21h.');
+        console.error('IA gratuita', model, `tentativa ${go}`, e?.message);
+      }
+    }
+    // Na rotina ninguém está esperando: melhor tentar de novo mais tarde do que trazer um texto da IA de reserva, que é mais fraca.
+    if (meta.exigente) fail(502, 'A IA não respondeu agora. A equipe tenta de novo em alguns minutos.');
+    model = undefined;
+  }
   let result;
   try {
     result = await env.AI.run(model || env.WORKERS_AI_MODEL || FREE_MODEL, {
@@ -93,7 +120,7 @@ async function askWorkersAI(env, messages, schema, model, meta) {
   } catch (error) {
     const limit = /neuron|limit|quota|429|4006/i.test(String(error?.message));
     fail(limit ? 429 : 502, limit
-      ? 'A cota gratuita de IA de hoje acabou. Tente de novo amanhã.'
+      ? 'A cota gratuita de IA de hoje acabou. Ela volta às 21h.'
       : 'A IA não conseguiu responder agora. Tente novamente.');
   }
   meta.tokens = Number(result?.usage?.total_tokens) || 0;
@@ -115,7 +142,7 @@ export async function aiAccessRoutes({ path, method, request, env, user }) {
   }
   if (path === '/ia-conta' && method === 'GET') {
     return json({
-      mine: true, provider: owner?.provider || 'gratis', model: owner?.model || '', limit_usd: owner?.limit_usd ?? 20,
+      mine: true, provider: owner?.provider || 'gratis', model: owner?.model || '', limit_usd: owner?.limit_usd ?? 20, rotina: !!owner?.rotina,
       usd: owner?.month === month(env) ? owner.usd : 0, last_error: owner?.last_error || '', last_error_at: owner?.last_error_at || null,
       providers: Object.entries(PROVIDERS).map(([id, p]) => ({ id, nome: p.nome, chave: p.chave, pronta: Boolean(env[p.chave]), modelos: Object.entries(p.modelos).map(([value, [label]]) => ({ value, label })) })),
     });
@@ -127,9 +154,9 @@ export async function aiAccessRoutes({ path, method, request, env, user }) {
     if (!(limit >= 0 && limit <= 1000)) fail(400, 'O limite do mês vai de 0 a 1000 dólares.');
     const model = b.provider === 'gratis' ? '' : pickModel(b.provider, b.model);
     // O WHERE garante uma dona só, mesmo com dois pedidos ao mesmo tempo.
-    const r = await DB.prepare(`INSERT INTO ai_access (user_id, provider, model, limit_usd, updated_at) SELECT ?1, ?2, ?3, ?4, ?5 WHERE NOT EXISTS (SELECT 1 FROM ai_access WHERE user_id != ?1)
-      ON CONFLICT(user_id) DO UPDATE SET provider = excluded.provider, model = excluded.model, limit_usd = excluded.limit_usd, updated_at = excluded.updated_at`)
-      .bind(user.id, b.provider, model, limit, nowIso()).run();
+    const r = await DB.prepare(`INSERT INTO ai_access (user_id, provider, model, limit_usd, rotina, updated_at) SELECT ?1, ?2, ?3, ?4, ?6, ?5 WHERE NOT EXISTS (SELECT 1 FROM ai_access WHERE user_id != ?1)
+      ON CONFLICT(user_id) DO UPDATE SET provider = excluded.provider, model = excluded.model, limit_usd = excluded.limit_usd, rotina = excluded.rotina, updated_at = excluded.updated_at`)
+      .bind(user.id, b.provider, model, limit, nowIso(), b.rotina ? 1 : 0).run();
     if (!r.meta?.changes) fail(403, 'A conta paga de IA está ligada só ao acesso de outra administradora.');
     return json({ ok: true });
   }

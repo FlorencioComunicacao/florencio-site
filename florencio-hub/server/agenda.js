@@ -17,7 +17,7 @@ const taskOut = (t) => ({
   id: t.id, title: t.title, date: t.due_date, time: t.due_time || '', time_end: t.due_time_end || '', status: t.status, side: t.side, shared: !!t.shared, kind: t.kind || '',
   visible_client: !!t.visible_client, notes: t.notes || '', routine: !!t.routine_id,
   client_id: t.client_id, client_name: t.client_name || '', assignee_id: t.assignee_id, assignee_name: t.assignee_name || '',
-  done_by_name: t.done_by_name || '', done_at: t.done_at,
+  done_by_name: t.done_by_name || '', done_at: t.done_at, priority: t.priority || '', radar: !!t.intel_report_id,
 });
 
 // Como o cliente vê a situação de um post.
@@ -86,7 +86,7 @@ export async function agendaRoutes(ctx) {
     return json({
       tasks: tasks.map((t) => {
         const o = taskOut(t);
-        delete o.client_id; delete o.client_name; delete o.assignee_id;
+        delete o.client_id; delete o.client_name; delete o.assignee_id; delete o.priority; delete o.radar; // organização interna
         return { ...o, can_check: t.side === 'cliente' || !!t.shared };
       }),
       posts: posts.map((c) => ({

@@ -272,6 +272,7 @@ export async function today(env, user, url) {
 }
 
 // ---------- Rotas ----------
+const PRIORITIES = ['alta', 'media', 'baixa'];
 export async function dataRoutes(ctx) {
   const { request, env, url, path, method, user } = ctx;
   const DB = env.DB;
@@ -417,8 +418,8 @@ export async function dataRoutes(ctx) {
     const visible = side === 'cliente' || shared || (b.client_id && b.visible_client) ? 1 : 0;
     const endTime = isTime(b.due_time_end) && isTime(b.due_time) && b.due_time_end > b.due_time ? b.due_time_end : '';
     const id = uid();
-    await DB.prepare('INSERT INTO tasks (id, client_id, title, due_date, due_time, due_time_end, assignee_id, side, visible_client, shared, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(id, b.client_id || null, title, b.due_date, isTime(b.due_time) ? b.due_time : '', endTime, side === 'cliente' ? null : (b.assignee_id || null), side, visible, shared, str(b.notes, 2000) || '', nowIso()).run();
+    await DB.prepare('INSERT INTO tasks (id, client_id, title, due_date, due_time, due_time_end, assignee_id, side, visible_client, shared, notes, priority, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, b.client_id || null, title, b.due_date, isTime(b.due_time) ? b.due_time : '', endTime, side === 'cliente' ? null : (b.assignee_id || null), side, visible, shared, str(b.notes, 2000) || '', PRIORITIES.includes(b.priority) ? b.priority : '', nowIso()).run();
     return json({ id });
   }
   if ((m = path.match(/^\/tasks\/([\w-]+)$/)) && method === 'PATCH') {
@@ -443,6 +444,7 @@ export async function dataRoutes(ctx) {
     if (b.assignee_id !== undefined) f.assignee_id = b.assignee_id || null;
     if (b.title !== undefined) f.title = str(b.title, 200).trim() || t.title;
     if (b.notes !== undefined) f.notes = str(b.notes, 2000) || '';
+    if (b.priority !== undefined) f.priority = PRIORITIES.includes(b.priority) ? b.priority : '';
     if (b.side !== undefined) {
       f.side = b.side === 'cliente' ? 'cliente' : 'equipe';
       if (f.side === 'cliente' && !t.client_id) fail(400, 'Tarefa sem cliente não pode ser do cliente.');

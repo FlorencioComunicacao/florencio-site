@@ -1,19 +1,25 @@
 // Colaboradores IA (Fase 1): central dos profissionais, conversa, entregas com versões e aprovação, e criação de tarefas e posts.
 // Nada entra na agenda, na Produção ou na memória sem a direção tocar no botão.
 import { requireAdmin } from './auth.js';
-import { body, fail, json, localParts, notFound, nowIso, todayLocal, isDate, uid } from './lib.js';
+import { addDays, body, fail, json, localParts, notFound, nowIso, todayLocal, isDate, uid } from './lib.js';
 import { askAI, hasAI } from './ia.js';
 import { calendarText, sanitize } from './assistente.js';
-import { brandPrompt } from './agencia.js';
+import { brandPrompt, getAgency } from './agencia.js';
 import { callApi } from './mcp.js';
 import { AGENTS, AGENT, AUTONOMY, BASE_RULES } from './colaboradores-def.js';
+import { orderFor } from './rotina.js';
 import { addMemory, bannedWords, findBanned, memoryLines } from './memoria.js';
 
-const MODELS = { economico: '@cf/meta/llama-4-scout-17b-16e-instruct', avancado: '@cf/meta/llama-3.3-70b-instruct-fp8-fast' };
+export const MODEL = '@cf/google/gemma-4-26b-a4b-it'; // a melhor em português entre as gratuitas testadas em dezembro de 2026, e a que gasta menos cota
 const STALE_MS = 4 * 60 * 1000; // pedido que passou disso caiu no meio do caminho: vira erro e pode ser repetido
 const clip = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
 const parse = (v, d) => { try { return JSON.parse(v || '') ?? d; } catch { return d; } };
 const configured = hasAI;
+const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const samePlace = (a, b) => Boolean(plain(a)) && plain(a) === plain(b);
+const DAILY_TASKS = new Set(['estrategista']); // na rotina, só ele propõe tarefas; senão a lista cresce sem parar
+// O que a rotina traz todo dia não vira pendência: só o que alguém pediu fica esperando aprovação.
+const ASKED = 'NOT EXISTS (SELECT 1 FROM ai_runs r WHERE r.id = d.run_id AND r.routine_key IS NOT NULL)';
 
 export async function agentRoutes(ctx) {
   const { path, method, request, env, user, url } = ctx;
@@ -33,7 +39,7 @@ export async function agentRoutes(ctx) {
     await claim(DB, run.agent, run.client_id, run.id);
     const r = await DB.prepare("UPDATE ai_runs SET status = 'trabalhando', error = '', aviso = '', finished_at = NULL, created_at = ? WHERE id = ? AND status = 'erro'").bind(nowIso(), run.id).run();
     if (!r.meta?.changes) fail(409, 'Este pedido já foi repetido.');
-    return json(await keepAlive(ctx, work(env, user, run.id)));
+    return json(await keepAlive(ctx, work(env, user, run.id, run.routine_key ? orderFor(run.agent) : '')));
   }
 
   // ----- Entregas -----
@@ -43,7 +49,7 @@ export async function agentRoutes(ctx) {
     if (AGENT[q.get('colaborador')]) { where.push('d.agent = ?'); binds.push(q.get('colaborador')); }
     if (q.get('cliente')) { where.push('d.client_id = ?'); binds.push(q.get('cliente')); }
     // Só a versão mais nova de cada entrega; as antigas vêm dentro dela.
-    const { results } = await DB.prepare(`SELECT d.*, c.name AS client_name FROM ai_deliveries d LEFT JOIN clients c ON c.id = d.client_id
+    const { results } = await DB.prepare(`SELECT d.*, c.name AS client_name, (SELECT routine_key FROM ai_runs r WHERE r.id = d.run_id) AS routine_key FROM ai_deliveries d LEFT JOIN clients c ON c.id = d.client_id
       WHERE ${where.join(' AND ')} AND d.version = (SELECT MAX(version) FROM ai_deliveries x WHERE x.root_id = d.root_id)
       ORDER BY d.status = 'revisao' DESC, d.created_at DESC LIMIT 60`).bind(...binds).all();
     const old = results.some((d) => d.version > 1)
@@ -62,7 +68,7 @@ export async function agentRoutes(ctx) {
       DB.prepare(`SELECT r.*, u.name AS user_name FROM ai_runs r LEFT JOIN users u ON u.id = r.user_id WHERE r.agent = ? AND r.client_id IS ? ORDER BY r.created_at DESC LIMIT 30`).bind(def.slug, clientId),
       DB.prepare(`SELECT (SELECT COUNT(*) FROM ai_runs WHERE agent = ?1 AND created_at >= ?2) AS pedidos, (SELECT COALESCE(SUM(tokens),0) FROM ai_runs WHERE agent = ?1 AND created_at >= ?2) AS tokens,
         (SELECT COUNT(*) FROM ai_deliveries WHERE agent = ?1 AND status = 'aprovado' AND created_at >= ?2) AS aprovadas, (SELECT COUNT(*) FROM ai_deliveries WHERE agent = ?1 AND status = 'reprovado' AND created_at >= ?2) AS reprovadas,
-        (SELECT COUNT(*) FROM ai_deliveries WHERE agent = ?1 AND status = 'revisao') AS revisao`).bind(def.slug, todayLocal(env).slice(0, 8) + '01'),
+        (SELECT COUNT(*) FROM ai_deliveries d WHERE agent = ?1 AND status = 'revisao' AND ${ASKED}) AS revisao`).bind(def.slug, todayLocal(env).slice(0, 8) + '01'),
     ]);
     const ids = runs.results.map((r) => r.id);
     const del = ids.length ? (await DB.prepare(`SELECT id, run_id, title, version, status FROM ai_deliveries WHERE run_id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all()).results : [];
@@ -74,10 +80,9 @@ export async function agentRoutes(ctx) {
   if (p.length === 2 && method === 'PUT') {
     const b = await body(request);
     const autonomia = [1, 2].includes(Number(b.autonomia)) ? Number(b.autonomia) : 2;
-    const modelo = MODELS[b.modelo] ? b.modelo : '';
     await DB.prepare(`INSERT INTO ai_agents (slug, nome, instrucoes, autonomia, modelo, active, updated_by, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(slug) DO UPDATE SET nome = excluded.nome, instrucoes = excluded.instrucoes, autonomia = excluded.autonomia, modelo = excluded.modelo, active = excluded.active, updated_by = excluded.updated_by, updated_at = excluded.updated_at`)
-      .bind(def.slug, clip(b.nome, 40), clip(b.instrucoes, 3000), autonomia, modelo, b.active === false ? 0 : 1, user.id, nowIso()).run();
+      .bind(def.slug, clip(b.nome, 40), clip(b.instrucoes, 3000), autonomia, '', b.active === false ? 0 : 1, user.id, nowIso()).run();
     return json({ ok: true });
   }
   if (p.length === 3 && p[2] === 'pedidos' && method === 'POST') {
@@ -90,21 +95,21 @@ export async function agentRoutes(ctx) {
 }
 
 // ---------- Leitura ----------
-async function loadAgent(DB, def) {
+export async function loadAgent(DB, def) {
   const row = await DB.prepare('SELECT * FROM ai_agents WHERE slug = ?').bind(def.slug).first();
   return merge(def, row);
 }
 const merge = (def, row) => ({
   ...def, padrao: def.nome, nome: row?.nome || def.nome, instrucoes: row?.instrucoes || '', autonomia: row?.autonomia || 2,
-  modeloPadrao: def.modelo, modeloEscolhido: row?.modelo || '', modelo: row?.modelo || def.modelo, active: row ? !!row.active : true,
+  active: row ? !!row.active : true,
 });
 const outAgent = (a, full) => ({
   slug: a.slug, nome: a.nome, padrao: a.padrao, cargo: a.cargo, descricao: a.descricao, icone: a.icone, cor: a.cor, active: a.active, autonomia: a.autonomia,
-  ...(full ? { faz: a.faz, depois: a.depois, sugestoes: a.sugestoes, instrucoes: a.instrucoes, modelo: a.modeloEscolhido, modeloPadrao: a.modeloPadrao } : {}),
+  ...(full ? { faz: a.faz, depois: a.depois, sugestoes: a.sugestoes, instrucoes: a.instrucoes } : {}),
 });
 const outRun = (r) => ({ id: r.id, mode: r.mode, request: r.request, answer: r.answer, question: r.question, status: r.status, error: r.error, ia: r.ia, aviso: r.aviso, from_agent: r.from_agent, from_delivery_id: r.from_delivery_id, user_name: r.user_name, created_at: r.created_at });
-const outDelivery = (d) => ({
-  id: d.id, agent: d.agent, client_id: d.client_id, client_name: d.client_name || '', title: d.title, body: d.body, version: d.version, status: d.status,
+export const outDelivery = (d) => ({
+  id: d.id, rotina: !!d.routine_key, agent: d.agent, client_id: d.client_id, client_name: d.client_name || '', title: d.title, body: d.body, version: d.version, status: d.status,
   feedback: d.feedback, alerts: parse(d.alerts, []), actions: parse(d.actions, []), created: parse(d.created, []), created_at: d.created_at, decided_at: d.decided_at,
 });
 
@@ -115,7 +120,7 @@ async function central(env) {
     DB.prepare('SELECT * FROM ai_agents'),
     DB.prepare(`SELECT r.agent, r.status, r.mode, r.request, r.created_at, r.finished_at, c.name AS client_name FROM ai_runs r LEFT JOIN clients c ON c.id = r.client_id
       WHERE r.id = (SELECT id FROM ai_runs x WHERE x.agent = r.agent ORDER BY x.created_at DESC LIMIT 1)`),
-    DB.prepare("SELECT agent, COUNT(*) AS n FROM ai_deliveries WHERE status = 'revisao' GROUP BY agent"),
+    DB.prepare(`SELECT agent, COUNT(*) AS n FROM ai_deliveries d WHERE status = 'revisao' AND ${ASKED} GROUP BY agent`),
     DB.prepare("SELECT r.agent, c.name AS client_name FROM ai_runs r LEFT JOIN clients c ON c.id = r.client_id WHERE r.status = 'trabalhando' ORDER BY r.created_at DESC"),
   ])).map((r) => r.results);
   const today = todayLocal(env);
@@ -138,7 +143,7 @@ async function central(env) {
 }
 
 // ---------- Execução ----------
-async function expireStale(DB) {
+export async function expireStale(DB) {
   await DB.prepare("UPDATE ai_runs SET status = 'erro', error = 'O pedido foi interrompido antes de terminar. Tente de novo.', finished_at = ? WHERE status = 'trabalhando' AND created_at < ?")
     .bind(nowIso(), new Date(Date.now() - STALE_MS).toISOString()).run();
 }
@@ -153,7 +158,7 @@ function keepAlive(ctx, promise) {
   return promise;
 }
 
-async function startRun(ctx, agent, { clientId, text, mode, fromDelivery = null, fromAgent = null }) {
+export async function startRun(ctx, agent, { clientId, text, mode, fromDelivery = null, fromAgent = null }) {
   const { env, user } = ctx;
   if (!configured(env)) fail(503, 'A IA precisa estar ativada no servidor.');
   if (!agent.active) fail(400, `${agent.nome} está pausado. Ative em Configurar.`);
@@ -167,7 +172,8 @@ async function startRun(ctx, agent, { clientId, text, mode, fromDelivery = null,
 }
 
 // Faz o pedido e guarda o resultado. Um erro nunca se perde: fica no pedido, com "Tentar de novo".
-async function work(env, user, runId) {
+// Na rotina diária, "pedido" traz a instrução completa; o que fica gravado (e aparece na conversa) é só o nome do trabalho.
+export async function work(env, user, runId, pedido = '') {
   const DB = env.DB;
   const run = await DB.prepare('SELECT * FROM ai_runs WHERE id = ?').bind(runId).first();
   const agent = await loadAgent(DB, AGENT[run.agent]);
@@ -178,10 +184,10 @@ async function work(env, user, runId) {
     const meta = {};
     const messages = [
       { role: 'system', content: await brandPrompt(env, `Você é ${agent.nome}, ${agent.cargo} da agência {{AGENCIA}}.\n${agent.prompt}\n\n${BASE_RULES}${agent.instrucoes ? `\n\nInstruções da direção para você:\n${agent.instrucoes}` : ''}\n\n${outputRules(agent, full)}`) },
-      { role: 'user', content: await context(env, agent, run, source, team, user) },
+      { role: 'user', content: await context(env, agent, pedido ? { ...run, request: pedido } : run, source, team, user) },
     ];
-    const ask = async (msgs) => { const m = {}; const o = await askAI(env, msgs, schema(agent, full), MODELS[agent.modelo], m); meta.tokens = (meta.tokens || 0) + (m.tokens || 0); meta.ia = m.ia; meta.aviso = m.aviso; return o; };
-    const written = (o) => (full ? JSON.stringify([o?.entrega_titulo, o?.entrega_texto, (o?.posts || []).map((x) => [x.titulo, x.roteiro, x.legenda])]) : '');
+    const ask = async (msgs) => { const m = { exigente: Boolean(run.routine_key) }; const o = await askAI(env, msgs, schema(agent, full), MODEL, m); meta.tokens = (meta.tokens || 0) + (m.tokens || 0); meta.ia = m.ia; meta.aviso = m.aviso; return o; };
+    const written = (o) => (full ? JSON.stringify([o?.entrega_titulo, o?.entrega_texto, (o?.posts || []).map((x) => [x.titulo, script(x), x.legenda])]) : '');
     const banned = full && run.client_id ? await bannedWords(env, run.client_id) : [];
     let out = await ask(messages);
     let alerts = findBanned(written(out), banned);
@@ -191,11 +197,13 @@ async function work(env, user, runId) {
       const left = again ? findBanned(written(again), banned) : alerts;
       if (again && clip(again.entrega_texto, 10) && left.length < alerts.length) { out = again; alerts = left; }
     }
-    const answer = full ? honest(tidy(out?.resposta, 8000)) : tidy(out?.resposta, 8000);
     const text = full ? tidy(out?.entrega_texto, 16000) : '';
+    let answer = full ? honest(tidy(out?.resposta, 8000)) : tidy(out?.resposta, 8000);
+    // Na rotina a resposta é o resumo do cartão: se veio cortada, usa o começo do próprio material.
+    if (run.routine_key && answer.length < 60 && text.length > 60) answer = `${text.replace(/\s*\n+\s*/g, ' ').slice(0, 220).replace(/\s+\S*$/, '')}…`;
     const list = (items, tipo) => (Array.isArray(items) ? items : []).map((a) => ({ ...a, tipo, cliente_id: run.client_id }));
     const known = { clients: run.client_id ? [{ id: run.client_id }] : [], team };
-    const actions = full ? sanitize([...(run.client_id && agent.posts ? list(out?.posts, 'post') : []), ...list(out?.tarefas, 'tarefa')], known, todayLocal(env)) : [];
+    const actions = full ? sanitize([...(run.client_id && agent.posts ? list((out?.posts || []).map((x) => ({ ...x, roteiro: script(x) })), 'post') : []), ...list(run.routine_key && !DAILY_TASKS.has(run.agent) ? [] : out?.tarefas, 'tarefa')], known, todayLocal(env)) : [];
     const question = full && !text && !actions.length ? clip(out?.pergunta, 1500) : '';
     if (!answer && !text && !actions.length && !question) fail(502, 'A IA não devolveu um texto que dê para usar. Tente explicar de outro jeito.');
     const stmts = [];
@@ -232,7 +240,10 @@ export const honest = (s) => s.replace(/(?<!\p{L})(enviei|publiquei|postei|agend
 
 const STR = { type: 'string' };
 const obj = (properties) => ({ type: 'object', properties, required: Object.keys(properties) });
-const POST = obj({ titulo: STR, formato: STR, data: STR, hora: STR, roteiro: STR, legenda: STR });
+// As cenas separadas obrigam a IA a escrever a fala de cada uma, em vez de descrever o vídeo.
+const POST = obj({ titulo: STR, formato: STR, data: STR, hora: STR, por_que: STR, gancho: STR, cenas: { type: 'array', items: obj({ mostra: STR, texto: STR }) }, legenda: STR });
+export const script = (p) => [p.por_que && `Por que agora: ${tidy(p.por_que, 500)}`, p.gancho && `Abertura: ${tidy(p.gancho, 400)}`,
+  (Array.isArray(p.cenas) ? p.cenas : []).slice(0, 14).map((c, i) => `${i + 1}. ${tidy(c?.mostra, 300)}\n“${tidy(c?.texto, 500).replace(/^[“"'‘]+|[”"'’]+$/g, '')}”`).join('\n\n')].filter(Boolean).join('\n\n') || clip(p.roteiro, 4000);
 const TASK = obj({ titulo: STR, data: STR, hora: STR, responsavel_id: STR, para_cliente: { type: 'boolean' }, notas: STR });
 const schema = (agent, full) => (full
   ? obj({ entrega_titulo: STR, entrega_texto: STR, ...(agent.posts ? { posts: { type: 'array', items: POST } } : {}), tarefas: { type: 'array', items: TASK }, resposta: STR, pergunta: STR })
@@ -242,7 +253,7 @@ function outputRules(agent, full) {
   if (!full) return 'Responda somente com JSON {resposta}. resposta: sua resposta à direção, em texto simples e direto, com parágrafos curtos e listas com "- ".';
   return `Responda somente com JSON.
 entrega_titulo: nome curto do material. entrega_texto: o material completo e pronto para usar, em texto simples (títulos em linha própria, listas com "- "), sem comentários sobre como você fez.
-${agent.posts ? 'posts: um item para CADA peça que deve entrar na Produção: titulo, formato (reel, carrossel, post, stories, video ou outro), data (YYYY-MM-DD copiada do CALENDÁRIO, ou ""), hora (HH:mm ou ""), roteiro, legenda. Quando criar posts, o texto da entrega traz só a visão geral.\n' : ''}tarefas: só o que alguém precisa fazer depois disto: titulo (começa com verbo), data (do CALENDÁRIO, ou ""), hora (ou ""), responsavel_id (da EQUIPE, ou ""), para_cliente (true só se é o cliente quem faz), notas. Sem ações concretas, use [].
+${agent.posts ? 'posts: um item para CADA peça que deve entrar na Produção: titulo, formato (reel, carrossel, post, stories, video ou outro), data (YYYY-MM-DD copiada do CALENDÁRIO, ou ""), hora (HH:mm ou ""), por_que (1 frase), gancho (a primeira frase falada ou escrita, palavra por palavra), cenas (cada cena ou tela: mostra = o que aparece; texto = a fala ou o texto exato), legenda (pronta para publicar). Quando criar posts, o texto da entrega traz só a visão geral.\n' : ''}tarefas: só o que alguém precisa fazer depois disto: titulo (começa com verbo), data (do CALENDÁRIO, ou ""), hora (ou ""), responsavel_id (da EQUIPE, ou ""), para_cliente (true só se é o cliente quem faz), notas. Sem ações concretas, use [].
 resposta: 1 a 3 frases à direção dizendo o que entregou e quais suposições fez.
 pergunta: se for impossível fazer um bom trabalho sem uma informação, deixe entrega_texto "" e pergunte aqui. Se der para trabalhar com uma suposição razoável, trabalhe e deixe "".`;
 }
@@ -280,9 +291,21 @@ async function context(env, agent, run, source, team, user) {
   } else {
     parts.push('CLIENTE: nenhum escolhido. Trate como assunto geral da agência, sem citar clientes.');
   }
-  if (agent.dados.includes('radar')) {
-    const { results } = await DB.prepare('SELECT title, source, url, summary, published_at FROM market_news WHERE digest_date = ? ORDER BY published_at DESC LIMIT 14').bind(today).all();
-    parts.push(results.length ? `RADAR (notícias de hoje):\n${results.map((n) => `- ${n.source}, ${(n.published_at || today).slice(0, 10)}: ${n.title}. ${clip(n.summary, 260)} ${n.url}`).join('\n')}` : 'RADAR: sem notícias de hoje ainda.');
+  // O radar é notícia de marketing: serve à agência e ao Espião, não vira pauta para o público dos outros clientes.
+  const own = cid && samePlace(parts.find((x) => x.startsWith('CLIENTE: ')).slice(9), (await getAgency(env)).nome);
+  if (own) parts.push('ESTE CLIENTE É A PRÓPRIA AGÊNCIA: o público são donos de empresas que podem contratar a agência.');
+  if (agent.dados.includes('radar') && (!cid || own || agent.slug === 'espiao')) {
+    const { results } = await DB.prepare('SELECT title, source, url, summary, published_at FROM market_news WHERE digest_date = (SELECT MAX(digest_date) FROM market_news WHERE digest_date >= ?) ORDER BY published_at DESC LIMIT 14').bind(addDays(today, -1)).all();
+    parts.push(results.length ? `RADAR (notícias mais recentes):\n${results.map((n) => `- ${n.source}, ${(n.published_at || today).slice(0, 10)}: ${n.title}. ${clip(n.summary, 260)} ${n.url}`).join('\n')}` : 'RADAR: sem notícias recentes.');
+  }
+  if (run.routine_key) {
+    // Colegas do mesmo dia (só deste cliente ou assunto geral) e o que ele mesmo já trouxe, para não repetir.
+    const [mates, mine] = (await DB.batch([
+      DB.prepare("SELECT d.agent, d.title, substr(d.body,1,1500) AS body FROM ai_deliveries d JOIN ai_runs r ON r.id = d.run_id WHERE r.routine_key >= ?1 AND r.routine_key < ?2 AND r.id != ?3 AND (d.client_id IS ?4 OR (?5 = 1 AND d.client_id IS NULL)) ORDER BY d.created_at LIMIT 4").bind(`${today}|`, `${today}}`, run.id, cid, own ? 1 : 0),
+      DB.prepare('SELECT title, actions FROM ai_deliveries WHERE agent = ? AND client_id IS ? AND created_at >= ? ORDER BY created_at DESC LIMIT 14').bind(agent.slug, cid, addDays(today, -21)),
+    ])).map((r) => r.results);
+    if (mates.length) parts.push(`TRABALHO DA EQUIPE HOJE:\n${mates.map((m) => `${AGENT[m.agent].nome}, "${m.title}":\n${m.body}`).join('\n\n')}`);
+    if (mine.length) parts.push(`JÁ ENTREGUE por você nas últimas semanas (traga coisas novas, não repita temas):\n${mine.map((m) => `- ${[m.title, ...parse(m.actions, []).map((a) => a.titulo)].join('; ')}`).join('\n')}`);
   }
   const { results: turns } = await DB.prepare("SELECT request, answer FROM ai_runs WHERE agent = ? AND client_id IS ? AND id != ? AND status IN ('concluido','informacao') ORDER BY created_at DESC LIMIT 5").bind(agent.slug, cid, run.id).all();
   if (turns.length) parts.push(`CONVERSA ANTERIOR:\n${turns.reverse().map((t) => `Direção: ${clip(t.request, 700)}\nVocê: ${clip(t.answer, 700)}`).join('\n')}`);
@@ -294,7 +317,7 @@ async function context(env, agent, run, source, team, user) {
   return parts.join('\n\n');
 }
 
-async function instagramText(DB, clientId) {
+export async function instagramText(DB, clientId) {
   const acc = await DB.prepare('SELECT id, username, followers_count, last_sync_at FROM ig_accounts WHERE client_id = ?').bind(clientId).first();
   if (!acc) return 'INSTAGRAM: a conta deste cliente não está conectada ao Hub. Não há números.';
   const [media, days] = (await DB.batch([
@@ -307,7 +330,7 @@ async function instagramText(DB, clientId) {
 Posts recentes:\n${media.map((m) => `- ${m.posted_at.slice(0, 10)} | ${m.product_type || m.media_type} | "${clip(m.caption, 110).replace(/\s+/g, ' ')}" | views ${n(m.views)}, alcance ${n(m.reach)}, curtidas ${n(m.likes)}, comentários ${n(m.comments)}, salvos ${n(m.saved)}, compart. ${n(m.shares)} | ${m.permalink}`).join('\n') || '- nenhum'}`;
 }
 
-function brandText(raw) {
+export function brandText(raw) {
   const k = parse(raw, null);
   if (!k) return 'MARCA: identidade visual ainda não cadastrada na ficha do cliente. Avise e não invente cores.';
   return `MARCA: cores ${Object.entries(k.cores || {}).map(([a, b]) => `${a} ${b}`).join(', ')}; fonte dos títulos ${k.fonte_titulo?.nome || 'não definida'}; fonte dos textos ${k.fonte_texto?.nome || 'não definida'}.`;

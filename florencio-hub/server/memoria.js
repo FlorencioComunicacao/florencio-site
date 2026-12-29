@@ -3,7 +3,11 @@
 import { requireAdmin } from './auth.js';
 import { body, fail, json, notFound, nowIso, str, uid } from './lib.js';
 
-export const MEMORY_CATEGORIES = { estrategica: 'Estratégia', criativa: 'Criação e linguagem', operacional: 'Operação', proibida: 'Palavras proibidas' };
+export const MEMORY_CATEGORIES = {
+  orientacao: 'Orientação permanente', publico: 'Público e posicionamento', objetivos: 'Objetivos, produtos e serviços', estrategica: 'Decisão estratégica',
+  preferencia: 'Preferência', restricao: 'Restrição', criativa: 'Criação e linguagem', operacional: 'Operação', reuniao: 'Reunião', feedback: 'Feedback do cliente',
+  aprendizado: 'Aprendizado', campanha: 'Histórico de campanha', proibida: 'Palavras proibidas',
+};
 const MAX_TEXT = 600;
 const MAX_PER_CLIENT = 300;
 
@@ -52,11 +56,14 @@ export async function memoryRoutes({ path, method, request, env, user, url }) {
       const clientId = url.searchParams.get('cliente') || '';
       const client = await DB.prepare('SELECT id, name FROM clients WHERE id = ?').bind(clientId).first();
       if (!client) notFound();
-      const [mem, notes] = await DB.batch([
+      const [mem, notes, likes, content] = await DB.batch([
         DB.prepare('SELECT m.id, m.category, m.text, m.source, m.agent, m.created_at, m.updated_at, u.name AS user_name FROM ai_memories m LEFT JOIN users u ON u.id = m.user_id WHERE m.client_id = ? ORDER BY m.updated_at DESC').bind(client.id),
         DB.prepare('SELECT id, saved_note AS text, created_at FROM marketing_turns WHERE client_id = ? AND saved_note IS NOT NULL ORDER BY created_at DESC LIMIT 10').bind(client.id),
+        // Aprendido sozinho: o que a direção aprovou ou descartou no Radar e o que o cliente aprovou ou mandou ajustar.
+        DB.prepare("SELECT title, status, reason, decided_at AS at FROM intel_suggestions WHERE client_id = ? AND status IN ('aprovada','descartada','concluida') ORDER BY decided_at DESC LIMIT 20").bind(client.id),
+        DB.prepare("SELECT c.title, v.status, v.decision_note AS reason, v.decided_at AS at FROM versions v JOIN contents c ON c.id = v.content_id WHERE c.client_id = ? AND v.status IN ('aprovado','ajustes') AND v.decided_at IS NOT NULL ORDER BY v.decided_at DESC LIMIT 20").bind(client.id),
       ]);
-      return json({ client, categories: MEMORY_CATEGORIES, memories: mem.results, notes: notes.results });
+      return json({ client, categories: MEMORY_CATEGORIES, memories: mem.results, notes: notes.results, decisoes: likes.results, conteudos: content.results });
     }
     if (method === 'POST') {
       const b = await body(request);

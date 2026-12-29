@@ -3,6 +3,7 @@
 import { BASE, fail, json, body, uid, nowIso, str, b64url, localParts } from './lib.js';
 import { requireUser } from './auth.js';
 import { today, generateRoutineTasks } from './data.js';
+import { readyToday } from './rotina.js';
 import { getAgency } from './agencia.js';
 
 const enc = new TextEncoder();
@@ -114,6 +115,12 @@ export const notifyTeam = (ctx, clientId, msg) => later(ctx, async () => {
   await push(ctx.env, results, msg);
 });
 
+// Aviso para a direção gerado pelo próprio Hub (sem ninguém logado): por exemplo, relatório do Radar pronto.
+export async function notifyAdmins(env, msg) {
+  const { results } = await env.DB.prepare(`${SUBS} AND u.role = 'admin'`).bind('').all();
+  return push(env, results, msg);
+}
+
 // ---------- Resumo do dia ----------
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const first = (name) => String(name || '').trim().split(/\s+/)[0];
@@ -140,9 +147,11 @@ async function teamDigest(env, u) {
   const { buckets: b } = await (await today(env, user, new URL(`${SITE}/`))).json();
   const risk = b.atrasadas.filter((x) => x.type === 'conteudo').length;
   const late = b.atrasadas.length - risk;
+  const ia = u.role === 'admin' ? await readyToday(env) : 0;
   const parts = [
     b.hoje.length && `${b.hoje.length} para hoje`, risk && plural(risk, 'post em risco', 'posts em risco'), late && plural(late, 'tarefa atrasada', 'tarefas atrasadas'),
     b.ajustes.length && plural(b.ajustes.length, 'ajuste pedido', 'ajustes pedidos'), b.aguardando.length && plural(b.aguardando.length, 'aguardando o cliente', 'aguardando o cliente'),
+    ia && plural(ia, 'novidade da equipe de IA', 'novidades da equipe de IA'),
   ].filter(Boolean);
   if (!parts.length) return null;
   const next = [...b.atrasadas.filter((x) => x.type === 'conteudo'), ...b.hoje].slice(0, 2).map((x) => x.title).join(' · ');

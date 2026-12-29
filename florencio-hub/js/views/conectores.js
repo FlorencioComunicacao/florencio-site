@@ -66,9 +66,10 @@ function accountCard(d, reload) {
     try { const r = await api('/ia-conta/testar', { method: 'POST', body: {} }); toast(r.aviso || `Funcionando com ${r.ia}.`, r.aviso ? 'erro' : 'ok'); if (r.aviso) reload(); } catch (x) { toast(x.message, 'erro'); }
   });
   const form = h('form.card.ia-conta', h('h3', 'Sua conta dentro do Hub'),
-    h('p.small.muted', 'Vale só para os seus pedidos, em Colaboradores, IA, Gestor de projetos, relatórios e artes. O restante da equipe e as rotinas automáticas continuam na IA gratuita.'),
+    h('p.small.muted', 'Vale só para os seus pedidos, em Colaboradores, IA, Gestor de projetos, relatórios e artes. O restante da equipe e o radar continuam na IA gratuita.'),
     h('div.grid-2', field('Qual IA usar', provider), modelBox), keyBox,
     field('Limite por mês, em dólares', h('input', { type: 'number', name: 'limit_usd', min: 0, max: 1000, step: 1, value: d.limit_usd, required: true }), 'Quando o gasto estimado chega aqui, o Hub volta para a IA gratuita até o mês virar.'),
+    h('label.check', h('input', { type: 'checkbox', name: 'rotina', checked: d.rotina }), 'Usar também na rotina diária da equipe (gasta todo dia, dentro do limite)'),
     h('p.small', 'Agora: ', h('b', active && !active.pronta ? 'IA gratuita (falta a chave)' : names[d.provider]), ` · Gasto estimado no mês: US$ ${d.usd.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`),
     d.last_error ? h('p.ia-key', icon('alert', 18), h('span', `Última falha (${fmtStamp(d.last_error_at)}): ${d.last_error}`)) : null,
     h('p.small.muted', 'A assinatura do ChatGPT não inclui este uso: a OpenAI cobra à parte. No Claude, os planos Max, Ultra e Team incluem créditos mensais que podem ser usados aqui; o Pro não.'),

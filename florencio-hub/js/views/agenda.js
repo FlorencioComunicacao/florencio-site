@@ -63,7 +63,7 @@ export function teamTaskRow(t, team, refresh) {
     check,
     h('span', { style: { minWidth: 0 } },
       h('button.ag-open.t', { type: 'button', onclick: () => team.edit(t) }, t.title),
-      h('div.meta', h('span', who), team.showClient && t.client_name ? h('span', t.client_name) : null, when(t), t.late ? h('span.ag-late', t.late) : null), notes(t)),
+      h('div.meta', h('span', who), team.showClient && t.client_name ? h('span', t.client_name) : null, when(t), t.late ? h('span.ag-late', t.late) : null, !done && t.priority === 'alta' ? h('span.ag-late', 'Prioridade alta') : null), notes(t)),
     done ? h('span.ag-tag', 'Feito') : theirs && t.date < todaySP() ? h('span.ag-tag.warn', 'Não feito') : h('span'));
 }
 

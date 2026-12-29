@@ -120,11 +120,39 @@ export const GUIAS = {
       ['Veja o mês', '"Ver o mês inteiro no calendário" abre o Calendário.', 'a|Ver o mês inteiro'],
     ] },
   ] },
+  inteligencia: { titulo: 'Radar de Inteligência', temas: [
+    { titulo: 'Montar e seguir minha rotina', passos: [
+      ['Responda 4 perguntas', 'Que horas começa, que horas para, os dias de trabalho e os dias de gravação. O Hub monta a semana para você.', '.ri-invite || .ri-wk || .ri-blank'],
+      ['Um passo por vez', 'Em "Agora" aparece só o próximo passo. Toque em Feito e o seguinte sobe.', '.ri-now || .ri-check || .ri-blank'],
+      ['Não deu agora?', '"Deixar para depois" manda o passo para o fim do dia. O que ficar aberto volta no dia seguinte.', '.ri-na || .ri-now || .ri-blank'],
+      ['Ajuste quando quiser', '"Ajustar minha rotina" muda horários, nomes e dias. Vale já para hoje.', '.ri-wk || .ri-blank'],
+    ] },
+    { titulo: 'Ler o relatório do dia', passos: [
+      ['Manhã e tarde', 'O da manhã monta o plano do dia. O da tarde lê o da manhã, vê o que mudou e traz só o que é novo.', '.ri-nav .seg'],
+      ['Outros dias', 'Use as setas ou toque na data para ver relatórios antigos.', '.ri-day'],
+      ['Relatório completo', 'Em Meu dia, toque para abrir o resumo, o foco da direção, os números e as tendências.', '.ri-full || .ri-tabs || .ri-blank'],
+      ['Notícias', 'Cada notícia tem fonte, link e data. O que não tinha fonte conferida ficou de fora.', '.ri-tabs button|Notícias || .ri-blank'],
+      ['Limitações', 'No fim do relatório completo, o Radar diz o que faltou e o que não conseguiu confirmar.', '.ri-full || .ri-tabs || .ri-blank'],
+    ] },
+    { titulo: 'Usar uma sugestão', passos: [
+      ['Abra Clientes', 'O plano de cada cliente, com filtros por cliente e por tipo.', '.ri-tabs button|Clientes || .ri-blank'],
+      ['Toque na sugestão', 'Ela abre com gancho, roteiro, legenda e direção criativa.', '.ri-sug || .ri-tabs button|Clientes || .ri-blank'],
+      ['Criar tarefa ou Adicionar ao calendário', 'Viram tarefa na Agenda ou post na etapa Ideia. Nada é publicado no Instagram, e a mesma sugestão nunca é criada duas vezes.', '.ri-acts || .ri-sug || .ri-tabs || .ri-blank'],
+      ['Aprovar, salvar ou descartar', 'Ao descartar, conte o motivo: o Radar deixa de insistir naquela ideia.', '.ri-dec || .ri-sug || .ri-tabs || .ri-blank'],
+    ] },
+    { titulo: 'Horários, clientes e gasto', passos: [
+      ['Configurar', 'Pause, mude os horários, escolha os clientes e veja o consumo do mês.', '.ri-cfg'],
+      ['Limite do mês', 'Ao chegar no limite em dólar, nenhuma geração nova começa até o mês virar ou você aumentar o valor.', '.ri-cfg'],
+      ['Atualizar', 'Refaz a edição de hoje sem apagar o que você já decidiu.', '.ri-update || .ri-nav'],
+    ] },
+  ] },
   colaboradores: { titulo: 'Colaboradores', temas: [
-    { titulo: 'Conhecer a equipe de IA', passos: [
-      ['Os profissionais', 'São 11, cada um com a sua função. O cartão mostra a situação de verdade: disponível, trabalhando, esperando você ou com erro.', '.cl-card || .cl-grid'],
-      ['Conversar ou pedir trabalho', 'Conversar tira dúvidas. Pedir trabalho gera uma entrega completa para você aprovar.', '.cl-btns || .cl-card'],
-      ['Esperando a sua aprovação', 'As entregas prontas aparecem no topo até você decidir.', '.cl-wait || .cl-grid'],
+    { titulo: 'Ver o que a equipe trouxe', passos: [
+      ['O que chegou', 'Com a rotina ligada, a equipe deixa aqui relatórios e ideias de cada cliente. O plano do dia sai no Radar de Inteligência.', '.page-head'],
+      ['Leia e decida', 'Toque para abrir. "Aprovar" e "Não gostei" ensinam a equipe. Os posts só entram na Produção quando você confere e cria.', '.dia-item || .dia-wait || .dia-nav'],
+      ['Outros dias', 'Use as setas para ver os dias anteriores.', '.dia-nav'],
+      ['Rotina', 'Vem desligada. Se ligar, escolha o horário, os clientes e se a equipe trabalha no fim de semana.', '.dia-cfg'],
+      ['Peça algo', 'Toque em alguém da equipe para conversar ou pedir um trabalho específico.', '.dia-team'],
       ['Conhecimento do cliente', 'O que a equipe sabe de cada cliente. Quanto mais completo, melhor o trabalho.', '.cl-know'],
     ] },
   ] },

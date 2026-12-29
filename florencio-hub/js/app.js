@@ -32,6 +32,7 @@ const views = {
   agencia: () => import('./views/agencia.js'),
   financeiro: () => import('./views/financeiro.js'),
   colaboradores: () => import('./views/colaboradores.js'),
+  inteligencia: () => import('./views/inteligencia.js'),
 };
 
 const ROUTES = [
@@ -50,6 +51,7 @@ const ROUTES = [
   { re: /^usuarios$/, team: 'usuarios', admin: true },
   { re: /^ia(?:\/([\w-]+))?$/, team: 'marketing', admin: true, keys: ['id'] },
   { re: /^assistente$/, team: 'assistente', admin: true },
+  { re: /^radar$/, team: 'inteligencia', admin: true },
   { re: /^colaboradores$/, team: 'colaboradores', admin: true },
   { re: /^colaboradores\/([\w-]+)$/, team: 'colaboradores:detail', admin: true, keys: ['id'] },
   { re: /^clientes\/([\w-]+)\/memoria$/, team: 'colaboradores:memoria', admin: true, keys: ['id'] },
@@ -186,7 +188,7 @@ async function render() {
   } else {
     const [mod, fn] = target.split(':');
     if (mod === 'equipe' && fn !== 'mais') main.classList.add('simple');
-    clear(app, shell(main, mod === 'equipe' ? fn : mod === 'conteudo' || mod === 'arte' ? 'agenda' : mod === 'colaboradores' ? mod : 'mais', target));
+    clear(app, shell(main, mod === 'equipe' ? fn : mod === 'conteudo' || mod === 'arte' ? 'agenda' : ['colaboradores', 'inteligencia'].includes(mod) ? mod : 'mais', target));
   }
   main.append(loading());
   document.title = `${agency.hub}`;
@@ -228,8 +230,8 @@ function safeBack(v) {
 // ---------- Estrutura (equipe) ----------
 // Mesma organização da tela do cliente: Início, Agenda, Feed e Resultados. O resto fica em "Mais".
 const TEAM_LINKS = [['', 'home', 'casa', 'Início'], ['agenda', 'agenda', 'calendario', 'Agenda'], ['feed', 'feed', 'grid', 'Feed'], ['resultados', 'resultados', 'entregas', 'Resultados'], ['mais', 'mais', 'mais', 'Mais']];
-// No computador, a direção tem também os Colaboradores no topo. No celular eles ficam em "Mais", para a barra não apertar.
-const topLinks = () => (isAdmin() ? [...TEAM_LINKS.slice(0, 4), ['colaboradores', 'colaboradores', 'clientes', 'Colaboradores'], TEAM_LINKS[4]] : TEAM_LINKS);
+// No computador, a direção tem também o Radar de Inteligência e os Colaboradores no topo. No celular eles ficam em "Mais", para a barra não apertar.
+const topLinks = () => (isAdmin() ? [...TEAM_LINKS.slice(0, 4), ['radar', 'inteligencia', 'alvo', 'Radar'], ['colaboradores', 'colaboradores', 'clientes', 'Colaboradores'], TEAM_LINKS[4]] : TEAM_LINKS);
 
 // Cabeçalho editorial (no lugar do menu lateral): nome da agência à esquerda, seções como palavras
 // com um traço embaixo da que está aberta, e a data do dia à direita. No celular, as seções ficam na barra de baixo.
@@ -254,7 +256,7 @@ const finPart = (aba) => { try { localStorage.setItem('fh:fin-aba', aba); } catc
 const helpFor = (target) => helpButton(target, { client: state.user?.role === 'cliente', admin: isAdmin(), current: target === 'financeiro' ? helpPart : null, goPart: target === 'financeiro' ? finPart : null });
 
 function shell(main, active, target = '') {
-  const bar = active === 'colaboradores' ? 'mais' : active;
+  const bar = ['colaboradores', 'inteligencia'].includes(active) ? 'mais' : active;
   const navLink = (size) => ([p, key, ic, label]) => h(`a${key === bar ? '.active' : ''}`, { href: href(p), 'aria-current': key === bar ? 'page' : null }, icon(ic, size), label);
   const u = state.user;
   const initials = u.name.split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase();
