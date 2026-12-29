@@ -77,7 +77,7 @@ export async function fileRoutes(ctx) {
       const budget = Math.max(50, parseInt(env.TEST_STORAGE_BUDGET_MB || '300', 10)) * MB;
       if ((used?.b || 0) + size > budget) fail(413, 'O espaço de arquivos do Hub está cheio. Use o campo "Link do vídeo" (iCloud, Google Drive ou Dropbox) ou remova arquivos antigos.');
     }
-    const role = ['midia', 'capa', 'previa', 'arquivo'].includes(b.role) ? b.role : 'midia';
+    const role = ['midia', 'capa', 'previa', 'arquivo', 'jpg'].includes(b.role) ? b.role : 'midia';
     let clientId, contentId = null, previewOf = null;
     if (role === 'arquivo') {
       clientId = String(b.client_id || '');
@@ -91,11 +91,18 @@ export async function fileRoutes(ctx) {
         if (!orig) fail(400, 'Escolha o vídeo original desta prévia.');
         previewOf = orig.id;
       }
+      // Cópia em JPG de uma foto do post, feita pelo Hub ao programar no Instagram (a Meta só aceita foto em JPG).
+      if (role === 'jpg') {
+        const orig = await DB.prepare("SELECT id FROM media WHERE id = ? AND content_id = ? AND role = 'midia' AND status = 'pronto' AND mime LIKE 'image/%' AND removed_at IS NULL").bind(String(b.preview_of || ''), c.id).first();
+        if (!orig) fail(400, 'A foto original não está mais no post.');
+        previewOf = orig.id;
+      }
     }
     const filename = str(b.filename, 200) || 'arquivo';
     const mime = guessMime(filename, b.mime);
     // Vídeos dos conteúdos vão sempre por link do iCloud (campo "Link do vídeo").
     if ((role === 'midia' || role === 'previa') && mime.startsWith('video/')) fail(400, 'Vídeos vão por link: cole o link do iCloud no campo "Link do vídeo".');
+    if (role === 'jpg' && mime !== 'image/jpeg') fail(400, 'A cópia para o Instagram precisa ser JPG.');
     if (role === 'capa' && !mime.startsWith('image/')) fail(400, 'A capa precisa ser uma imagem.');
     const id = uid();
     const key = `clientes/${clientId}/${contentId || 'arquivos'}/${id}/${safeName(filename)}`;
@@ -145,11 +152,11 @@ export async function fileRoutes(ctx) {
       stmts.push(DB.prepare("UPDATE media SET removed_at = ? WHERE content_id = ? AND role = 'capa' AND id != ? AND removed_at IS NULL").bind(nowIso(), media.content_id, media.id));
       stmts.push(DB.prepare('UPDATE contents SET cover_media_id = ?, updated_at = ? WHERE id = ?').bind(media.id, nowIso(), media.content_id));
     }
-    if (media.role === 'previa') {
-      stmts.push(DB.prepare("UPDATE media SET removed_at = ? WHERE preview_of = ? AND role = 'previa' AND id != ? AND removed_at IS NULL").bind(nowIso(), media.preview_of, media.id));
+    if (media.role === 'previa' || media.role === 'jpg') {
+      stmts.push(DB.prepare("UPDATE media SET removed_at = ? WHERE preview_of = ? AND role = ? AND id != ? AND removed_at IS NULL").bind(nowIso(), media.preview_of, media.role, media.id));
     }
     await DB.batch(stmts);
-    if (media.content_id) {
+    if (media.content_id && media.role !== 'jpg') {
       const label = { midia: 'Mídia enviada', capa: 'Capa enviada', previa: 'Prévia MP4 enviada' }[media.role];
       await logHistory(env, media.content_id, user.id, label, media.filename);
       await DB.prepare('UPDATE contents SET updated_at = ? WHERE id = ?').bind(nowIso(), media.content_id).run();

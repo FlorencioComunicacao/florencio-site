@@ -8,6 +8,7 @@ import { state, loadBoot, profilesOf } from '../state.js';
 import { viewer, videoLink } from './viewer.js';
 import { deadlines } from '../prazos.js';
 import { agency } from '../agencia.js';
+import { copyAsJpg } from '../foto-jpg.js';
 import { leavePost } from '../app.js';
 
 const EDITABLE = ['title', 'profile_id', 'format', 'pillar', 'funnel', 'assignee_id', 'due_production', 'due_approval', 'publish_at', 'briefing', 'caption', 'internal_notes'];
@@ -399,12 +400,14 @@ export default async function conteudo(main, { id }) {
       h('p', h('b', `@${ig.account.username}`), ` · ${ig.check.kind_label}`),
       h('ol.ig-pub-list', ig.check.items.map((m) => h('li', `${m.kind === 'video' ? 'Vídeo' : 'Foto'}: ${m.filename}`))),
       field('Dia e hora da publicação', h('input', { type: 'datetime-local', name: 'publish_at', value: at, required: true }), 'Horário de Brasília. Sai em até 10 minutos depois.'),
+      ig.check.items.some((m) => m.convert) ? h('p.small.muted', 'O Instagram só aceita JPG: o Hub converte a foto sozinho ao programar. A arte do post continua a mesma.') : null,
       h('p.small.muted', 'Vai a legenda aprovada pelo cliente. Se o post mudar depois da aprovação, ele não é publicado e você recebe um aviso.'),
       h('div.actions', h('button.btn.btn-ghost', { type: 'button', onclick: close }, 'Voltar'), h('button.btn.btn-primary', { type: 'submit' }, 'Programar')));
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       busy(form.querySelector('[type=submit]'), async () => {
         try {
+          for (const m of ig.check.items) if (m.convert) { await copyAsJpg(id, m); m.convert = false; }
           const r = await api(`/contents/${id}/instagram`, { method: 'POST', body: formData(form) });
           close(); toast(`Programado para ${fmtDateTime(r.post.publish_at)}.`); await refresh({ form: !dirty });
         } catch (x) { toast(x.message, 'erro'); }

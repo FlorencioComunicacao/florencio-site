@@ -43,7 +43,14 @@ const localNow = (env) => { const p = localParts(env); return `${p.date}T${p.tim
 async function plan(env, c) {
   const all = await activeMedia(env, c.id);
   const items = all.filter((m) => m.role === 'midia' && m.status === 'pronto')
-    .map((m) => ({ id: m.id, filename: m.filename, mime: m.mime || '', kind: (m.mime || '').startsWith('video/') ? 'video' : (m.mime || '').startsWith('image/') ? 'image' : 'file' }));
+    .map((m) => ({ id: m.id, filename: m.filename, mime: m.mime || '', size: m.size, kind: (m.mime || '').startsWith('video/') ? 'video' : (m.mime || '').startsWith('image/') ? 'image' : 'file' }));
+  // Foto que não é JPG sai pela cópia em JPG que o Hub faz ao programar (js/foto-jpg.js).
+  const { results: copies } = await env.DB.prepare("SELECT id, preview_of FROM media WHERE content_id = ? AND role = 'jpg' AND status = 'pronto' AND removed_at IS NULL").bind(c.id).all();
+  for (const m of items) {
+    if (!/^image\/(png|webp|hei[cf])$/.test(m.mime)) continue;
+    m.send = copies.find((x) => x.preview_of === m.id)?.id || null;
+    m.convert = !m.send;
+  }
   const problems = [];
   let kind = null;
   if (!items.length) {
@@ -54,7 +61,7 @@ async function plan(env, c) {
     kind = c.format === 'stories' ? 'STORIES' : items.length > 1 ? 'CAROUSEL' : items[0].kind === 'video' ? 'REELS' : 'IMAGE';
     for (const m of items) {
       if (m.kind === 'file') problems.push(`"${m.filename}" não é foto nem vídeo.`);
-      if (m.kind === 'image' && !/^image\/jpe?g$/.test(m.mime)) problems.push(`"${m.filename}" precisa estar em JPG: a Meta só aceita foto em JPG pela integração. Exporte em JPG e suba de novo.`);
+      if (m.kind === 'image' && m.send === undefined && !/^image\/jpe?g$/.test(m.mime)) problems.push(`"${m.filename}" precisa estar em JPG ou PNG. Exporte de novo e suba no post.`);
       if (m.kind === 'video' && !/^video\/(mp4|quicktime)$/.test(m.mime)) problems.push(`"${m.filename}" precisa estar em MP4 ou MOV.`);
     }
     if (kind === 'CAROUSEL' && items.length > 10) problems.push('O carrossel pode ter no máximo 10 fotos ou vídeos.');
@@ -107,7 +114,7 @@ export async function publishRoutes(ctx) {
     return json({
       account: acc ? { username: acc.username } : null,
       approved: await approvedAndCurrent(env, c),
-      check: { kind: p.kind, kind_label: KIND_LABEL[p.kind] || '', problems: p.problems, items: p.items.map(({ filename, kind }) => ({ filename, kind })) },
+      check: { kind: p.kind, kind_label: KIND_LABEL[p.kind] || '', problems: p.problems, items: p.items.map(({ id, filename, kind, size, convert }) => ({ id, filename, kind, size, convert: !!convert })) },
       post: postOut(current),
       mock: isMock(env),
     });
@@ -158,11 +165,13 @@ export async function publishRoutes(ctx) {
   if (!acc) fail(400, 'Conecte o Instagram deste cliente em Resultados antes de programar.');
   const p = await plan(env, c);
   if (p.problems.length) fail(400, p.problems[0]);
+  const raw = p.items.find((x) => x.convert);
+  if (raw) fail(409, `Falta a cópia em JPG de "${raw.filename}". Abra o post e programe de novo.`);
   const id = uid();
   await DB.batch([
     DB.prepare(`INSERT INTO ig_posts (id, content_id, client_id, account_id, kind, items, cover_id, origin, publish_at, due_utc, created_by, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .bind(id, c.id, c.client_id, acc.id, p.kind, JSON.stringify(p.items.map((x) => ({ id: x.id, kind: x.kind }))), p.cover, appOrigin(env, url), at, localToUtc(env, at), user.id, nowIso(), nowIso()),
+      .bind(id, c.id, c.client_id, acc.id, p.kind, JSON.stringify(p.items.map((x) => ({ id: x.send || x.id, kind: x.kind }))), p.cover, appOrigin(env, url), at, localToUtc(env, at), user.id, nowIso(), nowIso()),
     DB.prepare("UPDATE contents SET status = 'programado', publish_at = ?, scheduled_at = ?, updated_at = ? WHERE id = ?").bind(at, nowIso(), nowIso(), c.id),
   ]);
   await logHistory(env, c.id, user.id, `Programou no Instagram (@${acc.username})`, `${KIND_LABEL[p.kind]} · ${at.replace('T', ' às ')}`);

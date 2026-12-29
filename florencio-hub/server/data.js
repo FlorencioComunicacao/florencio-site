@@ -30,9 +30,10 @@ async function clientForTeam(env, user, id) {
   return c;
 }
 
+// A cópia em JPG (role 'jpg') é só para o Instagram: não aparece no post nem muda o que o cliente aprovou.
 export async function activeMedia(env, contentId) {
   const { results } = await env.DB.prepare(
-    "SELECT * FROM media WHERE content_id = ? AND removed_at IS NULL ORDER BY position, created_at"
+    "SELECT * FROM media WHERE content_id = ? AND removed_at IS NULL AND role != 'jpg' ORDER BY position, created_at"
   ).bind(contentId).all();
   return results;
 }
