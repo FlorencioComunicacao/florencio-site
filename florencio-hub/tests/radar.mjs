@@ -1,6 +1,7 @@
 // Teste do Radar do mercado: leitura do RSS/Atom, escolha das notícias, horários (9h e 14h) e acesso só de administradoras.
 //   node florencio-hub/tests/radar.mjs   (com o servidor local ligado para a parte de acesso)
-import { parseFeed, pickNews, dueSlot, cleanText, safeUrl } from '../server/mercado.js';
+import { parseFeed, pickNews, dueSlot, cleanText, safeUrl, inPortuguese } from '../server/mercado.js';
+import { isEnglish, untranslated } from '../server/portugues.js';
 const ORIGIN = process.env.HUB_URL || 'http://127.0.0.1:8787';
 const BASE = ORIGIN + '/florencio-hub';
 if (!/^http:\/\/(127\.0\.0\.1|localhost)/.test(ORIGIN)) { console.error('Rode só no servidor local.'); process.exit(1); }
@@ -49,6 +50,18 @@ async function main() {
   ok(!picked.some((x) => x.url === 'https://exemplo.com/velha'), 'notícia antiga (mais de 4 dias) não entra');
   ok(picked.filter((x) => x.source === 'S').length === 2, 'no máximo 2 por fonte');
 
+  step('Tudo em português');
+  ok(['How to build better ads', 'The end of cookies', 'What brands need to know', 'X offers new options for light and dark modes'].every(isEnglish), 'reconhece títulos em inglês');
+  ok(!['Como criar anúncios melhores', 'WhatsApp já responde por 26% das vendas', 'Meta lança selo Meta Verified', 'Google for Startups abre inscrições', 'Reels: 5 ideias para gravar hoje', ''].some(isEnglish), 'não confunde português com inglês');
+  ok(untranslated('Animating worlds', 'Animating worlds') && !untranslated('ChatGPT Pulse', 'ChatGPT Pulse') && !untranslated('Mundos animados', 'Animating worlds'), 'título igual ao original só vale se for nome próprio');
+  const src = { source: 'HubSpot', title: 'How to build better ads' };
+  const good = { titulo: 'Como criar anúncios melhores', resumo: 'O guia mostra como criar anúncios melhores.', por_que: 'Ajuda quem anuncia.', categoria: 'estrategia' };
+  ok(inPortuguese(good, src)?.titulo === good.titulo, 'usa o título traduzido', inPortuguese(good, src));
+  ok(inPortuguese({ ...good, titulo: src.title }, src) === null, 'título que ficou em inglês não passa');
+  ok(inPortuguese({ ...good, resumo: 'The guide shows how to build better ads.' }, src) === null, 'resumo em inglês não passa');
+  ok(inPortuguese({ ...good, titulo: '' }, src) === null, 'sem título traduzido não passa');
+  ok(inPortuguese({ ...good, titulo: 'Outro título' }, { source: 'Adnews', title: 'Título da fonte brasileira' })?.titulo === 'Título da fonte brasileira', 'fonte brasileira mantém o próprio título');
+
   step('Horários: 9h e 14h, a da tarde soma à da manhã');
   ok(dueSlot('08:17', []) === null, 'antes das 9h não busca');
   ok(dueSlot('09:17', []) === '9', 'às 9h busca a da manhã');
@@ -64,6 +77,7 @@ async function main() {
   const g = await admin.req('/mercado');
   ok(g.status === 200 && Array.isArray(g.data.news) && Array.isArray(g.data.slots), 'administradora vê o radar', g.status);
   ok(g.data.news.every((n) => /^https:\/\//.test(n.url)), 'todos os links do radar são https');
+  ok(g.data.news.every((n) => !isEnglish(n.title) && !isEnglish(n.summary)), 'nenhuma notícia em inglês no radar', g.data.news.map((n) => n.title));
   ok(new Set(g.data.news.map((n) => n.slot)).size <= 2, 'só notícias de hoje (manhã e tarde)');
   const anon = new Client();
   ok((await anon.req('/mercado')).status === 401, 'sem entrar, não vê');

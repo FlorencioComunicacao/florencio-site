@@ -42,7 +42,7 @@ export function radarPanel() {
     ].filter(Boolean).join(' · ');
     const fetchNow = pending || data.local ? h('button.btn.btn-light.btn-sm', { type: 'button', onclick: async (e) => {
       await busy(e.currentTarget, async () => {
-        try { const r = await api('/mercado/buscar', { method: 'POST' }); await load(); toast(r.news ? `${r.news} notícia(s) nova(s) no radar.` : 'Nenhuma notícia nova nas fontes agora.'); } catch (x) { toast(x.message, 'erro'); }
+        try { const r = await api('/mercado/buscar', { method: 'POST' }); await load(); toast(r.waiting ? 'A IA não conseguiu traduzir as notícias agora. O Hub tenta de novo na próxima hora.' : r.news ? `${r.news} notícia(s) nova(s) no radar.` : 'Nenhuma notícia nova nas fontes agora.'); } catch (x) { toast(x.message, 'erro'); }
       });
     } }, icon('refresh', 16), 'Buscar agora') : null;
     const toggle = h('button.icon-btn', { type: 'button', 'aria-expanded': String(!collapsed), 'aria-controls': 'radar-body', 'aria-label': collapsed ? 'Abrir o radar' : 'Recolher o radar',
@@ -75,7 +75,7 @@ export function radarPanel() {
           })),
           list.length > SHOW ? h('button.btn.btn-light.btn-sm.radar-more', { type: 'button', onclick: () => { all = !all; render(data); } }, all ? 'Mostrar menos' : `Ver mais ${list.length - SHOW} notícia(s)`) : null,
           digest && !digest.ai ? h('p.small.muted', 'A IA não resumiu estas notícias agora; aparece o trecho original da fonte.') : null,
-          h('p.small.muted.radar-src', 'Fontes públicas: ', data.sources.join(', '), '. Os links abrem o site da fonte.'),
+          h('p.small.muted.radar-src', 'Fontes públicas: ', data.sources.join(', '), '. Os links abrem o site da fonte, que pode estar em inglês.'),
         ]));
   };
 

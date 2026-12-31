@@ -1,6 +1,7 @@
 // Radar de Inteligência, parte 1: a conversa com a OpenAI (Responses API com pesquisa na internet), o que pedimos e a conferência do que volta.
 // Nada daqui grava no banco. A chave fica só no segredo OPENAI_API_KEY do servidor.
 import { addDays, isDate, isTime } from './lib.js';
+import { PT_RULE, isEnglish, untranslated } from './portugues.js';
 
 // Preço em dólar por 1 milhão de tokens (entrada, entrada repetida, saída) e por pesquisa, conferido em 29/12/2026 na página de preços da OpenAI.
 export const MODELS = {
@@ -109,7 +110,8 @@ export const FREE_NEWS = obj({
 
 // ---------- Pedidos ----------
 export const RULES = `REGRAS QUE VALEM SEMPRE
-- Escreva em português do Brasil, direto e concreto, sem clichês e sem travessões.
+- ${PT_RULE}
+- Texto direto e concreto, sem clichês e sem travessões.
 - Nunca invente notícia, número, fonte, aprovação, reunião, entrega, preço ou resultado. O que não está nos dados não aconteceu.
 - Separe: fato (está nos dados ou numa fonte), hipotese (você supõe), sugestao (você propõe), pendente (alguém precisa confirmar).
 - Não diga que um áudio, formato ou assunto está em alta ou viralizando sem uma fonte que mostre isso.
@@ -194,7 +196,7 @@ export function checkNews(raw, { sources = [], feeds = [], seen = new Set(), tod
     const date = f?.published_at ? f.published_at.slice(0, 10) : isDate(n.publicado_em) && !Number.isNaN(Date.parse(n.publicado_em)) && n.publicado_em <= today ? n.publicado_em : null;
     if (date && date < addDays(today, -7)) { drop.antiga++; continue; }
     const title = tidy(n.titulo, 240), summary = tidy(n.resumo, 700);
-    if (!title || !summary) continue;
+    if (!title || !summary || isEnglish(summary) || untranslated(title, isEnglish(f?.title) ? f.title : '')) continue; // só entra o que veio em português
     used.add(key);
     out.push({ url: f?.url || n.url.trim().replace(/[?&]utm_source=openai\b/, ''), key, source: f?.source || tidy(n.fonte, 80) || hostOf(n.url), title, summary, why: tidy(n.por_que, 400),
       category: one(n.categoria, Object.keys(NEWS_CATEGORIES), 'mercado'), published_at: f?.published_at || date, oficial: isOfficial(n.url), conferida: f ? 'feed' : 'pesquisa' });
@@ -207,7 +209,7 @@ export function checkTrends(raw, { sources = [], feeds = [] }) {
   return list(raw, 5).map((t) => {
     const good = known.has(urlKey(t?.url));
     return { titulo: tidy(t?.titulo, 160), descricao: tidy(t?.descricao, 500), como_usar: tidy(t?.como_usar, 400), natureza: good && t.natureza === 'fato' ? 'fato' : 'hipotese', url: good ? t.url.trim() : '' };
-  }).filter((t) => t.titulo);
+  }).filter((t) => t.titulo && !isEnglish(`${t.titulo} ${t.descricao}`));
 }
 
 const words = (s) => new Set(plain(s).split(' ').filter((w) => w.length > 3));
