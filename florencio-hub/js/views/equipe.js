@@ -113,8 +113,6 @@ export async function home(main) {
   await loadAttention();
   clear(main,
     h('div.appr-head', clientPicker(client, () => home(main)), h('h1', `Olá, ${firstName(state.user.name)}`), sub),
-    isAdmin() ? h('a.as-cta', { href: href('assistente') }, h('span.as-cta-i', icon('mic', 22)),
-      h('span', h('b', 'Gestor de projetos IA'), h('small', 'Fale o que precisa: ele monta as tarefas e os posts para você conferir.')), icon('right', 18)) : null,
     isAdmin() ? intelPanel() : null,
     isAdmin() ? dayPanel() : null,
     noticeCard(state.user.role),

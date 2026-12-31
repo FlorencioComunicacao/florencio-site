@@ -102,12 +102,6 @@ export const GUIAS = {
         ['Leia a notícia', 'Toque no título para abrir a matéria no site da fonte. "Nova à tarde" marca o que chegou às 14h.', '.radar-item || .radar'],
         ['Recolher', 'A seta recolhe o painel. O Hub lembra a escolha neste aparelho.', '.radar-tools .icon-btn || .radar'],
       ] },
-      { titulo: 'Gestor de projetos IA', resumo: 'Pedir por áudio tarefas e posts', admin: true, passos: [
-        ['Abra o Gestor', 'Toque neste cartão.', '.as-cta'],
-        ['Fale ou escreva', 'Toque para gravar e diga o que precisa, ou escreva o pedido.'],
-        ['Monte o plano', 'Toque em "Montar plano". A IA sugere tarefas e posts.'],
-        ['Confira e crie', 'Marque o que quer e toque em "Criar selecionados no Hub". Nada é criado sem você conferir.'],
-      ] },
     ],
     comum: ['avisos', 'instalar', 'conta'],
   },
